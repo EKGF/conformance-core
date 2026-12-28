@@ -111,4 +111,8 @@ async fn a_graph_with_a_blank_name_counts() {
     assert!(!is_right(&[(None, blank)], default).await);
     assert!(!is_right(&[(None, default)], blank).await);
     assert!(!is_right(&[(None, default)], &format!("{default}{blank}")).await);
+    // It is not the default graph, so another document has its own mapping.
+    let expected = [(None, ONE), (None, "_:a <urn:p> <urn:o> _:g .\n")];
+    let given = "_:x <urn:p> <urn:o> .\n_:x <urn:p> <urn:o> _:h .\n";
+    assert!(is_right(&expected, given).await);
 }
