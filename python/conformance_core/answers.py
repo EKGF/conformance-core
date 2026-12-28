@@ -32,6 +32,10 @@ class Answer(Enum):
     """Each document is in the profile."""
     NOT_MEMBER = "not-member"
     """At least one document is not in the profile."""
+    CONFORMS = "conforms"
+    """The data conforms to the shapes. Only for a product without reports."""
+    DOES_NOT_CONFORM = "does-not-conform"
+    """The data does not conform to the shapes. Only for a product without reports."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +57,35 @@ class Facts:
     contradiction: bool = False
 
 
-AnyAnswer: TypeAlias = Answer | Different | Facts
+@dataclass(frozen=True, slots=True)
+class Report:
+    """A validation report, as lines of N-Quads in the default graph.
+
+    With the input in the graphs `urn:conformance:data` and `urn:conformance:shapes`, the judge can
+    see whether the blank nodes are the right ones. `docs/reports.md` has the rules.
+    """
+
+    statements: Iterable[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Nodes:
+    """A list of nodes, as lines of N-Quads: the values of `rdf:_1`, `rdf:_2` and so on of a blank node."""
+
+    statements: Iterable[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Failure:
+    """The product decided that the shapes, the rules or the expression can't be used.
+
+    Never use this for an exception that nobody expected.
+    """
+
+    reason: str
+
+
+AnyAnswer: TypeAlias = Answer | Different | Facts | Report | Nodes | Failure
 """What a method of a worker returns."""
 
 

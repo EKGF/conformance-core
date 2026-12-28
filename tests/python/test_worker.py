@@ -15,16 +15,24 @@ from conftest import Folder
 from conformance_core import (
     Answer,
     AnyAnswer,
+    DerivationQuestion,
     Different,
     EntailmentQuestion,
     ErrorKind,
+    EvaluationQuestion,
     Facts,
+    Failure,
+    Iri,
     MediaType,
     MembershipQuestion,
+    Nodes,
+    Pointer,
     ProductError,
     ReadingQuestion,
+    Report,
     SamenessQuestion,
     Unsupported,
+    ValidationQuestion,
     Worker,
     WritingQuestion,
 )
@@ -72,6 +80,7 @@ class Fixed(Worker):
         return self.answer  # type: ignore[no-any-return]
 
     entailment = reading = writing = sameness = membership = any
+    validation = derivation = evaluation = any
 
 
 def ask(answer: Any, line: str) -> tuple[Any, dict[str, Any]]:
@@ -86,7 +95,8 @@ def test_the_first_line_names_only_the_tasks_with_a_method() -> None:
     Fixed(None).serve(channel)
     assert channel.sent == [{
         "protocol": 1, "product": "fixed", "version": "1",
-        "tasks": ["entailment", "reading", "writing", "sameness", "membership"],
+        "tasks": ["entailment", "reading", "writing", "sameness", "membership", "validation",
+                  "derivation", "evaluation"],
         "semantics": [], "media_types": ["a/b"],
     }]
 
@@ -101,6 +111,8 @@ def test_a_worker_without_tasks_is_a_mistake() -> None:
 
 @pytest.mark.parametrize(("answer", "expected"), [
     (Answer.PROVED, {"answer": "proved"}),
+    (Answer.DOES_NOT_CONFORM, {"answer": "does-not-conform"}),
+    (Failure("no list"), {"answer": "failure", "reason": "no list"}),
     (Different("one more"), {"answer": "different", "reason": "one more"}),
     (Unsupported("later"), {"answer": "unsupported", "reason": "later"}),
     (Unsupported(), {"answer": "unsupported", "reason": "no reason given"}),
@@ -123,6 +135,43 @@ def test_facts_are_written_one_by_one(tmp_path: Path) -> None:
     _, reply = ask(Facts(lines, True), request("entailment", file, premise=DOCUMENT))
     assert reply == {"id": 7, "answer": "facts", "contradiction": True}
     assert file.read_bytes() == "<a:a> <a:b> \"\u00e9\" .\n<a:a> <a:b> <a:c> .\n".encode()
+
+
+@pytest.mark.parametrize(("answer", "name"), [(Report, "report"), (Nodes, "nodes")])
+def test_a_report_and_nodes_are_written_too(tmp_path: Path, answer: Any, name: str) -> None:
+    file = tmp_path / "facts"
+    _, reply = ask(answer(["_:a <a:b> <a:c> ."]), request("entailment", file, premise=DOCUMENT))
+    assert reply == {"id": 7, "answer": name}
+    assert file.read_text("utf-8") == "_:a <a:b> <a:c> .\n"
+
+
+def test_the_questions_about_shapes_and_rules() -> None:
+    other = DOCUMENT | {"path": "/y.nt"}
+    question, _ = ask(Answer.CONFORMS, request(
+        "validation", data=DOCUMENT, shapes=other, disallowed_severities=None,
+        missing_imports=["a:m"],
+    ))
+    assert isinstance(question, ValidationQuestion)
+    assert (question.data.path, question.shapes.path) == (Path("/x.nt"), Path("/y.nt"))
+    assert (question.disallowed_severities, question.missing_imports) == (None, ("a:m",))
+    question, _ = ask(Answer.CONFORMS, request(
+        "validation", data=DOCUMENT, shapes=other, disallowed_severities=["a:s"]
+    ))
+    assert (question.disallowed_severities, question.missing_imports) == (("a:s",), ())
+    question, _ = ask(Facts([]), request("derivation", data=DOCUMENT, rules=other))
+    assert isinstance(question, DerivationQuestion)
+    assert question.rules.path == Path("/y.nt")
+    pointer = {"start": "a:t", "path": ["a:p", "a:q"]}
+    for focus in (None, pointer):
+        question, _ = ask(Nodes([]), request(
+            "evaluation", data=DOCUMENT, expression=pointer, focus=focus,
+            scope=[{"name": "x", "value": pointer}],
+        ))
+        assert isinstance(question, EvaluationQuestion)
+        wanted = Pointer(Iri("a:t"), (Iri("a:p"), Iri("a:q")))
+        assert question.expression == wanted
+        assert question.focus == (None if focus is None else wanted)
+        assert question.scope == (("x", wanted),)
 
 
 def test_each_task_has_its_question() -> None:

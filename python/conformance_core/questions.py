@@ -43,6 +43,8 @@ class Question:
     recognized_datatypes: tuple[Iri, ...] | None
     """The datatypes that count, besides those that the semantics always requires. None if the semantics fixes them."""
     imports: tuple[Import, ...]
+    missing_imports: tuple[Iri, ...] = ()
+    """What import statements name, but the suite does not have. Go on without it."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -104,3 +106,43 @@ class MembershipQuestion(Question):
 
     documents: tuple[Document, ...]
     member_of: ProfileToken
+
+
+@dataclass(frozen=True, slots=True)
+class Pointer:
+    """The way to a node that may have no name."""
+
+    start: Iri
+    path: tuple[Iri, ...]
+    """The predicates to follow from the start. Each step has exactly one value."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ValidationQuestion(Question):
+    """Does the data conform to the shapes? `imports` belong to the shapes."""
+
+    data: Document
+    shapes: Document
+    """This can be the same document as the data. Read it once then, so that its blank nodes stay the same."""
+    disallowed_severities: tuple[Iri, ...] | None
+    """Results of these severities make the data not conform. None for what the standard says."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DerivationQuestion(Question):
+    """Which new facts do the rules give? `imports` belong to the rules."""
+
+    data: Document
+    rules: Document
+    """This can be the same document as the data."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EvaluationQuestion(Question):
+    """Which nodes does the expression give? `imports` belong to the data."""
+
+    data: Document
+    expression: Pointer
+    focus: Pointer | None
+    scope: tuple[tuple[str, Pointer], ...]
+    """The variables with their values."""

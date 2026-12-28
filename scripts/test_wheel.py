@@ -11,10 +11,10 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOLS = ("mypy>=1.15,<3", "pytest-xdist>=3.6,<4", "ruff>=0.12")
+TOOLS = ("mypy>=1.15,<3", "pytest-xdist>=3.6,<4", "rdflib>=7,<8", "ruff>=0.12")
 # The oldest one that we promise, and the newest one that is out.
 PYTHONS = ("3.11", "3.15")
-SOURCES = ("python", "tests/python", "tests/worker/example_class.py")
+SOURCES = ("python", "tests/python", "tests/worker/example_class.py", "tests/worker/example_shacl.py")
 # An error for each file that is read or written without an encoding: Windows does not take UTF-8.
 STRICT = {"PYTHONWARNDEFAULTENCODING": "1", "PYTHONWARNINGS": "error::EncodingWarning"}
 

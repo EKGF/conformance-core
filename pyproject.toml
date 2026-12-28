@@ -18,7 +18,7 @@ pytest = ["pytest>=8,<10"]
 conformance = "conformance_core.pytest_plugin"
 
 [dependency-groups]
-dev = ["mypy>=1.15,<3", "pytest>=8,<10", "pytest-xdist>=3.6,<4", "ruff>=0.12"]
+dev = ["mypy>=1.15,<3", "pytest>=8,<10", "pytest-xdist>=3.6,<4", "rdflib>=7,<8", "ruff>=0.12"]
 
 [tool.maturin]
 # The wheel holds the Rust command and the Python part. Nothing is linked to one version of Python.

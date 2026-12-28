@@ -26,7 +26,7 @@ class Folder:
         self._pytester = pytester
         self.path = pytester.path
         shutil.copytree(TESTS / "suites/example", self.path / "suite")
-        for name in ("example_class.py", "example_worker.py"):
+        for name in ("example_class.py", "example_worker.py", "example_shacl.py"):
             shutil.copy(TESTS / "worker" / name, self.path)
         self.settings(SETTINGS)
 

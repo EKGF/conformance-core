@@ -12,18 +12,21 @@ from pathlib import Path
 from queue import SimpleQueue
 from typing import ClassVar, Protocol, TextIO
 
-from .answers import AnyAnswer, ErrorKind, Facts, ProductError, Unsupported
+from .answers import AnyAnswer, ErrorKind, Facts, Nodes, ProductError, Report, Unsupported
 from .messages import PROTOCOL, Request, Task
 from .questions import (
     ClosureQuestion,
     ConsistencyQuestion,
+    DerivationQuestion,
     EntailmentQuestion,
+    EvaluationQuestion,
     Iri,
     MediaType,
     MembershipQuestion,
     ProfileToken,
     ReadingQuestion,
     SamenessQuestion,
+    ValidationQuestion,
     WritingQuestion,
 )
 
@@ -104,6 +107,18 @@ class Worker:
         """Is each document in the profile?"""
         raise NotImplementedError
 
+    def validation(self, question: ValidationQuestion) -> AnyAnswer:
+        """Does the data conform to the shapes?"""
+        raise NotImplementedError
+
+    def derivation(self, question: DerivationQuestion) -> AnyAnswer:
+        """Which new facts do the rules give?"""
+        raise NotImplementedError
+
+    def evaluation(self, question: EvaluationQuestion) -> AnyAnswer:
+        """Which nodes does the expression give?"""
+        raise NotImplementedError
+
     @classmethod
     def main(cls) -> None:
         """Answer the questions of the runner until there are no more."""
@@ -124,12 +139,12 @@ class Worker:
             if reraise and error is not None:
                 raise error
 
+    @classmethod
+    def _can(cls, task: Task) -> bool:
+        return getattr(cls, task.value) is not getattr(Worker, task.value)
+
     def _hello(self) -> str:
-        tasks = [
-            task.value
-            for task in Task
-            if getattr(type(self), task.value) is not getattr(Worker, task.value)
-        ]
+        tasks = [task.value for task in Task if self._can(task)]
         if not tasks:
             raise TypeError(f"{type(self).__name__} has no method for any task")
         hello = {
@@ -147,7 +162,7 @@ class Worker:
     def _answer(self, request: Request) -> tuple[str, Exception | None]:
         try:
             answer = getattr(self, request.task.value)(request.question)
-            if isinstance(answer, Facts):
+            if isinstance(answer, Facts | Report | Nodes):
                 _write_facts(request.facts, answer.statements)
             return request.reply(answer), None
         except Unsupported as error:

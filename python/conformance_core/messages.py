@@ -7,17 +7,21 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, TypeAlias
 
-from .answers import Answer, AnyAnswer, Different, ErrorKind, Facts
+from .answers import Answer, AnyAnswer, Different, ErrorKind, Facts, Failure, Nodes, Report
 from .questions import (
     ClosureQuestion,
     ConsistencyQuestion,
+    DerivationQuestion,
     Document,
     EntailmentQuestion,
+    EvaluationQuestion,
     Import,
     MembershipQuestion,
+    Pointer,
     Question,
     ReadingQuestion,
     SamenessQuestion,
+    ValidationQuestion,
     WritingQuestion,
 )
 
@@ -38,6 +42,9 @@ class Task(Enum):
     WRITING = "writing"
     SAMENESS = "sameness"
     MEMBERSHIP = "membership"
+    VALIDATION = "validation"
+    DERIVATION = "derivation"
+    EVALUATION = "evaluation"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +73,12 @@ class Request:
                 fields = {"answer": "different", "reason": reason}
             case Facts(_, contradiction):
                 fields = {"answer": "facts", "contradiction": contradiction}
+            case Report():
+                fields = {"answer": "report"}
+            case Nodes():
+                fields = {"answer": "nodes"}
+            case Failure(reason):
+                fields = {"answer": "failure", "reason": reason}
             case _:
                 raise TypeError(f"{self.task.value} must return an answer, not {answer!r}")
         return self._line(fields)
@@ -91,6 +104,10 @@ def _document(fields: Fields) -> Document:
     )
 
 
+def _pointer(fields: Fields) -> Pointer:
+    return Pointer(fields["start"], tuple(fields["path"]))
+
+
 def _question(task: Task, fields: Fields) -> Question:
     datatypes = fields["recognized_datatypes"]
     common: Fields = {
@@ -100,6 +117,8 @@ def _question(task: Task, fields: Fields) -> Question:
         "imports": tuple(
             Import(item["iri"], _document(item["document"])) for item in fields["imports"]
         ),
+        # The field is only there when something is missing.
+        "missing_imports": tuple(fields.get("missing_imports", ())),
     }
     documents = tuple(_document(item) for item in fields["documents"])
     match task:
@@ -126,4 +145,25 @@ def _question(task: Task, fields: Fields) -> Question:
         case Task.MEMBERSHIP:
             return MembershipQuestion(
                 documents=documents, member_of=fields["member_of"], **common
+            )
+        case Task.VALIDATION:
+            severities = fields["disallowed_severities"]
+            return ValidationQuestion(
+                data=_document(fields["data"]),
+                shapes=_document(fields["shapes"]),
+                disallowed_severities=None if severities is None else tuple(severities),
+                **common,
+            )
+        case Task.DERIVATION:
+            return DerivationQuestion(
+                data=_document(fields["data"]), rules=_document(fields["rules"]), **common
+            )
+        case Task.EVALUATION:
+            focus = fields["focus"]
+            return EvaluationQuestion(
+                data=_document(fields["data"]),
+                expression=_pointer(fields["expression"]),
+                focus=None if focus is None else _pointer(focus),
+                scope=tuple((item["name"], _pointer(item["value"])) for item in fields["scope"]),
+                **common,
             )

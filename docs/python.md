@@ -13,7 +13,8 @@ The package asks, judges the answers, and shows each question as a test in pytes
 
 - **One judge.** The command `conformance`, written in Rust, judges every answer. Products in Rust get the same judge.
 - **Your product runs as a process of its own.** A crash or an endless loop is one failed check, and the run goes on.
-- **No other packages.** It needs only Python 3.11 or newer. The plug-in needs pytest.
+- **No other packages.** It needs only Python 3.11 or newer. The plug-in needs pytest, and the class for SHACL needs the RDFLib that your
+  product brings.
 
 ## Write the class
 
@@ -54,6 +55,11 @@ There is one method for each task. A task without a method counts as *unsupporte
 | `writing` | What does the document say after it was written in another format? | `Facts` |
 | `sameness` | Do both documents say the same? | `Answer.SAME`, `Different` |
 | `membership` | Is each document in the profile? | `Answer.MEMBER`, `NOT_MEMBER` |
+| `validation` | Does the data conform to the shapes? | `Report`, `Failure`, `Answer.CONFORMS`, `DOES_NOT_CONFORM` |
+| `derivation` | Which new facts do the rules give? | `Facts`, `Failure` |
+| `evaluation` | Which nodes does the expression give? | `Nodes`, `Failure` |
+
+For the last three, [the next section](#validate-with-graphs-of-rdflib) has a class that does more of the work.
 
 - `Facts` has everything that is given and derived, as lines of N-Triples or N-Quads. The judge finds the answer in them. It
   can look for a goal only if the suite has the goal in N-Triples or N-Quads. Otherwise read `question.goal` yourself.
@@ -69,6 +75,52 @@ There is one method for each task. A task without a method counts as *unsupporte
 - The question never tells the name of the case, and never points to the right answer.
 - If your product starts other processes, let it end them too. After a crash or a time limit the runner stops them on Linux
   and macOS, but on Windows it stops only the worker.
+
+## Validate with graphs of RDFLib
+
+If your SHACL product works with graphs of RDFLib, take `ShaclWorker`. It reads the documents, and gives the result back with
+the input, so that the judge can see whether the blank nodes are the right ones.
+
+```python
+# my_worker.py
+from conformance_core.shacl import ShaclWorker
+
+
+class MyShacl(ShaclWorker):
+    product = "my-shacl"
+
+    def __init__(self) -> None:
+        import my_shacl
+
+        self.shacl = my_shacl
+        self.version = my_shacl.__version__
+        self.failures = (my_shacl.ShapeLoadError,)
+
+    def validate(self, data, shapes, question):
+        conforms, report, text = self.shacl.validate(data, shacl_graph=shapes)
+        return report
+
+
+if __name__ == "__main__":
+    MyShacl.main()
+```
+
+| Method | Gives |
+| --- | --- |
+| `validate(data, shapes, question)` | The report as a graph. A product without reports gives `True` or `False` |
+| `infer(data, rules, question)` | A graph with the new facts. The given ones may be in it: they are taken out |
+| `evaluate(data, expression, focus, scope, question)` | The nodes in their order. `scope` has the variables with their values |
+
+- Write only the methods that your product has.
+- `failures` has the exceptions that mean *these shapes, rules or this expression can't be used*. Some tests ask for exactly
+  that. Take the narrowest ones: any other exception is an error of the product, also when a failure is right. An exception that
+  `validate` returns counts as one that it raises.
+- Change the graphs as you like. The input that goes back is a copy from before.
+- `question.disallowed_severities` is not `None` if other severities than usual make the data not conform. Raise `Unsupported` if
+  your product can't do that.
+- `shapes` and `rules` have the imports in them, and `question.missing_imports` names what the suite does not have.
+- RDFLib reads the documents. For another reader, or for formats that RDFLib does not know, write your own method `read` and list
+  the formats in `media_types`.
 
 ## Run it with pytest
 
