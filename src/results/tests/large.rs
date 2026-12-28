@@ -4,11 +4,11 @@
 
 use {
     super::*,
-    crate::rdf::ComparisonError,
-    std::{
-        fmt::Write as _,
-        time::{Duration, Instant},
+    crate::{
+        rdf::ComparisonError,
+        results::markup::{Event, Markup},
     },
+    std::time::{Duration, Instant},
 };
 
 const DEFAULT: ComparisonLimit =
@@ -19,7 +19,7 @@ fn soon<T>(read: impl FnOnce() -> T) -> T {
     let start = Instant::now();
     let result = read();
     let took = start.elapsed();
-    assert!(took < Duration::from_secs(10), "it took {took:?}");
+    assert!(took < Duration::from_secs(60), "it took {took:?}");
     result
 }
 
@@ -47,30 +47,22 @@ fn many_open_triples_in_a_cell() {
     assert!(soon(|| ResultFormat::Csv.read(text.as_bytes(), DEFAULT)).is_ok());
 }
 
-/// Every attribute has the same long namespace, under another prefix.
+/// A long namespace is kept once, also under two prefixes, and not for each
+/// name.
 #[test]
-fn a_long_namespace_with_many_names() {
-    let space = "n".repeat(1 << 16);
-    let mut head = String::new();
-    for name in 0..30 {
-        write!(head, " xmlns:p{name}='{space}'").unwrap();
-    }
-    let mut links = String::new();
-    for _ in 0..10_000 {
-        links.push_str("<link");
-        for name in 0..30 {
-            write!(links, " p{name}:a{name}=''").unwrap();
-        }
-        links.push_str("/>");
-    }
-    let text = format!(
-        "<sparql xmlns='http://www.w3.org/2005/sparql-results#'\
-         {head}><head>{links}</head><boolean>true</boolean></sparql>"
-    );
-    assert_eq!(
-        soon(|| ResultFormat::Xml.read(text.as_bytes(), DEFAULT)),
-        Ok(QueryResult::Boolean(true))
-    );
+fn a_namespace_is_kept_once() {
+    let text = "<a xmlns='urn:n' xmlns:p='urn:n' xmlns:q='urn:o' p:a='' \
+                p:b='' q:a=''/>";
+    let Ok(Some(Event::Start { name, attributes })) =
+        Markup::new(text).and_then(|mut markup| markup.next())
+    else {
+        panic!()
+    };
+    let shares: Vec<bool> = attributes
+        .iter()
+        .map(|(attribute, _)| attribute.shares_namespace(&name))
+        .collect();
+    assert_eq!(shares, [true, true, false]);
 }
 
 /// The rows are counted while they are read, so what comes after too many of

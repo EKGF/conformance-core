@@ -37,9 +37,15 @@ impl Name<'_> {
         self.local == local && self.is_in(space)
     }
 
+    /// Whether both have the same copy of a namespace. Every namespace of a
+    /// document has one copy.
+    pub(super) fn shares_namespace(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.space, &other.space)
+    }
+
     /// Whether two names of the same document are equal.
     fn is_same(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.space, &other.space) && self.local == other.local
+        self.shares_namespace(other) && self.local == other.local
     }
 }
 
