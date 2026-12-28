@@ -17,8 +17,12 @@ PYTHONS = ("3.11", "3.15")
 SOURCES = ("python", "tests/python", "tests/worker/example_class.py")
 
 
-def run(*arguments: str | Path) -> None:
-    subprocess.run(arguments, cwd=ROOT, check=True)
+# An error for each file that is read or written without an encoding: Windows does not take UTF-8.
+STRICT = {"PYTHONWARNDEFAULTENCODING": "1", "PYTHONWARNINGS": "error::EncodingWarning"}
+
+
+def run(*arguments: str | Path, **variables: str) -> None:
+    subprocess.run(arguments, cwd=ROOT, env=os.environ | variables, check=True)
 
 
 def check_content(wheel: Path) -> None:
@@ -42,7 +46,7 @@ def test_wheel(wheel: Path, version: str, environment: Path) -> None:
         *TOOLS)
     run(programs / "ruff", "check", *SOURCES)
     run(programs / "mypy", "--python-executable", python)
-    run(programs / "pytest")
+    run(programs / "pytest", **STRICT)
 
 
 def main() -> None:

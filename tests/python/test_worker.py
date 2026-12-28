@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -155,20 +156,31 @@ def test_whatever_the_product_prints_goes_to_stderr(folder: Folder) -> None:
         "assert sys.stdin.read() == ''; return Answer.PROVED",
         before="print('at the start')",
     )
-    done = subprocess.run(
+    # stdin stays open. A product that could read it would wait for ever, until the timer.
+    with subprocess.Popen(
         [sys.executable, "example_class.py"], cwd=folder.path, encoding="utf-8",
-        input=request("entailment", premise=DOCUMENT) + "\n", capture_output=True, check=True,
-    )
-    hello, reply = map(json.loads, done.stdout.splitlines())
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    ) as process:
+        assert process.stdin and process.stdout and process.stderr
+        timer = threading.Timer(20, process.kill)
+        timer.start()
+        process.stdin.write(request("entailment", premise=DOCUMENT) + "\n")
+        process.stdin.flush()
+        lines = [process.stdout.readline(), process.stdout.readline()]
+        process.stdin.close()
+        rest, errors = process.stdout.read(), process.stderr.read()
+        timer.cancel()
+    assert rest == ""
+    hello, reply = map(json.loads, lines)
     assert (hello["product"], reply["answer"]) == ("trouble", "proved")
     for text in ("at the start", "python", "below python", "a child"):
-        assert text in done.stderr.splitlines()
+        assert text in errors.splitlines()
 
 
 @pytest.mark.skipif(os.name != "posix", reason="only there a process knows that its parent ended")
 def test_a_worker_that_hangs_ends_with_its_runner(folder: Folder) -> None:
     folder.worker(
-        "open('id', 'w').write(str(os.getpid())); os.rename('id', 'worker-id'); time.sleep(600)"
+        "open('id', 'w', encoding='utf-8').write(str(os.getpid())); os.rename('id', 'worker-id'); time.sleep(600)"
     )
     with subprocess.Popen(
         [sys.executable, "-c",
@@ -192,6 +204,6 @@ def test_a_worker_that_hangs_ends_with_its_runner(folder: Folder) -> None:
 def _wait_for(path: Path) -> str:
     for _ in range(100):
         if path.exists():
-            return path.read_text()
+            return path.read_text("utf-8")
         time.sleep(0.1)
     raise TimeoutError(path)

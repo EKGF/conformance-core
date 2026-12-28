@@ -90,7 +90,7 @@ def test_a_product_that_hangs_fails_in_time(folder: Folder) -> None:
     folder.settings(SETTINGS.replace("time_limit = 5", "time_limit = 0.5"))
     result = folder.pytest("-k", "clash-1 or consistent")
     result.assert_outcomes(passed=1, failed=1)
-    result.stdout.fnmatch_lines(["failed: time-limit"])
+    result.stdout.fnmatch_lines(["failed: time-limit", "*0.5 s*"])
 
 
 def test_a_list_of_known_failures_that_is_wrong_is_an_error(folder: Folder) -> None:
@@ -159,11 +159,11 @@ def test_in_process_does_not_wait_when_the_judge_can_not_start(folder: Folder) -
     folder.known(("no-such/check", "crash", "a typing mistake"))
     result = folder.pytest("--conformance-in-process", ENTAILS)
     result.assert_outcomes(failed=1)
-    result.stdout.fnmatch_lines(["*no-such/check*"])
+    result.stdout.fnmatch_lines(["the command conformance ended with 2*", "*no-such/check*"])
 
 
 def test_in_process_needs_one_worker_class(folder: Folder) -> None:
-    (folder.path / "example_class.py").write_text("print('nothing here')\n")
+    (folder.path / "example_class.py").write_text("print('nothing here')\n", encoding="utf-8")
     result = folder.pytest("--conformance-in-process", ENTAILS)
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines(["*must have one worker class, but it has: none"])

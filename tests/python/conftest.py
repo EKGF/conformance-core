@@ -35,7 +35,7 @@ class Folder:
 
     def settings(self, text: str) -> None:
         """Replace the settings."""
-        (self.path / "conformance.toml").write_text(text)
+        (self.path / "conformance.toml").write_text(text, encoding="utf-8")
 
     def known(self, *failures: tuple[str, str, str]) -> None:
         """Use a list of known failures: check, result and reason."""
@@ -43,7 +43,7 @@ class Folder:
             f'[[failure]]\ncheck = "{check}"\nresult = "{result}"\nreason = "{reason}"\n'
             for check, result, reason in failures
         )
-        (self.path / "known.toml").write_text(text)
+        (self.path / "known.toml").write_text(text, encoding="utf-8")
         self.settings(SETTINGS + 'known_failures = "known.toml"\n')
 
     def worker(self, method: str, *, before: str = "") -> None:
@@ -64,12 +64,12 @@ class Trouble(Worker):
         {method}
 
     def consistency(self, question):
-        evil = "disjointWith" in question.premise.path.read_text()
+        evil = "disjointWith" in question.premise.path.read_text('utf-8')
         return self.entailment(question) if evil else Answer.NONE_FOUND
 
 if __name__ == "__main__":
     Trouble.main()
-""")
+""", encoding="utf-8")
 
     def pytest(self, *arguments: str) -> pytest.RunResult:
         """Run pytest here, as a user does."""
