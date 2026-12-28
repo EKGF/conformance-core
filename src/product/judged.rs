@@ -1,0 +1,179 @@
+//! Makes an answer out of the facts of a product.
+
+use {
+    super::facts::{FactSink, Look},
+    crate::{
+        comparison::{Described, ResultComparison, ResultError, Verdict},
+        judge::{Answer, ProductErrorKind, Task},
+        rdf::{Comparison, GoalResult},
+    },
+    std::fmt::{self, Display, Formatter},
+};
+
+/// What a product says that its facts are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sent {
+    Facts { contradiction: bool },
+    Report,
+    Nodes,
+}
+
+/// The answer that the facts give, and a word about it for people.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Judged {
+    pub(crate) answer:    Answer,
+    pub(crate) detail:    Option<String>,
+    /// The answer is right, except that nobody could look whether the blank
+    /// nodes of the input are the right ones, and why.
+    pub(crate) unchecked: Option<String>,
+}
+
+impl From<Answer> for Judged {
+    fn from(answer: Answer) -> Self {
+        Self { answer, detail: None, unchecked: None }
+    }
+}
+
+impl Display for Sent {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Facts { .. } => "facts",
+            Self::Report => "the facts of a report",
+            Self::Nodes => "nodes",
+        })
+    }
+}
+
+impl FactSink {
+    /// The answer, after the last fact.
+    pub(crate) fn judge(self, sent: Sent) -> Judged {
+        let plain = Judged::from;
+        let contradiction = match (sent, self.task) {
+            (Sent::Report, Task::Validation) |
+            (Sent::Nodes, Task::Evaluation) => false,
+            (Sent::Facts { .. }, Task::Validation | Task::Evaluation) |
+            (Sent::Report | Sent::Nodes, _) => {
+                return plain(Answer::error(
+                    ProductErrorKind::Internal,
+                    format!("{sent} are no answer to this question"),
+                ));
+            },
+            (Sent::Facts { contradiction }, _) => contradiction,
+        };
+        match self.task {
+            // From a contradiction follows everything.
+            Task::Entailment if contradiction => return plain(Answer::Proved),
+            Task::Consistency if contradiction => {
+                return plain(Answer::Inconsistent)
+            },
+            Task::Consistency => return plain(Answer::NoneFound),
+            Task::Sameness | Task::Membership => {
+                return plain(Answer::error(
+                    ProductErrorKind::Internal,
+                    "facts are no answer to this question",
+                ));
+            },
+            _ => {},
+        }
+        if let Some(fault) = self.fault {
+            return plain(Answer::error(
+                ProductErrorKind::Limit,
+                fault.to_string(),
+            ));
+        }
+        let result = match self.look {
+            Look::Nothing if self.task == Task::Reading => {
+                return plain(Answer::Accepted)
+            },
+            Look::Nothing => {
+                return plain(Answer::Unsupported(
+                    "the suite has no N-Triples version to compare the facts \
+                     with"
+                        .to_owned(),
+                ));
+            },
+            Look::Result(comparison) => return Self::judge_result(&comparison),
+            Look::Goal(search) => {
+                search.finish().map(|result| {
+                    match result {
+                        GoalResult::Found => plain(Answer::Proved),
+                        GoalResult::Missing(missing) => {
+                            Judged {
+                                detail: Some(
+                                    Described {
+                                        what:  "missing",
+                                        facts: &missing,
+                                    }
+                                    .to_string(),
+                                ),
+                                ..Answer::NotDerived.into()
+                            }
+                        },
+                    }
+                })
+            },
+            Look::Compare { expected, given } => {
+                expected.compare(&given).map(|result| {
+                    plain(match result {
+                        Comparison::Same => Answer::Same,
+                        Comparison::Different { missing, extra } => {
+                            Answer::Different(Described::difference(
+                                &missing, &extra,
+                            ))
+                        },
+                    })
+                })
+            },
+        };
+        result.unwrap_or_else(|error| {
+            plain(Answer::error(
+                ProductErrorKind::Limit,
+                error.to_string(),
+            ))
+        })
+    }
+
+    fn judge_result(comparison: &ResultComparison) -> Judged {
+        let error = |error: &ResultError| {
+            Judged::from(Answer::error(
+                if error.is_limit() {
+                    ProductErrorKind::Limit
+                } else {
+                    ProductErrorKind::Internal
+                },
+                format!("the result can't be judged: {error}"),
+            ))
+        };
+        let conforms = match comparison.given_conforms() {
+            Ok(conforms) => conforms,
+            Err(wrong) => return error(&wrong),
+        };
+        match (comparison.compare(), conforms) {
+            (Err(wrong), _) => error(&wrong),
+            (Ok(Verdict::Same { unchecked }), conforms) => {
+                Judged {
+                    unchecked,
+                    ..conforms
+                        .map_or(Answer::Same, |conforms| {
+                            Answer::ExpectedReport { conforms }
+                        })
+                        .into()
+                }
+            },
+            (Ok(Verdict::Different(how)), None) => {
+                Answer::Different(how).into()
+            },
+            (Ok(Verdict::Different(how)), Some(conforms)) => {
+                Judged {
+                    detail: Some(how),
+                    ..if conforms {
+                        Answer::Conforms
+                    } else {
+                        Answer::DoesNotConform
+                    }
+                    .into()
+                }
+            },
+        }
+    }
+}

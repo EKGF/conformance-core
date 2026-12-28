@@ -313,6 +313,98 @@
       ]
     },
     {
+      "id": "nodes-1",
+      "name": "nodes-1",
+      "iri": null,
+      "title": "The names of a person",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "test",
+          "path": "cases/nodes-1/test.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "5bdefa429b0f8055643cc1a8c8157585cfb2c1bff4a446d6d1d495dc42c24841",
+          "derived_from": null
+        },
+        {
+          "name": "nodes",
+          "path": "cases/nodes-1/nodes.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "6c53171aec5ff3ff4f53d32085cab9d76365dc218fa96867e7072d0248c5fd36",
+          "derived_from": {
+            "document": "test",
+            "part": "expected-nodes",
+            "tool": "by hand",
+            "version": "1"
+          }
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "nodes-1/evaluate",
+          "kind": "evaluate",
+          "data": "test",
+          "expression": {
+            "start": "urn:example:test",
+            "path": [
+              "urn:example:expression"
+            ]
+          },
+          "focus": {
+            "start": "urn:example:test",
+            "path": [
+              "urn:example:focus"
+            ]
+          },
+          "scope": [
+            {
+              "name": "number",
+              "value": {
+                "start": "urn:example:test",
+                "path": [
+                  "urn:example:number"
+                ]
+              }
+            }
+          ],
+          "ordered": false,
+          "nodes": "nodes",
+          "profiles": [
+            "shacl12-node-expr"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "nodes-1/evaluate-fails",
+          "kind": "evaluate-fails",
+          "data": "test",
+          "expression": {
+            "start": "urn:example:test",
+            "path": [
+              "urn:example:bad"
+            ]
+          },
+          "focus": null,
+          "scope": [],
+          "profiles": [
+            "shacl12-node-expr"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
       "id": "number-1",
       "name": "number-1",
       "iri": null,
@@ -431,6 +523,214 @@
           "profile": "owl2-dl",
           "profiles": [
             "owl2-dl"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "report-1",
+      "name": "report-1",
+      "iri": null,
+      "title": "A person has a name",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "data",
+          "path": "cases/report-1/data.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ecac96e662465f0918c9717dd80f42bcc6b6f4eab69aba4c8130b4a14e5dbfd7",
+          "derived_from": null
+        },
+        {
+          "name": "good-data",
+          "path": "cases/report-1/good-data.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "c6b7200b177e2e54ac44d7b9fcfcfcc811602ce436f42f5bb04a987e41a2f6a6",
+          "derived_from": null
+        },
+        {
+          "name": "shapes",
+          "path": "cases/report-1/shapes.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "a75b2e1b367922c3a76ef2564d191342368c51ba6abb92029ebaefd95235feeb",
+          "derived_from": null
+        },
+        {
+          "name": "bad-shapes",
+          "path": "cases/report-1/bad-shapes.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "77b7c26c34392619541af822524fef41bc5d1aaa6fef3c0216ef1f3478c1b2ff",
+          "derived_from": null
+        },
+        {
+          "name": "report",
+          "path": "cases/report-1/report.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "c5a891a78b5530957ba4b97f68e415bb34b2807d17e777a5228ffb99ba33dcf9",
+          "derived_from": {
+            "document": "shapes",
+            "part": "expected-report",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "good-report",
+          "path": "cases/report-1/good-report.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "1db51742367691ee7c9855c099c3e7380e292e1dc5bb14fcd1b00678a0a2df7f",
+          "derived_from": {
+            "document": "shapes",
+            "part": "expected-report",
+            "tool": "by hand",
+            "version": "1"
+          }
+        }
+      ],
+      "imports": [
+        {
+          "iri": "http://example.org/more-shapes",
+          "document": null,
+          "reason": "Nobody may copy it."
+        }
+      ],
+      "checks": [
+        {
+          "id": "report-1/violates",
+          "kind": "violates",
+          "data": "data",
+          "shapes": "shapes",
+          "disallowed_severities": null,
+          "report": "report",
+          "profiles": [
+            "shacl12-core"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "report-1/conforms",
+          "kind": "conforms",
+          "data": "good-data",
+          "shapes": "shapes",
+          "disallowed_severities": [
+            "http://www.w3.org/ns/shacl#Violation"
+          ],
+          "report": "good-report",
+          "profiles": [
+            "shacl12-core"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "report-1/validate-fails",
+          "kind": "validate-fails",
+          "data": "data",
+          "shapes": "bad-shapes",
+          "disallowed_severities": null,
+          "profiles": [
+            "shacl12-core"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "rules-1",
+      "name": "rules-1",
+      "iri": null,
+      "title": "A person is an agent",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "data",
+          "path": "cases/rules-1/data.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ecac96e662465f0918c9717dd80f42bcc6b6f4eab69aba4c8130b4a14e5dbfd7",
+          "derived_from": null
+        },
+        {
+          "name": "rules",
+          "path": "cases/rules-1/rules.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "a3f84aeed000ab2332488530ca6fd0d15b8b1195ed5abc4a7f5faa47c57f48c0",
+          "derived_from": null
+        },
+        {
+          "name": "bad-rules",
+          "path": "cases/rules-1/bad-rules.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e92547d71df65963b02f629bc0ad9ac0cfa66430ed338309ce8526ee3e8b8233",
+          "derived_from": null
+        },
+        {
+          "name": "facts",
+          "path": "cases/rules-1/facts.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "25b6985d1d02dc68f64f83552813646c954d9265ba31993af5f9660c12a496d9",
+          "derived_from": {
+            "document": "rules",
+            "part": "expected-facts",
+            "tool": "by hand",
+            "version": "1"
+          }
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "rules-1/derive",
+          "kind": "derive",
+          "data": "data",
+          "rules": "rules",
+          "facts": "facts",
+          "profiles": [
+            "shacl12-inference-rules"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "rules-1/derive-fails",
+          "kind": "derive-fails",
+          "data": "data",
+          "rules": "bad-rules",
+          "profiles": [
+            "shacl12-inference-rules"
           ],
           "semantics": [],
           "recognized_datatypes": null,

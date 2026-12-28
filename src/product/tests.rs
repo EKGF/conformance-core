@@ -1,7 +1,7 @@
 //! Tests of what a product gets and of the answers that its facts give.
 
 use {
-    super::{Asked, FactSink, Judged, Prepared, Question, prepare},
+    super::{Asked, FactSink, Judged, Prepared, Question, Sent, prepare},
     crate::{
         index::{
             Case,
@@ -18,6 +18,8 @@ use {
         suite::Suite,
     },
 };
+
+mod roles;
 
 const TRIPLES: &str = "application/n-triples";
 
@@ -56,7 +58,7 @@ async fn asked(check: &str, reads: &[&str]) -> (Question, FactSink) {
 async fn judged(check: &str, facts: &str, contradiction: bool) -> Judged {
     let (_, mut sink) = asked(check, &[TRIPLES, "text/turtle"]).await;
     sink.send_all(facts.as_bytes()).await.unwrap();
-    sink.judge(contradiction)
+    sink.judge(Sent::Facts { contradiction })
 }
 
 fn iri(name: &str) -> String {
@@ -360,7 +362,7 @@ async fn a_product_that_ignores_a_full_sink_gets_an_error() {
         (0..5).map(|n| fact("a", "b", &format!("c{n}"))).collect();
     assert!(sink.send_all(many.as_bytes()).await.is_err());
     assert!(sink.send_all(fact("a", "b", "c").as_bytes()).await.is_err());
-    let answer = sink.judge(false).answer;
+    let answer = sink.judge(Sent::Facts { contradiction: false }).answer;
     assert!(
         matches!(&answer, Answer::Error(e) if e.kind == ProductErrorKind::Limit),
         "{answer}"

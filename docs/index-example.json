@@ -195,6 +195,226 @@
       ]
     },
     {
+      "id": "shapes-1",
+      "name": "Shapes 1",
+      "iri": null,
+      "title": "A person has a name",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "data",
+          "path": "shapes-1/data.ttl",
+          "media_type": "text/turtle",
+          "base": "http://example.org/shapes",
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "shapes",
+          "path": "shapes-1/shapes.ttl",
+          "media_type": "text/turtle",
+          "base": "http://example.org/shapes",
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "report",
+          "path": "shapes-1/report.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "shapes",
+            "part": "expected-report",
+            "tool": "example",
+            "version": "1.0.0"
+          }
+        },
+        {
+          "name": "report-conforms",
+          "path": "shapes-1/report-conforms.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "shapes",
+            "part": "expected-report",
+            "tool": "example",
+            "version": "1.0.0"
+          }
+        },
+        {
+          "name": "facts",
+          "path": "shapes-1/facts.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "shapes",
+            "part": "expected-facts",
+            "tool": "example",
+            "version": "1.0.0"
+          }
+        },
+        {
+          "name": "nodes",
+          "path": "shapes-1/nodes.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "shapes",
+            "part": "expected-nodes",
+            "tool": "example",
+            "version": "1.0.0"
+          }
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "shapes-1/conforms",
+          "kind": "conforms",
+          "data": "data",
+          "shapes": "shapes",
+          "disallowed_severities": [
+            "http://www.w3.org/ns/shacl#Violation"
+          ],
+          "report": "report-conforms",
+          "profiles": [
+            "shacl12-core"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "shapes-1/violates",
+          "kind": "violates",
+          "data": "data",
+          "shapes": "shapes",
+          "disallowed_severities": null,
+          "report": "report",
+          "profiles": [
+            "shacl12-core"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "shapes-1/validate-fails",
+          "kind": "validate-fails",
+          "data": "data",
+          "shapes": "shapes",
+          "disallowed_severities": null,
+          "profiles": [
+            "shacl12-core"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "shapes-1/derive",
+          "kind": "derive",
+          "data": "data",
+          "rules": "shapes",
+          "facts": "facts",
+          "profiles": [
+            "shacl12-inference-rules"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "shapes-1/derive-fails",
+          "kind": "derive-fails",
+          "data": "data",
+          "rules": "shapes",
+          "profiles": [
+            "shacl12-inference-rules"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "shapes-1/evaluate",
+          "kind": "evaluate",
+          "data": "shapes",
+          "expression": {
+            "start": "http://example.org/shapes#test",
+            "path": [
+              "http://example.org/shapes#action",
+              "http://example.org/shapes#expression"
+            ]
+          },
+          "focus": {
+            "start": "http://example.org/shapes#test",
+            "path": [
+              "http://example.org/shapes#action",
+              "http://example.org/shapes#focus"
+            ]
+          },
+          "scope": [
+            {
+              "name": "number",
+              "value": {
+                "start": "http://example.org/shapes#test",
+                "path": [
+                  "http://example.org/shapes#action",
+                  "http://example.org/shapes#number"
+                ]
+              }
+            }
+          ],
+          "ordered": true,
+          "nodes": "nodes",
+          "profiles": [
+            "shacl12-node-expr"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "shapes-1/evaluate-fails",
+          "kind": "evaluate-fails",
+          "data": "shapes",
+          "expression": {
+            "start": "http://example.org/shapes#test",
+            "path": [
+              "http://example.org/shapes#action",
+              "http://example.org/shapes#expression"
+            ]
+          },
+          "focus": null,
+          "scope": [],
+          "profiles": [
+            "shacl12-node-expr"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
       "id": "syntax-1",
       "name": "syntax-1",
       "iri": null,

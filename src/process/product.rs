@@ -165,7 +165,7 @@ impl ProcessProduct {
         // An error or a given up question drops the session here, which stops
         // the process.
         let reply = session.ask(&request, self.max_facts).await?;
-        if matches!(reply, Reply::Facts { .. }) {
+        if !matches!(reply, Reply::Answer(_)) {
             self.read_facts(&request.facts, facts).await?;
         }
         Files::remove(&request.facts).await?;

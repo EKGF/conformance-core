@@ -1,0 +1,9 @@
+[[failure]]
+check = "nodes-1/evaluate"
+result = "wrong-answer"
+reason = "It finds no nodes."
+
+[[failure]]
+check = "nodes-1/evaluate-fails"
+result = "wrong-answer"
+reason = "It accepts all expressions."

@@ -1,0 +1,6 @@
+<urn:example:PersonShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .
+<urn:example:PersonShape> <http://www.w3.org/ns/shacl#targetClass> <urn:example:Person> .
+<urn:example:PersonShape> <http://www.w3.org/ns/shacl#rule> _:rule .
+_:rule <http://www.w3.org/ns/shacl#object> <urn:example:Agent> .
+_:rule <http://www.w3.org/ns/shacl#predicate> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> .
+_:rule <http://www.w3.org/ns/shacl#subject> <http://www.w3.org/ns/shacl#this> .

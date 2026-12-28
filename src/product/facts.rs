@@ -1,31 +1,27 @@
 //! Takes the facts of a product and makes an answer out of them.
 
 use {
-    super::question::goal_facts,
+    super::prepare::goal_facts,
     crate::{
-        index::{Case, Check, CheckQuestion, Document},
-        judge::{Answer, ProductErrorKind, Task},
+        comparison::{ResultComparison, ResultKind, node_fact},
+        index::{Case, Check, CheckKind, CheckQuestion, Document},
+        judge::Task,
         rdf::{
-            Comparison,
             ComparisonError,
             ComparisonLimit,
             Fact,
             FactReader,
             FactSet,
             FactSyntax,
-            GoalResult,
             GoalSearch,
             ReadError,
+            Term,
             TermPlaces,
         },
         suite::{Suite, SuiteError},
     },
-    std::fmt::Write as _,
     tokio::io::AsyncRead,
 };
-
-/// The most facts that are named in a message.
-const SHOWN: usize = 10;
 
 /// Takes the facts of a product, one at a time.
 ///
@@ -33,17 +29,21 @@ const SHOWN: usize = 10;
 /// send faster than the facts are judged.
 #[derive(Debug)]
 pub struct FactSink {
-    task:  Task,
-    look:  Look,
-    fault: Option<ComparisonError>,
+    pub(super) task:  Task,
+    pub(super) look:  Look,
+    pub(super) fault: Option<ComparisonError>,
+    /// The nodes that came through [`FactSink::send_node`].
+    nodes:            usize,
 }
 
 #[derive(Debug)]
-enum Look {
+pub(super) enum Look {
     /// Looks for a goal.
     Goal(Box<GoalSearch>),
     /// Keeps the facts for a comparison with the expected ones.
     Compare { expected: FactSet, given: FactSet },
+    /// Keeps a result that can belong to its input.
+    Result(Box<ResultComparison>),
     /// The suite has nothing to compare the facts with.
     Nothing,
 }
@@ -60,13 +60,6 @@ pub enum SinkError {
     Read(#[from] ReadError),
 }
 
-/// The answer that the facts give, and a word about it for people.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Judged {
-    pub(crate) answer: Answer,
-    pub(crate) detail: Option<String>,
-}
-
 impl FactSink {
     /// The sink for a check. It reads the expected facts, if the suite has
     /// them.
@@ -77,6 +70,12 @@ impl FactSink {
         limit: ComparisonLimit,
     ) -> Result<Self, SuiteError> {
         let task = check.kind().task();
+        if let Some(kind) = Self::result_kind(&check.question) {
+            let look = Look::Result(Box::new(
+                Self::result(suite, case, check, kind, limit).await?,
+            ));
+            return Ok(Self { task, look, fault: None, nodes: 0 });
+        }
         let expected = match &check.question {
             CheckQuestion::Entails { goal, .. } |
             CheckQuestion::NotEntails { goal, .. } |
@@ -96,7 +95,64 @@ impl FactSink {
                 }
             },
         };
-        Ok(Self { task, look, fault: None })
+        Ok(Self { task, look, fault: None, nodes: 0 })
+    }
+
+    /// What a product sends for the kinds whose result belongs to its input.
+    const fn result_kind(question: &CheckQuestion) -> Option<ResultKind> {
+        use CheckQuestion as Q;
+        match question {
+            Q::Conforms { .. } |
+            Q::Violates { .. } |
+            Q::ValidateFails { .. } => Some(ResultKind::Report),
+            Q::Derive { .. } | Q::DeriveFails { .. } => Some(ResultKind::Facts),
+            Q::Evaluate { ordered, .. } => {
+                Some(ResultKind::Nodes { ordered: *ordered })
+            },
+            Q::EvaluateFails { .. } => {
+                Some(ResultKind::Nodes { ordered: true })
+            },
+            _ => None,
+        }
+    }
+
+    /// The comparison with the expected result, which is looked at first.
+    async fn result(
+        suite: &Suite,
+        case: &Case,
+        check: &Check,
+        kind: ResultKind,
+        limit: ComparisonLimit,
+    ) -> Result<ResultComparison, SuiteError> {
+        let mut comparison = ResultComparison::new(kind, limit);
+        let expected = check.question.expected();
+        let Some(document) = expected.and_then(|(name, _)| case.document(name))
+        else {
+            return Ok(comparison);
+        };
+        let expected = Self::read(suite, document, limit).await?;
+        let right = match check.kind() {
+            CheckKind::Conforms => Some(true),
+            CheckKind::Violates => Some(false),
+            _ => None,
+        };
+        match comparison.expect(expected) {
+            Ok(conforms) if conforms == right => Ok(comparison),
+            Ok(_) => {
+                Err(Self::wrong(
+                    document,
+                    format!(
+                        "sh:conforms doesn't fit the kind {}",
+                        check.kind()
+                    ),
+                ))
+            },
+            Err(error) => Err(Self::wrong(document, error.to_string())),
+        }
+    }
+
+    fn wrong(document: &Document, why: String) -> SuiteError {
+        SuiteError::Facts { path: document.path.clone(), why }
     }
 
     async fn read(
@@ -104,9 +160,7 @@ impl FactSink {
         document: &Document,
         limit: ComparisonLimit,
     ) -> Result<FactSet, SuiteError> {
-        let wrong = |why: String| {
-            SuiteError::Facts { path: document.path.clone(), why }
-        };
+        let wrong = |why| Self::wrong(document, why);
         let syntax = if document.media_type.as_str() == "application/n-triples"
         {
             FactSyntax::NTriples
@@ -145,10 +199,23 @@ impl FactSink {
         let result = match &mut self.look {
             Look::Goal(search) => search.see(&fact),
             Look::Compare { given, .. } => given.insert(fact),
+            Look::Result(comparison) => comparison.see(fact),
             Look::Nothing => Ok(()),
         };
         self.fault = result.err();
         Ok(result?)
+    }
+
+    /// Takes the next node of an evaluation.
+    ///
+    /// # Errors
+    /// When there are too many nodes.
+    pub async fn send_node(
+        &mut self,
+        node: impl Into<Term>,
+    ) -> Result<(), SinkError> {
+        self.nodes += 1;
+        self.send(node_fact(self.nodes, node.into())).await
     }
 
     /// Takes all facts of a stream of N-Quads. N-Triples is a part of N-Quads.
@@ -167,87 +234,4 @@ impl FactSink {
         }
         Ok(())
     }
-
-    /// The answer, after the last fact.
-    pub(crate) fn judge(self, contradiction: bool) -> Judged {
-        let plain = |answer| Judged { answer, detail: None };
-        match self.task {
-            // From a contradiction follows everything.
-            Task::Entailment if contradiction => return plain(Answer::Proved),
-            Task::Consistency if contradiction => {
-                return plain(Answer::Inconsistent)
-            },
-            Task::Consistency => return plain(Answer::NoneFound),
-            Task::Sameness | Task::Membership => {
-                return plain(Answer::error(
-                    ProductErrorKind::Internal,
-                    "facts are no answer to this question",
-                ));
-            },
-            _ => {},
-        }
-        if let Some(fault) = self.fault {
-            return plain(Answer::error(
-                ProductErrorKind::Limit,
-                fault.to_string(),
-            ));
-        }
-        let result = match self.look {
-            Look::Nothing if self.task == Task::Reading => {
-                return plain(Answer::Accepted)
-            },
-            Look::Nothing => {
-                return plain(Answer::Unsupported(
-                    "the suite has no N-Triples version to compare the facts \
-                     with"
-                        .to_owned(),
-                ));
-            },
-            Look::Goal(search) => {
-                search.finish().map(|result| {
-                    match result {
-                        GoalResult::Found => plain(Answer::Proved),
-                        GoalResult::Missing(missing) => {
-                            Judged {
-                                answer: Answer::NotDerived,
-                                detail: Some(show("missing", &missing)),
-                            }
-                        },
-                    }
-                })
-            },
-            Look::Compare { expected, given } => {
-                expected.compare(&given).map(|result| {
-                    plain(match result {
-                        Comparison::Same => Answer::Same,
-                        Comparison::Different { missing, extra } => {
-                            Answer::Different(format!(
-                                "{}\n{}",
-                                show("missing", &missing),
-                                show("extra", &extra)
-                            ))
-                        },
-                    })
-                })
-            },
-        };
-        result.unwrap_or_else(|error| {
-            plain(Answer::error(
-                ProductErrorKind::Limit,
-                error.to_string(),
-            ))
-        })
-    }
-}
-
-fn show(what: &str, facts: &[Fact]) -> String {
-    let mut text = format!("{} facts {what}", facts.len());
-    for fact in facts.iter().take(SHOWN) {
-        // Writing to a String can't fail.
-        let _ = write!(text, "\n  {fact}");
-    }
-    if facts.len() > SHOWN {
-        let _ = write!(text, "\n  and {} more", facts.len() - SHOWN);
-    }
-    text
 }

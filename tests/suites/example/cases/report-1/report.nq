@@ -1,0 +1,20 @@
+_:report <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#ValidationReport> .
+_:report <http://www.w3.org/ns/shacl#conforms> "false"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+_:report <http://www.w3.org/ns/shacl#result> _:result .
+_:result <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#ValidationResult> .
+_:result <http://www.w3.org/ns/shacl#focusNode> <urn:example:Tom> .
+_:result <http://www.w3.org/ns/shacl#resultPath> <urn:example:name> .
+_:result <http://www.w3.org/ns/shacl#resultSeverity> <http://www.w3.org/ns/shacl#Violation> .
+_:result <http://www.w3.org/ns/shacl#sourceConstraintComponent> <http://www.w3.org/ns/shacl#MinCountConstraintComponent> .
+_:result <http://www.w3.org/ns/shacl#sourceShape> _:name .
+<urn:example:Tom> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Person> <urn:conformance:data> .
+<urn:example:Ann> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Person> <urn:conformance:data> .
+<urn:example:Ann> <urn:example:name> "Ann" <urn:conformance:data> .
+<urn:example:PersonShape> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> <urn:conformance:shapes> .
+<urn:example:PersonShape> <http://www.w3.org/ns/shacl#targetClass> <urn:example:Person> <urn:conformance:shapes> .
+<urn:example:PersonShape> <http://www.w3.org/ns/shacl#property> _:name <urn:conformance:shapes> .
+_:name <http://www.w3.org/ns/shacl#path> <urn:example:name> <urn:conformance:shapes> .
+_:name <http://www.w3.org/ns/shacl#minCount> "1"^^<http://www.w3.org/2001/XMLSchema#integer> <urn:conformance:shapes> .
+<urn:example:PersonShape> <http://www.w3.org/ns/shacl#property> _:friend <urn:conformance:shapes> .
+_:friend <http://www.w3.org/ns/shacl#path> <urn:example:friend> <urn:conformance:shapes> .
+_:friend <http://www.w3.org/ns/shacl#maxCount> "1"^^<http://www.w3.org/2001/XMLSchema#integer> <urn:conformance:shapes> .

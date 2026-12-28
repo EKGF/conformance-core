@@ -1,0 +1,9 @@
+[[failure]]
+check = "report-1/violates"
+result = "wrong-answer"
+reason = "It finds no violation."
+
+[[failure]]
+check = "report-1/validate-fails"
+result = "wrong-answer"
+reason = "It accepts all shapes."

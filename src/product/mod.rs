@@ -3,6 +3,8 @@
 mod adapter;
 mod facts;
 mod input;
+mod judged;
+mod prepare;
 mod question;
 
 #[cfg(test)]
@@ -15,6 +17,6 @@ pub use {
     question::{Asked, Question},
 };
 pub(crate) use {
-    facts::Judged,
-    question::{Prepared, prepare},
+    judged::{Judged, Sent},
+    prepare::{Prepared, prepare},
 };

@@ -14,17 +14,27 @@ ROOT = Path(__file__).resolve().parent.parent / "tests/suites/example"
 RL, RDF, DIRECT = ["owl2-rl"], ["owl2-rdf-based-semantics"], ["owl2-direct-semantics"]
 TURTLE, TRIPLES, QUADS = "text/turtle", "application/n-triples", "application/n-quads"
 SUB = "<http://www.w3.org/2000/01/rdf-schema#subClassOf>"
+SH, XSD = "http://www.w3.org/ns/shacl#", "http://www.w3.org/2001/XMLSchema#"
+RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 TYPE = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
 files: dict[str, bytes] = {}
 cases: list[dict] = []
+
+
+def term(text: str) -> str:
+    names = {"type": TYPE, "sub": SUB, "DATA": "<urn:conformance:data>", "SHAPES": "<urn:conformance:shapes>",
+             "true": f'"true"^^<{XSD}boolean>', "false": f'"false"^^<{XSD}boolean>'}
+    if text in names or text[0] in '_"':
+        return names.get(text, text)
+    prefix, colon, name = text.partition(":")
+    return f"<{ {'sh': SH, 'rdf': RDF_NS}[prefix] }{name}>".replace(" ", "") if colon else f"<urn:example:{text}>"
 
 
 def lines(text: str) -> str:
     """`a type B` on each line, with short names for IRIs."""
     out = []
     for line in filter(None, map(str.strip, text.splitlines())):
-        terms = [{"type": TYPE, "sub": SUB}.get(t, t if t[0] in '_"' else f"<urn:example:{t}>")
-                 for t in line.split()]
+        terms = [term(t) for t in line.split()]
         out.append(" ".join(terms) + " .\n")
     return "".join(out)
 
@@ -55,6 +65,72 @@ def check(kind: str, id=None, profiles=RL, semantics=(), datatypes=None, errata=
                     if key == part else [(key, value)])}
     return {"id": id or kind, "kind": kind, **own, "profiles": profiles,
             "semantics": list(semantics), "recognized_datatypes": datatypes, "errata": list(errata), "corrected": corrected}
+
+
+def expected(part: str, document: str) -> dict:
+    return {"document": document, "part": f"expected-{part}", "tool": "by hand", "version": "1"}
+
+
+def results() -> None:
+    """The cases whose right answer is a report, facts or nodes."""
+    core, rules, nodes = ["shacl12-core"], ["shacl12-inference-rules"], ["shacl12-node-expr"]
+    data = "Tom type Person\nAnn type Person\nAnn name \"Ann\""
+    shapes = """
+        PersonShape type sh:NodeShape
+        PersonShape sh:targetClass Person
+        PersonShape sh:property _:name
+        _:name sh:path name
+        _:name sh:minCount "1"^^<http://www.w3.org/2001/XMLSchema#integer>
+        PersonShape sh:property _:friend
+        _:friend sh:path friend
+        _:friend sh:maxCount "1"^^<http://www.w3.org/2001/XMLSchema#integer>"""
+    graphs = "".join(f"\n{line} {graph}" for text, graph in ((data, "DATA"), (shapes, "SHAPES"))
+                     for line in text.splitlines() if line.strip())
+    report = """
+        _:report type sh:ValidationReport
+        _:report sh:conforms false
+        _:report sh:result _:result
+        _:result type sh:ValidationResult
+        _:result sh:focusNode Tom
+        _:result sh:resultPath name
+        _:result sh:resultSeverity sh:Violation
+        _:result sh:sourceConstraintComponent sh:MinCountConstraintComponent
+        _:result sh:sourceShape _:name""" + graphs
+    good = "_:report type sh:ValidationReport\n_:report sh:conforms true"
+    case("report-1", "A person has a name", [
+        document("report-1", "data", TRIPLES, lines(data)),
+        document("report-1", "good-data", TRIPLES, lines(data + "\nTom name \"Tom\"")),
+        document("report-1", "shapes", TRIPLES, lines(shapes)),
+        document("report-1", "bad-shapes", TRIPLES, lines(shapes + "\n_:name sh:minCount \"one\"")),
+        document("report-1", "report", QUADS, lines(report), derived_from=expected("report", "shapes")),
+        document("report-1", "good-report", QUADS, lines(good), derived_from=expected("report", "shapes")),
+    ], [
+        check("violates", profiles=core, data="data", shapes="shapes", disallowed_severities=None, report="report"),
+        check("conforms", profiles=core, data="good-data", shapes="shapes", disallowed_severities=[SH + "Violation"],
+              report="good-report"),
+        check("validate-fails", profiles=core, data="data", shapes="bad-shapes", disallowed_severities=None),
+    ], [{"iri": "http://example.org/more-shapes", "document": None, "reason": "Nobody may copy it."}])
+    rule = "PersonShape type sh:NodeShape\nPersonShape sh:targetClass Person\nPersonShape sh:rule _:rule\n_:rule sh:object "
+    case("rules-1", "A person is an agent", [
+        document("rules-1", "data", TRIPLES, lines(data)),
+        document("rules-1", "rules", TRIPLES, lines(rule + "Agent\n_:rule sh:predicate type\n_:rule sh:subject sh:this")),
+        document("rules-1", "bad-rules", TRIPLES, lines(rule + "Agent")),
+        document("rules-1", "facts", TRIPLES, lines("Tom type Agent\nAnn type Agent"),
+                 derived_from=expected("facts", "rules")),
+    ], [check("derive", profiles=rules, data="data", rules="rules", facts="facts"),
+        check("derive-fails", profiles=rules, data="data", rules="bad-rules")])
+    test = "test expression _:all\n_:all sh:union _:l1\n_:l1 rdf:first _:this\n_:l1 rdf:rest rdf:nil\n_:this sh:path name\n" \
+           "test bad _:bad\n_:bad sh:unknown Tom\ntest focus Ann\ntest number \"7\"\nAnn name \"Ann\"\nAnn name \"Anna\""
+    def to(name):
+        return {"start": "urn:example:test", "path": [f"urn:example:{name}"]}
+    scope = {"scope": [{"name": "number", "value": to("number")}]}
+    case("nodes-1", "The names of a person", [
+        document("nodes-1", "test", TRIPLES, lines(test)),
+        document("nodes-1", "nodes", TRIPLES, lines("_:l rdf:_1 \"Ann\"\n_:l rdf:_2 \"Anna\""),
+                 derived_from=expected("nodes", "test")),
+    ], [check("evaluate", profiles=nodes, data="test", expression=to("expression"), focus=to("focus"), **scope,
+              ordered=False, nodes="nodes"),
+        check("evaluate-fails", profiles=nodes, data="test", expression=to("bad"), focus=None, scope=[])])
 
 
 def build() -> None:
@@ -117,6 +193,7 @@ def build() -> None:
     case("syntax-2", "Turtle that is wrong",
          [document("syntax-2", "bad", TURTLE, "@prefix : <urn:example:> .\n:Tom :likes .\n")],
          [check("refuse", profiles=["rdf11-turtle"], document="bad")])
+    results()
     index = {
         "format": 1,
         "suite": {"id": "example", "title": "Example suite of conformance-core",

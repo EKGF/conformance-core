@@ -9,12 +9,15 @@ use {
         CheckKind,
         DocumentName,
         ErratumId,
+        Evaluation,
         IriText,
         MediaType,
+        Pointer,
+        ScopeVariable,
         check::{Check, CheckQuestion, DocumentChoice},
     },
     crate::profile::ProfileToken,
-    serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct},
+    serde::Deserialize,
 };
 
 /// A check in the file. The field `kind` says which other fields it has.
@@ -45,6 +48,20 @@ pub(super) enum CheckRecord {
     Member(MemberRecord),
     /// The documents are not in the profile.
     NotMember(MemberRecord),
+    /// The data conforms to the shapes.
+    Conforms(ReportRecord),
+    /// The data doesn't conform to the shapes.
+    Violates(ReportRecord),
+    /// The shapes can't be used.
+    ValidateFails(ValidationRecord),
+    /// The rules give these facts.
+    Derive(DeriveRecord),
+    /// The rules can't be used.
+    DeriveFails(RulesRecord),
+    /// The expression gives these nodes.
+    Evaluate(EvaluateRecord),
+    /// The expression can't be evaluated.
+    EvaluateFails(ExpressionRecord),
 }
 
 /// Declares the record of one or more kinds: its own fields, and those of all
@@ -128,6 +145,72 @@ record!(MemberRecord {
     /// The profile that the documents are in, or not.
     profile: ProfileToken,
 });
+record!(ReportRecord {
+    /// The data.
+    data: DocumentName,
+    /// The shapes. This can be the same document.
+    shapes: DocumentName,
+    /// Results of these severities make the data not conform. Sorted. Null when the standard says
+    /// which.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(test, schemars(with = "super::nullable::Nullable<Vec<IriText>>"))]
+    disallowed_severities: Option<Vec<IriText>>,
+    /// The expected report.
+    report: DocumentName,
+});
+record!(ValidationRecord {
+    /// The data.
+    data: DocumentName,
+    /// The shapes. This can be the same document.
+    shapes: DocumentName,
+    /// Results of these severities make the data not conform. Sorted. Null when the standard says
+    /// which.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(test, schemars(with = "super::nullable::Nullable<Vec<IriText>>"))]
+    disallowed_severities: Option<Vec<IriText>>,
+});
+record!(DeriveRecord {
+    /// The data.
+    data:  DocumentName,
+    /// The rules. This can be the same document.
+    rules: DocumentName,
+    /// Exactly the facts that are new.
+    facts: DocumentName,
+});
+record!(RulesRecord {
+    /// The data.
+    data:  DocumentName,
+    /// The rules. This can be the same document.
+    rules: DocumentName,
+});
+record!(EvaluateRecord {
+    /// The data.
+    data: DocumentName,
+    /// The expression, as a node of the data.
+    expression: Pointer,
+    /// The focus node, or null.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(test, schemars(with = "super::nullable::Nullable<Pointer>"))]
+    focus: Option<Pointer>,
+    /// The variables that have a value. Sorted by name.
+    scope: Vec<ScopeVariable>,
+    /// Whether the order of the nodes counts.
+    ordered: bool,
+    /// Exactly the nodes that the expression gives.
+    nodes: DocumentName,
+});
+record!(ExpressionRecord {
+    /// The data.
+    data: DocumentName,
+    /// The expression, as a node of the data.
+    expression: Pointer,
+    /// The focus node, or null.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(test, schemars(with = "super::nullable::Nullable<Pointer>"))]
+    focus: Option<Pointer>,
+    /// The variables that have a value. Sorted by name.
+    scope: Vec<ScopeVariable>,
+});
 
 fn choice(
     normative: DocumentName,
@@ -186,69 +269,42 @@ impl From<CheckRecord> for Check {
                     Q::NotMember { documents, profile }
                 })
             },
-        }
-    }
-}
-
-/// Writes the fields in the order that `docs/index-format.md` gives.
-impl Serialize for Check {
-    fn serialize<S: Serializer>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        use CheckQuestion as Q;
-        let own = match &self.question {
-            Q::Read { .. } | Q::Refuse { .. } | Q::Same { .. } => 1,
-            Q::Entails { .. } | Q::NotEntails { .. } | Q::Closure { .. } => 4,
-            _ => 2,
-        };
-        let mut out = serializer.serialize_struct("Check", own + 7)?;
-        out.serialize_field("id", &self.id)?;
-        out.serialize_field("kind", &self.kind())?;
-        match &self.question {
-            Q::Consistent { premise } | Q::Inconsistent { premise } => {
-                out.serialize_field("premise", &premise.normative)?;
-                out.serialize_field(
-                    "premise_alternatives",
-                    &premise.alternatives,
-                )?;
+            CheckRecord::Conforms(r) => {
+                r.check(|data, shapes, disallowed_severities, report| {
+                    Q::Conforms { data, shapes, disallowed_severities, report }
+                })
             },
-            Q::Entails { premise, goal } |
-            Q::NotEntails { premise, goal } |
-            Q::Closure { premise, goal } => {
-                out.serialize_field("premise", &premise.normative)?;
-                out.serialize_field(
-                    "premise_alternatives",
-                    &premise.alternatives,
-                )?;
-                out.serialize_field("goal", &goal.normative)?;
-                out.serialize_field("goal_alternatives", &goal.alternatives)?;
+            CheckRecord::Violates(r) => {
+                r.check(|data, shapes, disallowed_severities, report| {
+                    Q::Violates { data, shapes, disallowed_severities, report }
+                })
             },
-            Q::Read { document } | Q::Refuse { document } => {
-                out.serialize_field("document", document)?;
+            CheckRecord::ValidateFails(r) => {
+                r.check(|data, shapes, disallowed_severities| {
+                    Q::ValidateFails { data, shapes, disallowed_severities }
+                })
             },
-            Q::Same { documents } => {
-                out.serialize_field("documents", documents)?;
+            CheckRecord::Derive(r) => {
+                r.check(|data, rules, facts| Q::Derive { data, rules, facts })
             },
-            Q::Write { document, write_as } => {
-                out.serialize_field("document", document)?;
-                out.serialize_field("write_as", write_as)?;
+            CheckRecord::DeriveFails(r) => {
+                r.check(|data, rules| Q::DeriveFails { data, rules })
             },
-            Q::Member { documents, profile } |
-            Q::NotMember { documents, profile } => {
-                out.serialize_field("documents", documents)?;
-                out.serialize_field("profile", profile)?;
+            CheckRecord::Evaluate(r) => {
+                r.check(|data, expression, focus, scope, ordered, nodes| {
+                    let evaluation =
+                        Evaluation { data, expression, focus, scope };
+                    Q::Evaluate { evaluation, ordered, nodes }
+                })
+            },
+            CheckRecord::EvaluateFails(r) => {
+                r.check(|data, expression, focus, scope| {
+                    let evaluation =
+                        Evaluation { data, expression, focus, scope };
+                    Q::EvaluateFails { evaluation }
+                })
             },
         }
-        out.serialize_field("profiles", &self.profiles)?;
-        out.serialize_field("semantics", &self.semantics)?;
-        out.serialize_field(
-            "recognized_datatypes",
-            &self.recognized_datatypes,
-        )?;
-        out.serialize_field("errata", &self.errata)?;
-        out.serialize_field("corrected", &self.corrected)?;
-        out.end()
     }
 }
 

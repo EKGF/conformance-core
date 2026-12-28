@@ -152,7 +152,7 @@ impl<'f> Colours<'f> {
                 for &node in &fact.places {
                     let look =
                         fact.places.iter().fold(fact.hash, |hash, &other| {
-                            let colour = self.current[other] as u64;
+                            let colour = self.seen_colour(other);
                             mix(mix(hash, colour), u64::from(other == node))
                         });
                     // A sum, because the facts have no order.
@@ -171,6 +171,18 @@ impl<'f> Colours<'f> {
             }
         }
         Ok(even)
+    }
+
+    /// The colour as the nodes around it see it. All nodes that are too many on
+    /// one side look the same. So one difference doesn't spread over the whole
+    /// set, and a message can show where it is.
+    fn seen_colour(&self, node: usize) -> u64 {
+        let colour = self.current[node];
+        if self.counts[colour].is_even() {
+            colour as u64
+        } else {
+            u64::MAX
+        }
     }
 
     /// Splits one colour by what its nodes see. The nodes that saw nothing new

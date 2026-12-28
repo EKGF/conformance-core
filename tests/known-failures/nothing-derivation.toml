@@ -1,0 +1,9 @@
+[[failure]]
+check = "rules-1/derive"
+result = "wrong-answer"
+reason = "It has no rules."
+
+[[failure]]
+check = "rules-1/derive-fails"
+result = "wrong-answer"
+reason = "It accepts all rules."

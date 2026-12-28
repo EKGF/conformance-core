@@ -37,6 +37,12 @@ pub enum Task {
     Writing,
     /// Is each document in the profile?
     Membership,
+    /// Does the data conform to the shapes? What does the report say?
+    Validation,
+    /// Which new facts do the rules give?
+    Derivation,
+    /// Which nodes does the expression give?
+    Evaluation,
 }
 
 impl CheckKind {
@@ -51,6 +57,11 @@ impl CheckKind {
             Self::Same => Task::Sameness,
             Self::Write => Task::Writing,
             Self::Member | Self::NotMember => Task::Membership,
+            Self::Conforms | Self::Violates | Self::ValidateFails => {
+                Task::Validation
+            },
+            Self::Derive | Self::DeriveFails => Task::Derivation,
+            Self::Evaluate | Self::EvaluateFails => Task::Evaluation,
         }
     }
 }
@@ -65,6 +76,9 @@ impl fmt::Display for Task {
             Self::Sameness => "sameness",
             Self::Writing => "writing",
             Self::Membership => "membership",
+            Self::Validation => "validation",
+            Self::Derivation => "derivation",
+            Self::Evaluation => "evaluation",
         })
     }
 }
@@ -90,14 +104,33 @@ pub enum Answer {
     Accepted,
     /// Reading: the document is wrong.
     Refused,
-    /// Closure, sameness, writing: the content is the same.
+    /// Closure, sameness, writing, derivation, evaluation: the content is the
+    /// same.
     Same,
-    /// Closure, sameness, writing, reading: the content differs, and how.
+    /// The same tasks and reading: the content differs, and how.
     Different(String),
     /// Membership: each document is in the profile.
     Member,
     /// Membership: at least one document is not in the profile.
     NotMember,
+    /// Validation: the data conforms. The report is not the expected one, or
+    /// there is none.
+    Conforms,
+    /// Validation: the data doesn't conform. The report is not the expected
+    /// one, or there is none.
+    DoesNotConform,
+    /// Validation: the report is the expected one. The runner finds this out;
+    /// a product sends its report and returns [`Reply::Report`].
+    ///
+    /// [`Reply::Report`]: crate::product::Reply::Report
+    ExpectedReport {
+        /// What the report says.
+        conforms: bool,
+    },
+    /// Validation, derivation, evaluation: the product decided that these
+    /// shapes, rules or this expression can't be used, and why. Any other
+    /// trouble is an [`Answer::Error`].
+    Failure(String),
     /// The product does not claim to do this, and why.
     Unsupported(String),
     /// The product stopped with an error.
@@ -131,6 +164,10 @@ impl fmt::Display for Answer {
             Self::Different(how) => write!(f, "different: {how}"),
             Self::Member => f.write_str("in the profile"),
             Self::NotMember => f.write_str("not in the profile"),
+            Self::Conforms => f.write_str("the data conforms"),
+            Self::DoesNotConform => f.write_str("the data doesn't conform"),
+            Self::ExpectedReport { .. } => f.write_str("the expected report"),
+            Self::Failure(why) => write!(f, "it can't be used: {why}"),
             Self::Unsupported(why) => write!(f, "not supported: {why}"),
             Self::Error(error) => write!(f, "error: {error}"),
             Self::Crash(what) => write!(f, "crash: {what}"),

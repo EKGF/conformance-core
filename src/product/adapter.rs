@@ -67,11 +67,24 @@ pub enum Reply {
     /// An answer.
     Answer(Answer),
     /// All facts were sent to the sink. The runner makes the answer out of
-    /// them.
+    /// them. For a derivation, these are only the new facts, and the same holds
+    /// about blank nodes as for a report.
     Facts {
         /// Whether the product found a contradiction.
         contradiction: bool,
     },
+    /// The validation report was sent to the sink, in the default graph. The
+    /// runner compares it with the expected one.
+    ///
+    /// A blank node of the report can be one of the data or the shapes. Then
+    /// also send the data, in the graph `urn:conformance:data`, and the
+    /// shapes, if they are another document, in the graph
+    /// `urn:conformance:shapes`. Otherwise nobody can check that it is the
+    /// right one, and the report of the run says so.
+    Report,
+    /// The nodes were sent to the sink with [`FactSink::send_node`], in their
+    /// order. About blank nodes the same holds as for a report.
+    Nodes,
 }
 
 impl From<Answer> for Reply {

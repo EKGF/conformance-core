@@ -22,6 +22,7 @@ use {
             Question,
             Reply,
         },
+        rdf::Literal,
         runner::Selection,
         suite::Suite,
     },
@@ -46,6 +47,16 @@ pub fn selections(suite: &Suite) -> [Selection; 3] {
     ]
 }
 
+/// The selections with a report, facts or nodes as the right answer.
+pub fn result_selections(suite: &Suite) -> [Selection; 3] {
+    [
+        "shacl12-core",
+        "shacl12-inference-rules",
+        "shacl12-node-expr",
+    ]
+    .map(|profile| Selection::new(suite, profile.parse().unwrap()))
+}
+
 fn identity(name: &str) -> ProductIdentity {
     ProductIdentity {
         name:    name.to_owned(),
@@ -53,6 +64,9 @@ fn identity(name: &str) -> ProductIdentity {
         iri:     None,
     }
 }
+
+const CONFORMS: &str = "_:r <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#ValidationReport> .\n\
+     _:r <http://www.w3.org/ns/shacl#conforms> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .\n";
 
 /// Accepts everything and finds nothing. It still passes some checks.
 #[derive(Debug)]
@@ -63,8 +77,14 @@ impl Product for Nothing {
 
     fn reads(&self, _: &MediaType) -> bool { true }
 
-    async fn answer(&self, question: &Question, _: &mut FactSink) -> Reply {
+    async fn answer(&self, question: &Question, facts: &mut FactSink) -> Reply {
         match question.task() {
+            Task::Validation => {
+                facts.send_all(CONFORMS.as_bytes()).await.unwrap();
+                Reply::Report
+            },
+            Task::Derivation => Reply::Facts { contradiction: false },
+            Task::Evaluation => Reply::Nodes,
             Task::Consistency | Task::Entailment | Task::Reading => {
                 Reply::Facts { contradiction: false }
             },
@@ -82,6 +102,9 @@ enum Canned {
     Is(fn() -> Answer),
     Facts(&'static str),
     Contradiction,
+    /// The report in this file, in which the labels are changed.
+    Report(&'static str),
+    Nodes(&'static [&'static str]),
 }
 
 const TABLE: &[Row] = &[
@@ -141,6 +164,41 @@ const TABLE: &[Row] = &[
         "",
         Canned::Is(|| Answer::Member),
     ),
+    (
+        Task::Validation,
+        "",
+        "\"one\"",
+        Canned::Is(|| Answer::Failure("one is no number".to_owned())),
+    ),
+    (Task::Validation, "\"Tom\"", "", Canned::Report("good-report.nq")),
+    (Task::Validation, "", "", Canned::Report("report.nq")),
+    (
+        Task::Derivation,
+        "",
+        "#this",
+        Canned::Facts(
+            "<urn:example:Ann> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Agent> .\n\
+             <urn:example:Tom> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Agent> .\n",
+        ),
+    ),
+    (
+        Task::Derivation,
+        "",
+        "",
+        Canned::Is(|| Answer::Failure("a rule has no subject".to_owned())),
+    ),
+    (
+        Task::Evaluation,
+        "",
+        "urn:example:expression",
+        Canned::Nodes(&["Anna", "Ann"]),
+    ),
+    (
+        Task::Evaluation,
+        "",
+        "urn:example:bad",
+        Canned::Is(|| Answer::Failure("unknown expression".to_owned())),
+    ),
 ];
 
 /// Knows the right answer to every question of the example suite.
@@ -185,12 +243,18 @@ impl Product for Table {
             Asked::Membership { documents, .. } => {
                 (&documents[0], documents.get(1))
             },
+            Asked::Validation { data, shapes, .. } => (data, Some(shapes)),
+            Asked::Derivation { data, rules } => (data, Some(rules)),
+            Asked::Evaluation { data, .. } => (data, None),
             other => return Answer::Unsupported(format!("{other:?}")).into(),
         };
-        let (first, second) = (
-            Self::text(Some(first)).await,
-            Self::text(second).await,
-        );
+        let first = Self::text(Some(first)).await;
+        let second = match &question.asked {
+            Asked::Evaluation { expression, .. } => {
+                format!("{expression:?}")
+            },
+            _ => Self::text(second).await,
+        };
         let row = TABLE.iter().find(|(task, one, two, _)| {
             *task == question.task() &&
                 first.contains(one) &&
@@ -200,6 +264,20 @@ impl Product for Table {
             None => Answer::Unsupported("not in the table".to_owned()).into(),
             Some(Canned::Is(answer)) => answer().into(),
             Some(Canned::Contradiction) => Reply::Facts { contradiction: true },
+            Some(Canned::Report(file)) => {
+                let path =
+                    format!("tests/suites/example/cases/report-1/{file}");
+                let report = fs::read_to_string(path).unwrap();
+                let report = report.replace("_:", "_:my-");
+                facts.send_all(report.as_bytes()).await.unwrap();
+                Reply::Report
+            },
+            Some(Canned::Nodes(nodes)) => {
+                for node in nodes {
+                    facts.send_node(Literal::string(*node)).await.unwrap();
+                }
+                Reply::Nodes
+            },
             Some(Canned::Facts(text)) => {
                 facts.send_all(text.as_bytes()).await.unwrap();
                 Reply::Facts { contradiction: false }

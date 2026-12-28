@@ -26,6 +26,8 @@ async fn an_unlisted_profile_is_run_and_named() {
     let names: Vec<_> = unlisted
         .iter()
         .map(|profile| profile.token.as_str())
+        // Without the feature `drafts`, these are not in the list either.
+        .filter(|name| !name.starts_with("shacl12-"))
         .collect();
     assert_eq!(names, ["owl2-rz"]);
     let select = |name: &str| Selection::new(&suite, name.parse().unwrap());

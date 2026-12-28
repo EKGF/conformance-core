@@ -7,9 +7,11 @@
 mod case;
 mod check;
 mod check_record;
+mod check_writer;
 mod document;
 mod erratum;
 mod error;
+mod evaluation;
 mod file;
 mod format;
 mod kind;
@@ -28,6 +30,7 @@ pub use {
     document::{Conversion, Document, DocumentPart, Import},
     erratum::{Erratum, ErratumClass},
     error::{IndexError, Mistake},
+    evaluation::{Evaluation, Pointer, ScopeVariable},
     file::Index,
     format::FormatVersion,
     kind::CheckKind,
@@ -46,5 +49,6 @@ pub use {
         Sha256Digest,
         SuiteId,
         SuitePath,
+        VariableName,
     },
 };

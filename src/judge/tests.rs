@@ -2,49 +2,84 @@
 
 use {
     super::*,
-    crate::index::{Check, CheckKind, CheckQuestion},
+    crate::{
+        index::{
+            Check,
+            CheckKind,
+            CheckQuestion,
+            DocumentChoice,
+            DocumentName,
+            Evaluation,
+            Pointer,
+        },
+        profile::ProfileToken,
+    },
     std::time::Duration,
 };
 
 /// Each answer with a letter for each kind, in the order of `CheckKind::ALL`:
 /// consistent, inconsistent, entails, not-entails, closure, read, refuse, same,
-/// write, member, not-member.
+/// write, member, not-member, conforms, violates, validate-fails, derive,
+/// derive-fails, evaluate, evaluate-fails.
 ///
 /// P passed, n passed with nothing found, W wrong answer, N nothing found, -
-/// answer to another question.
+/// answer to another question, C conformance only.
 fn table() -> Vec<(Answer, &'static str)> {
     vec![
-        (Answer::Consistent, "PW---------"),
-        (Answer::Inconsistent, "WP---------"),
-        (Answer::NoneFound, "nN---------"),
-        (Answer::Proved, "--PW-------"),
-        (Answer::Refuted, "--WP-------"),
-        (Answer::NotDerived, "--Nn-------"),
-        (Answer::Accepted, "-----PW----"),
-        (Answer::Refused, "-----WP----"),
-        (Answer::Same, "----PPWPP--"),
-        (Answer::Different(String::new()), "----WWWWW--"),
-        (Answer::Member, "---------PW"),
-        (Answer::NotMember, "---------WP"),
-        (Answer::Unsupported(String::new()), "uuuuuuuuuuu"),
+        (Answer::Consistent, "PW----------------"),
+        (Answer::Inconsistent, "WP----------------"),
+        (Answer::NoneFound, "nN----------------"),
+        (Answer::Proved, "--PW--------------"),
+        (Answer::Refuted, "--WP--------------"),
+        (Answer::NotDerived, "--Nn--------------"),
+        (Answer::Accepted, "-----PW-----------"),
+        (Answer::Refused, "-----WP-----------"),
+        (Answer::Same, "----PPWPP-----PWPW"),
+        (
+            Answer::Different(String::new()),
+            "----WWWWW-----WWWW",
+        ),
+        (Answer::Member, "---------PW-------"),
+        (Answer::NotMember, "---------WP-------"),
+        (Answer::Conforms, "-----------CWW----"),
+        (Answer::DoesNotConform, "-----------WCW----"),
+        (
+            Answer::ExpectedReport { conforms: true },
+            "-----------PWW----",
+        ),
+        (
+            Answer::ExpectedReport { conforms: false },
+            "-----------WPW----",
+        ),
+        (
+            Answer::Failure(String::new()),
+            "-----------WWPWPWP",
+        ),
+        (
+            Answer::Unsupported(String::new()),
+            "uuuuuuuuuuuuuuuuuu",
+        ),
         (
             Answer::error(ProductErrorKind::Syntax, ""),
-            "sssssssssss",
+            "ssssssssssssssssss",
         ),
         (
             Answer::error(ProductErrorKind::Limit, ""),
-            "lllllllllll",
+            "llllllllllllllllll",
         ),
         (
             Answer::error(ProductErrorKind::Internal, ""),
-            "iiiiiiiiiii",
+            "iiiiiiiiiiiiiiiiii",
         ),
         (
             Answer::error(ProductErrorKind::Protocol, ""),
-            "ppppppppppp",
+            "pppppppppppppppppp",
         ),
-        (Answer::Crash(String::new()), "ccccccccccc"),
-        (Answer::TimeLimit(Duration::ZERO), "ttttttttttt"),
+        (Answer::Crash(String::new()), "cccccccccccccccccc"),
+        (
+            Answer::TimeLimit(Duration::ZERO),
+            "tttttttttttttttttt",
+        ),
     ]
 }
 
@@ -55,6 +90,7 @@ const fn letter(grade: Grade) -> char {
         Grade::Unsupported => 'u',
         Grade::Failed(Failure::WrongAnswer) => 'W',
         Grade::Failed(Failure::NothingFound) => 'N',
+        Grade::Failed(Failure::ConformanceOnly) => 'C',
         Grade::Failed(Failure::AnswerToAnotherQuestion) => '-',
         Grade::Failed(Failure::ErrorSyntax) => 's',
         Grade::Failed(Failure::ErrorLimit) => 'l',
@@ -68,16 +104,16 @@ const fn letter(grade: Grade) -> char {
     }
 }
 
-fn check(kind: CheckKind, errata: bool, corrected: Option<CheckKind>) -> Check {
-    let choice = || {
-        crate::index::DocumentChoice {
-            normative:    "d".parse().unwrap(),
-            alternatives: Vec::new(),
-        }
-    };
-    let document = || "d".parse().unwrap();
-    let profile = || "p".parse().unwrap();
-    let question = match kind {
+fn choice() -> DocumentChoice {
+    DocumentChoice { normative: document(), alternatives: Vec::new() }
+}
+
+fn document() -> DocumentName { "d".parse().unwrap() }
+
+fn profile() -> ProfileToken { "p".parse().unwrap() }
+
+fn question(kind: CheckKind) -> CheckQuestion {
+    match kind {
         CheckKind::Consistent => {
             CheckQuestion::Consistent { premise: choice() }
         },
@@ -116,10 +152,72 @@ fn check(kind: CheckKind, errata: bool, corrected: Option<CheckKind>) -> Check {
                 profile:   profile(),
             }
         },
+        _ => result_question(kind),
+    }
+}
+
+/// The question of a kind whose right answer is a result, or that there is
+/// none.
+fn result_question(kind: CheckKind) -> CheckQuestion {
+    let evaluation = Evaluation {
+        data:       document(),
+        expression: Pointer {
+            start: "urn:x".parse().unwrap(),
+            path:  Vec::new(),
+        },
+        focus:      None,
+        scope:      Vec::new(),
     };
+    match kind {
+        CheckKind::Conforms => {
+            CheckQuestion::Conforms {
+                data:                  document(),
+                shapes:                document(),
+                disallowed_severities: None,
+                report:                document(),
+            }
+        },
+        CheckKind::Violates => {
+            CheckQuestion::Violates {
+                data:                  document(),
+                shapes:                document(),
+                disallowed_severities: None,
+                report:                document(),
+            }
+        },
+        CheckKind::ValidateFails => {
+            CheckQuestion::ValidateFails {
+                data:                  document(),
+                shapes:                document(),
+                disallowed_severities: None,
+            }
+        },
+        CheckKind::Derive => {
+            CheckQuestion::Derive {
+                data:  document(),
+                rules: document(),
+                facts: document(),
+            }
+        },
+        CheckKind::DeriveFails => {
+            CheckQuestion::DeriveFails { data: document(), rules: document() }
+        },
+        CheckKind::Evaluate => {
+            CheckQuestion::Evaluate {
+                evaluation,
+                ordered: true,
+                nodes: document(),
+            }
+        },
+        CheckKind::EvaluateFails => CheckQuestion::EvaluateFails { evaluation },
+        other => panic!("no question for {other}"),
+    }
+}
+
+fn check(kind: CheckKind, errata: bool, corrected: Option<CheckKind>) -> Check {
     Check {
         id: "c/x".parse().unwrap(),
-        question,
+        question: question(kind),
         profiles: vec![profile()],
         semantics: Vec::new(),
         recognized_datatypes: None,
@@ -170,7 +268,7 @@ fn an_erratum_with_a_correction_says_whether_the_answer_is_as_corrected() {
                 .position(|kind| *kind == right)
                 .unwrap();
             let expected = match row.as_bytes()[column] {
-                b'P' | b'n' => 'A',
+                b'P' | b'n' | b'C' => 'A',
                 b'u' => 'u',
                 _ => 'O',
             };

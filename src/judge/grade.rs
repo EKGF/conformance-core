@@ -33,6 +33,9 @@ pub enum Failure {
     WrongAnswer,
     /// The product found nothing, but there is something to find.
     NothingFound,
+    /// Validation: whether the data conforms is right, but the report is not
+    /// the expected one, or there is none.
+    ConformanceOnly,
     /// An answer to another question. This is a mistake in the plug-in.
     AnswerToAnotherQuestion,
     /// The product says that a document is wrong.
@@ -71,9 +74,13 @@ impl Check {
         }
         Grade::Erratum(match self.corrected.map(grade) {
             None => ErratumAnswer::NoRightAnswer,
-            Some(Grade::Passed | Grade::PassedNothingFound) => {
-                ErratumAnswer::AsCorrected
-            },
+            // The expected report of such a check is wrong too, so only whether
+            // the data conforms can be right.
+            Some(
+                Grade::Passed |
+                Grade::PassedNothingFound |
+                Grade::Failed(Failure::ConformanceOnly),
+            ) => ErratumAnswer::AsCorrected,
             Some(_) => ErratumAnswer::Other,
         })
     }
@@ -109,13 +116,28 @@ impl CheckKind {
             (Self::Inconsistent, A::Inconsistent) |
             (Self::Read, A::Accepted | A::Same) |
             (Self::Refuse, A::Refused) |
-            (Self::Closure | Self::Same | Self::Write, A::Same) |
+            (
+                Self::Closure |
+                Self::Same |
+                Self::Write |
+                Self::Derive |
+                Self::Evaluate,
+                A::Same,
+            ) |
             (Self::Member, A::Member) |
-            (Self::NotMember, A::NotMember) => Passed,
+            (Self::NotMember, A::NotMember) |
+            (Self::Conforms, A::ExpectedReport { conforms: true }) |
+            (Self::Violates, A::ExpectedReport { conforms: false }) |
+            (
+                Self::ValidateFails | Self::DeriveFails | Self::EvaluateFails,
+                A::Failure(_),
+            ) => Passed,
             (Self::NotEntails, A::NotDerived) |
             (Self::Consistent, A::NoneFound) => PassedNothingFound,
             (Self::Entails, A::NotDerived) |
             (Self::Inconsistent, A::NoneFound) => Failed(F::NothingFound),
+            (Self::Conforms, A::Conforms) |
+            (Self::Violates, A::DoesNotConform) => Failed(F::ConformanceOnly),
             (Self::Entails, A::Refuted) |
             (Self::NotEntails, A::Proved) |
             (Self::Consistent, A::Inconsistent) |
@@ -124,7 +146,22 @@ impl CheckKind {
             (Self::Refuse, A::Accepted | A::Same | A::Different(_)) |
             (Self::Closure | Self::Same | Self::Write, A::Different(_)) |
             (Self::Member, A::NotMember) |
-            (Self::NotMember, A::Member) => Failed(F::WrongAnswer),
+            (Self::NotMember, A::Member) |
+            (
+                Self::Conforms | Self::Violates | Self::ValidateFails,
+                A::Conforms | A::DoesNotConform | A::ExpectedReport { .. },
+            ) |
+            (
+                Self::Derive |
+                Self::DeriveFails |
+                Self::Evaluate |
+                Self::EvaluateFails,
+                A::Same | A::Different(_),
+            ) |
+            (
+                Self::Conforms | Self::Violates | Self::Derive | Self::Evaluate,
+                A::Failure(_),
+            ) => Failed(F::WrongAnswer),
             _ => Failed(F::AnswerToAnotherQuestion),
         }
     }
@@ -156,6 +193,7 @@ impl fmt::Display for Failure {
         f.write_str(match self {
             Self::WrongAnswer => "wrong-answer",
             Self::NothingFound => "nothing-found",
+            Self::ConformanceOnly => "conformance-only",
             Self::AnswerToAnotherQuestion => "answer-to-another-question",
             Self::ErrorSyntax => "error-syntax",
             Self::ErrorLimit => "error-limit",

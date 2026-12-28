@@ -129,6 +129,24 @@ pub enum Mistake {
         /// The document.
         document: DocumentName,
     },
+    /// The document with the expected result of a check can't be that.
+    #[error(
+        "check {check}: {document} can't be the expected result. That must be \
+         N-Triples or N-Quads, and must hold the right part"
+    )]
+    ExpectedResult {
+        /// The check.
+        check:    CheckId,
+        /// The document.
+        document: DocumentName,
+    },
+    /// The severities or the scope of a check are not sorted, or one is there
+    /// twice.
+    #[error(
+        "check {0}: the disallowed severities and the names in the scope must \
+         be sorted, each only once"
+    )]
+    ListNotSorted(CheckId),
     /// A check names a profile or a semantics twice, or an erratum.
     #[error("check {0} names a profile, a semantics or an erratum twice")]
     LabelTwice(CheckId),

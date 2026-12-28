@@ -13,7 +13,7 @@ use {
     crate::{
         index::DocumentName,
         judge::Answer,
-        product::{FactSink, Judged, Prepared, Product, Reply, prepare},
+        product::{FactSink, Judged, Prepared, Product, Reply, Sent, prepare},
     },
     std::{
         any::Any,
@@ -55,9 +55,10 @@ enum Step {
     /// The product has the question now.
     Asked(Vec<DocumentName>),
     Answered(Answer),
-    Facts {
-        sink:          Box<FactSink>,
-        contradiction: bool,
+    /// The product sent facts, a report or nodes.
+    Sent {
+        sink: Box<FactSink>,
+        what: Sent,
     },
     /// Something is wrong with the suite.
     Damaged(String),
@@ -149,8 +150,10 @@ impl<P: Product> Asker<P> {
         tell(match reply.await {
             Ok(Reply::Answer(answer)) => Step::Answered(answer),
             Ok(Reply::Facts { contradiction }) => {
-                Step::Facts { sink, contradiction }
+                Step::Sent { sink, what: Sent::Facts { contradiction } }
             },
+            Ok(Reply::Report) => Step::Sent { sink, what: Sent::Report },
+            Ok(Reply::Nodes) => Step::Sent { sink, what: Sent::Nodes },
             Err(_) => Step::Answered(Answer::TimeLimit(settings.time)),
         });
     }
@@ -174,9 +177,7 @@ impl<P: Product> Asker<P> {
                 Ok(Step::Damaged(why)) => break Err(why),
                 // The comparison has its own limit, and does not count as time
                 // of the product.
-                Ok(Step::Facts { sink, contradiction }) => {
-                    break Ok(sink.judge(contradiction))
-                },
+                Ok(Step::Sent { sink, what }) => break Ok(sink.judge(what)),
                 Ok(Step::Answered(answer)) => answer,
                 Err(RecvTimeoutError::Timeout) => Answer::TimeLimit(limit),
                 Err(RecvTimeoutError::Disconnected) => {
@@ -190,7 +191,7 @@ impl<P: Product> Asker<P> {
                     })
                 },
             };
-            break Ok(Judged { answer, detail: None });
+            break Ok(answer.into());
         };
         Attempt { judged, versions }
     }

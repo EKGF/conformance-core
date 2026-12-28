@@ -91,6 +91,12 @@ Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one),
 | `same` | `documents` (two) | both have the same content |
 | `write` | `document`, `write_as` (media type) | the document, written in that syntax and read again, has the same content |
 | `member`, `not-member` | `documents`, `profile` | all documents together are, or are not, in the profile |
+| `conforms`, `violates` | `data`, `shapes`, `disallowed_severities`, `report` | the report says that the data conforms, or not, and is the expected one |
+| `validate-fails` | `data`, `shapes`, `disallowed_severities` | the product says that the shapes can't be used |
+| `derive` | `data`, `rules`, `facts` | the rules give exactly these new facts |
+| `derive-fails` | `data`, `rules` | the product says that the rules can't be used |
+| `evaluate` | `data`, `expression`, `focus`, `scope`, `ordered`, `nodes` | the expression gives exactly these nodes |
+| `evaluate-fails` | `data`, `expression`, `focus`, `scope` | the product says that the expression can't be evaluated |
 
 What some kinds ask exactly:
 
@@ -100,13 +106,27 @@ What some kinds ask exactly:
   is judged with its own imports. The documents are never merged. The label "member" holds when each of them is in the profile;
   "not-member" holds when at least one is not. Only documents that count are named, no alternatives.
 
+The kinds with a result, from `conforms` on, are made for SHACL. Their own fields:
+
+- `data`, `shapes` and `rules` name documents. Data and shapes can be the same document.
+- `disallowed_severities` is a list of IRIs: results of these severities make the data not conform. null means what the standard says.
+- `expression` and `focus` are pointers to nodes of the data. A pointer has a `start`, which is an IRI, and a `path`, which is a list of
+  predicates to follow from there. So it can lead to a blank node. Each step has exactly one value. `focus` can be null.
+- `scope` is a list of variables that have a value. Each has a `name`, without `?`, and a pointer as `value`.
+- `ordered` says whether the order of the nodes counts.
+- `report`, `facts` and `nodes` name the document with the expected result, in N-Quads or N-Triples. The result is in the default graph. If it has a
+  blank node of the input, the document also has the input, in the graphs `urn:conformance:data` and `urn:conformance:shapes`. The second
+  graph also holds rules, and is there only if they are a document of their own. A list of nodes is one blank node with the nodes as values of `rdf:_1`,
+  `rdf:_2` and so on. [How results are compared](reports.md) says what counts.
+
 `recognized_datatypes` says which datatypes have a meaning in this check. Some semantics, such as `rdfs11`, leave that open, and the right
 answer depends on it.
 
 - null: the semantics has no such choice, or fixes the set itself, as in OWL 2 and SHACL. It is also null for each kind without a premise.
 - A list of IRIs: exactly these are recognized, besides those that the semantics always requires. An empty list means only the required ones.
 
-`corrected` is for a check with errata. It is the kind that is right, always the opposite of `kind`, or null when nobody can say.
+`corrected` is for a check with errata. It is the kind that is right, always the opposite of `kind`, or null when nobody can say. The opposite
+of `conforms` is `violates`; the other kinds with a result have none, so there it is always null.
 Without errata it is null. The result of such a check is neither passed nor failed, but the report says whether the answer was the
 corrected one, so that a change of answer is seen.
 
@@ -115,7 +135,8 @@ A product gets the document that counts if it can read it, and otherwise the fir
 
 The premise is taken together with all `imports` of the case. So a case has only imports that every premise in it reaches, directly or through
 another import. If two premises import different documents, make two cases. An import can lead back to the premise: that adds nothing. The index
-doesn't say which document has which import statement. A `goal` has no imports, and for `member` and `not-member` a product looks at the import
+doesn't say which document has which import statement. For the kinds with a result, the same holds for the shapes or the rules instead of the premise; import statements
+in the data don't count. For `evaluate`, it is the data. A `goal` has no imports, and for `member` and `not-member` a product looks at the import
 statements of each document itself. No program checks this rule here, because the import statements can be in any format.
 
 A case can have a document in N-Triples or N-Quads that is `derived_from` another document. The runner then compares the facts that a
@@ -128,6 +149,9 @@ product read with that file, so that a product does not have to judge itself.
 - No two ids, and no two paths, differ only in capitals.
 - Every document, import and erratum that is named exists in the case or the index. Nothing is named twice in one list.
 - `recognized_datatypes` is sorted byte by byte, without repeats. Only a kind with a premise can have a list.
+- `disallowed_severities` is sorted in the same way, and `scope` by name.
+- An expected result is N-Quads or N-Triples. If it is a `part`, it is the right one. It can also be a file of its own, with
+  `derived_from` null. It is in no question and no import of the case, whatever it is made from.
 - `corrected` needs an erratum.
 - A conversion is made from an original, not from another conversion.
 - An import has a `document` or a `reason`, never both and never neither.
@@ -137,4 +161,5 @@ product read with that file, so that a product does not have to judge itself.
 ## Changes
 
 A new field or a new kind needs a new `format` number, because a reader refuses what it doesn't know. A newer reader also reads the older
-formats. So a suite keeps its number, and changes only when it uses something new.
+formats. So a suite keeps its number, and changes only when it uses something new. This holds from the first release on: until then,
+format 1 itself still grows, and an older index stays readable.

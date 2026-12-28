@@ -84,6 +84,7 @@ that it imports, so a product need not follow `owl:imports` itself.
 | passed | The right answer. |
 | passed, nothing found | The product found nothing, and there is nothing to find. |
 | failed | A wrong answer, an error, a crash, or no answer in time. |
+| conformance only | A SHACL product says rightly whether the data conforms, but its report is not the expected one. It counts as failed. |
 | known failure | It fails in the way that your list says. |
 | unsupported | The product does not claim to do this. |
 | erratum | The check itself is wrong, so it says nothing about the product. |

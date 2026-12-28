@@ -3,7 +3,7 @@
 use {
     super::ProcessError,
     crate::{
-        index::{Encoding, IriText, MediaType},
+        index::{Encoding, IriText, MediaType, Pointer, ScopeVariable},
         judge::{Answer, ProductErrorKind, Task},
         product::Reply,
         profile::ProfileToken,
@@ -56,7 +56,8 @@ impl Hello {
     }
 }
 
-/// A question. All fields are always there.
+/// A question. All fields are always there, except the last two groups: a
+/// worker that knows only the older tasks never sees them.
 #[derive(Debug, Serialize)]
 pub(super) struct Request<'q> {
     pub(super) id:                   u64,
@@ -70,8 +71,36 @@ pub(super) struct Request<'q> {
     pub(super) write_as:             Option<&'q MediaType>,
     pub(super) member_of:            Option<&'q ProfileToken>,
     pub(super) imports:              Vec<ImportMessage<'q>>,
-    /// Where the process writes facts, if it answers with facts.
+    /// Where the process writes facts, a report or nodes.
     pub(super) facts:                PathBuf,
+    /// Only there when the suite misses an import.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub(super) missing_imports:      &'q [IriText],
+    /// Only there for the tasks that have such fields.
+    #[serde(flatten)]
+    pub(super) own:                  Option<OwnFields<'q>>,
+}
+
+/// The fields of one task. They are always there for that task, and never for
+/// another one.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(super) enum OwnFields<'q> {
+    Validation {
+        data:                  FileMessage<'q>,
+        shapes:                FileMessage<'q>,
+        disallowed_severities: Option<&'q [IriText]>,
+    },
+    Derivation {
+        data:  FileMessage<'q>,
+        rules: FileMessage<'q>,
+    },
+    Evaluation {
+        data:       FileMessage<'q>,
+        expression: &'q Pointer,
+        focus:      Option<&'q Pointer>,
+        scope:      &'q [ScopeVariable],
+    },
 }
 
 /// A document of a question.
@@ -120,6 +149,11 @@ enum AnswerName {
     Member,
     NotMember,
     Facts,
+    Report,
+    Nodes,
+    Conforms,
+    DoesNotConform,
+    Failure,
     Unsupported,
     Error,
 }
@@ -167,6 +201,13 @@ impl AnswerMessage {
             ) {
                 (N::Facts, Some(contradiction), None, None) => {
                     return Some(Reply::Facts { contradiction });
+                },
+                (N::Report, None, None, None) => return Some(Reply::Report),
+                (N::Nodes, None, None, None) => return Some(Reply::Nodes),
+                (N::Conforms, None, None, None) => Answer::Conforms,
+                (N::DoesNotConform, None, None, None) => Answer::DoesNotConform,
+                (N::Failure, None, Some(reason), None) => {
+                    Answer::Failure(reason)
                 },
                 (N::Different, None, Some(reason), None) => {
                     Answer::Different(reason)

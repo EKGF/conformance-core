@@ -15,6 +15,8 @@ use {
 };
 
 const EXAMPLE: &str = include_str!("../../docs/index-example.json");
+mod results;
+
 const SCHEMA: &str = include_str!("../../schema/index-1.schema.json");
 
 fn schema_of_types() -> String {

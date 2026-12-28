@@ -5,7 +5,7 @@ use {
     super::{outcome::SelectionResult, record::CheckResult},
     crate::{
         index::CheckKind,
-        judge::{ErratumAnswer, Grade},
+        judge::{ErratumAnswer, Failure, Grade},
         product::ProductIdentity,
         profile::ProfileToken,
     },
@@ -28,6 +28,8 @@ struct Row {
     passed:        usize,
     nothing_found: usize,
     failed:        usize,
+    /// Failed, but whether the data conforms is right.
+    conformance:   usize,
     known:         usize,
     unsupported:   usize,
     as_corrected:  usize,
@@ -52,6 +54,9 @@ impl<'r> Summary<'r> {
                         Grade::PassedNothingFound => &mut row.nothing_found,
                         Grade::Failed(_) if record.known.is_some() => {
                             &mut row.known
+                        },
+                        Grade::Failed(Failure::ConformanceOnly) => {
+                            &mut row.conformance
                         },
                         Grade::Failed(_) => &mut row.failed,
                         Grade::Unsupported => &mut row.unsupported,
@@ -96,14 +101,24 @@ impl Display for Summary<'_> {
                 result.selected
             )?;
         }
+        // Only for products that validate: the others never get this result.
+        let conformance = self.rows.values().any(|row| row.conformance > 0);
+        let only = |text: &str| {
+            if conformance {
+                format!("{text:>18}")
+            } else {
+                String::new()
+            }
+        };
         writeln!(
             f,
-            "{:<14}{:>7}{:>8}{:>15}{:>8}{:>15}{:>13}{:>12}{:>9}{:>12}",
+            "{:<14}{:>7}{:>8}{:>15}{:>8}{}{:>15}{:>13}{:>12}{:>9}{:>12}",
             "kind of check",
             "checks",
             "passed",
             "nothing found",
             "failed",
+            only("conformance only"),
             "known failure",
             "unsupported",
             "erratum ok",
@@ -113,11 +128,13 @@ impl Display for Summary<'_> {
         for (kind, row) in &self.rows {
             writeln!(
                 f,
-                "{kind:<14}{:>7}{:>8}{:>15}{:>8}{:>15}{:>13}{:>12}{:>9}{:>12}",
+                "{kind:<14}{:>7}{:>8}{:>15}{:>8}{}{:>15}{:>13}{:>12}{:>9}{:\
+                 >12}",
                 row.checks,
                 row.passed,
                 row.nothing_found,
                 row.failed,
+                only(&row.conformance.to_string()),
                 row.known,
                 row.unsupported,
                 row.as_corrected,
@@ -130,6 +147,26 @@ impl Display for Summary<'_> {
             "nothing found: passed, but a product that does nothing passes \
              these too"
         )?;
+        if conformance {
+            writeln!(
+                f,
+                "conformance only: not passed; whether the data conforms is \
+                 right, but not the report"
+            )?;
+        }
+        let unchecked = result
+            .records
+            .iter()
+            .filter(|record| record.unchecked.is_some())
+            .count();
+        if unchecked > 0 {
+            writeln!(
+                f,
+                "identity of the blank nodes not checked: {unchecked} of the \
+                 passed checks, because the product did not give the input \
+                 back as it is in the suite"
+            )?;
+        }
         writeln!(
             f,
             "erratum ok: the check is wrong, and the answer is as corrected"

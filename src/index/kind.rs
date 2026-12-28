@@ -44,11 +44,25 @@ pub enum CheckKind {
     Member,
     /// The documents are not in a profile.
     NotMember,
+    /// The data has no violation of the shapes.
+    Conforms,
+    /// The data violates the shapes.
+    Violates,
+    /// The shapes can't be used, so there is no report.
+    ValidateFails,
+    /// The rules give exactly these new facts.
+    Derive,
+    /// The rules can't be used.
+    DeriveFails,
+    /// The expression gives exactly these nodes.
+    Evaluate,
+    /// The expression can't be evaluated.
+    EvaluateFails,
 }
 
 impl CheckKind {
     /// All kinds, in the order of summaries.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 18] = [
         Self::Consistent,
         Self::Inconsistent,
         Self::Entails,
@@ -60,6 +74,13 @@ impl CheckKind {
         Self::Write,
         Self::Member,
         Self::NotMember,
+        Self::Conforms,
+        Self::Violates,
+        Self::ValidateFails,
+        Self::Derive,
+        Self::DeriveFails,
+        Self::Evaluate,
+        Self::EvaluateFails,
     ];
 
     /// The kind that asks the same with the other answer. Not every kind has
@@ -75,7 +96,16 @@ impl CheckKind {
             Self::Refuse => Some(Self::Read),
             Self::Member => Some(Self::NotMember),
             Self::NotMember => Some(Self::Member),
-            Self::Closure | Self::Same | Self::Write => None,
+            Self::Conforms => Some(Self::Violates),
+            Self::Violates => Some(Self::Conforms),
+            Self::Closure |
+            Self::Same |
+            Self::Write |
+            Self::ValidateFails |
+            Self::Derive |
+            Self::DeriveFails |
+            Self::Evaluate |
+            Self::EvaluateFails => None,
         }
     }
 
@@ -94,6 +124,13 @@ impl CheckKind {
             Self::Write => "write",
             Self::Member => "member",
             Self::NotMember => "not-member",
+            Self::Conforms => "conforms",
+            Self::Violates => "violates",
+            Self::ValidateFails => "validate-fails",
+            Self::Derive => "derive",
+            Self::DeriveFails => "derive-fails",
+            Self::Evaluate => "evaluate",
+            Self::EvaluateFails => "evaluate-fails",
         }
     }
 }

@@ -143,6 +143,11 @@ text_type! {
     bad: ["", "turtle", "text/", "Text/Turtle", "text/turtle; charset=utf-8", "a/b/c"],
 }
 
+impl IriText {
+    /// An IRI that is written in this crate, so nobody has to check it.
+    pub(crate) fn constant(iri: &str) -> Self { Self(iri.to_owned()) }
+}
+
 impl MediaType {
     /// Whether this is N-Triples or N-Quads, which this crate reads itself.
     #[must_use]
@@ -152,6 +157,18 @@ impl MediaType {
             "application/n-triples" | "application/n-quads"
         )
     }
+}
+
+text_type! {
+    /// The name of a variable, without a `?` or `$`.
+    VariableName, "variable name",
+    rule: "letters, digits and '_', and the first is no digit",
+    pattern: "^[A-Za-z_][A-Za-z0-9_]*$",
+    check: |text| !text.starts_with(|c: char| c.is_ascii_digit())
+        && !text.is_empty()
+        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+    good: ["this", "_1", "aB"],
+    bad: ["", "1a", "?x", "$this", "a-b", "a b"],
 }
 
 text_type! {
@@ -232,6 +249,7 @@ mod tests {
         IriText::check();
         MediaType::check();
         Encoding::check();
+        VariableName::check();
         Sha256Digest::check();
         Date::check();
     }

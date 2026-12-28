@@ -55,7 +55,8 @@ Unknown fields are an error, here and in answers. The first line must be the sam
 {"id": 7, "task": "entailment", "profile": "owl2-rl", "semantics": "owl2-rdf-based-semantics", "recognized_datatypes": null, "premise": {"path": "/tmp/x/document-1.nt", "media_type": "application/n-triples", "base": null, "declared_encoding": null}, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-7.nq"}
 ```
 
-Every field is always there. A field that has no meaning for the task is `null` or an empty list.
+Every field is always there. A field that has no meaning for the task is `null` or an empty list. There are two exceptions, so that an older
+worker never sees a field that it doesn't know: `missing_imports`, and the own fields of [three tasks](#reports-new-facts-and-nodes).
 
 | Task | The question | Fields | Answers |
 | --- | --- | --- | --- |
@@ -66,6 +67,11 @@ Every field is always there. A field that has no meaning for the task is `null` 
 | `writing` | Read the document, write it in another format, and read that again. | one of `documents`, `write_as` | `facts` |
 | `sameness` | Do both documents say the same? | two `documents` | `same`, `different` |
 | `membership` | Is each document in the profile? | `documents`, `member_of` | `member`, `not-member` |
+| `validation` | Does the data conform to the shapes? | `data`, `shapes`, `disallowed_severities` | `report`, `failure`, `conforms`, `does-not-conform` |
+| `derivation` | Which new facts do the rules give? | `data`, `rules` | `facts`, `failure` |
+| `evaluation` | Which nodes does the expression give? | `data`, `expression`, `focus`, `scope` | `nodes`, `failure` |
+
+Each task can also have the answers `unsupported` and `error`.
 
 - `profile` and `semantics` say under which rules the question is asked. `semantics` is `null` if the meaning doesn't matter.
 - `recognized_datatypes` is a list of IRIs or `null`; see [Recognized datatypes](#recognized-datatypes).
@@ -75,10 +81,45 @@ Every field is always there. A field that has no meaning for the task is `null` 
 - `base` is the address for relative names in the document. `declared_encoding` is the encoding that the document
   names itself; the file is always in UTF-8.
 - `imports` are the documents that are imported, each with its `iri` and `document`. Do not load anything from the web. If an import
-  statement names something that is not in `imports`, the document exists, but the suite doesn't have it: go on without it. If there is a premise,
+  statement names something that is not in `imports`, the document exists, but the suite doesn't have it: go on without it.
+  `missing_imports` is the list of these IRIs. The field is only there when there is one, so that you can say it in a `reason`. If there is a premise,
   it reaches all of them, directly or through another import. So read the premise and each document in `imports`, and you have everything: you need
   not follow the import statements. An import can lead back to the premise. Then it has the same `path` and `base`, and you read it only once.
   Blank nodes of two documents are never the same. For `membership`, look at the import statements of each document yourself.
+
+### Reports, new facts and nodes
+
+These three tasks have fields of their own, which no other task has:
+
+```json
+{"id": 8, "task": "validation", "profile": "shacl12-core", "semantics": null, "recognized_datatypes": null, "premise": null, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-8.nq", "data": {"path": "/tmp/x/document-2.ttl", "media_type": "text/turtle", "base": "http://example.org/data", "declared_encoding": null}, "shapes": {"path": "/tmp/x/document-3.ttl", "media_type": "text/turtle", "base": "http://example.org/shapes", "declared_encoding": null}, "disallowed_severities": null}
+{"id": 9, "task": "derivation", "profile": "shacl12-inference-rules", "semantics": null, "recognized_datatypes": null, "premise": null, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-9.nq", "data": {"path": "/tmp/x/document-2.ttl", "media_type": "text/turtle", "base": "http://example.org/data", "declared_encoding": null}, "rules": {"path": "/tmp/x/document-4.ttl", "media_type": "text/turtle", "base": "http://example.org/rules", "declared_encoding": null}}
+{"id": 10, "task": "evaluation", "profile": "shacl12-node-expr", "semantics": null, "recognized_datatypes": null, "premise": null, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-10.nq", "data": {"path": "/tmp/x/document-5.ttl", "media_type": "text/turtle", "base": "http://example.org/test", "declared_encoding": null}, "expression": {"start": "http://example.org/test", "path": ["http://example.org/expression"]}, "focus": {"start": "http://example.org/test", "path": ["http://example.org/focus"]}, "scope": [{"name": "number", "value": {"start": "http://example.org/test", "path": ["http://example.org/number"]}}]}
+```
+
+- `data`, `shapes` and `rules` are documents. If two of them have the same `path` and `base`, it is one document. Read it once, so that its blank
+  nodes stay the same.
+- `imports` belong to the shapes or the rules, and for `evaluation` to the data. Don't follow import statements in the data of the other two tasks.
+- `disallowed_severities` is a list of IRIs, or `null` for what the standard says. Results of these severities make the data not conform.
+- `expression`, `focus` and each `value` in `scope` are nodes of the data. Because such a node often has no name, the question says how to reach it: go to
+  `start`, and then follow the predicates of `path`. Each step has exactly one value. `focus` can be `null`.
+- Keep the text of literals as it is: `"01"` stays `"01"`.
+
+Write the result to the path in `facts`, in the default graph:
+
+- for `report`: the validation report, as SHACL describes it,
+- for `facts`: only the new facts, and none that was in the data already. `contradiction` is false,
+- for `nodes`: one blank node with the nodes as values of `rdf:_1`, `rdf:_2` and so on, in the order in which the expression gives them. No nodes is
+  an empty file.
+
+If the result can have a blank node of the input, also write the input to the same file: the data in the graph `urn:conformance:data`, and the
+shapes or rules in the graph `urn:conformance:shapes`, if they are another document. A blank node has the same label in all graphs. Write only
+what was in these documents, without imports. If you leave the input out, the check can still pass, but the report says that nobody looked which blank nodes they are.
+[How results are compared](reports.md) says what counts.
+
+`failure` means that the product decided that the shapes, the rules or the expression can't be used. It is the right answer to some checks. Give it only for
+the exceptions of the product that mean this. Any other exception is an `error`. `conforms` and `does-not-conform` are for a product that has no
+report. A complete worker for the three tasks is in `tests/worker/result_worker.py`.
 
 ### Recognized datatypes
 
@@ -117,6 +158,10 @@ One line for each question, with the same `id`:
 | `same`, `different` | | `reason` for `different` |
 | `member`, `not-member` | Each document is in the profile, or at least one is not. | |
 | `facts` | The facts are in the file; the runner finds the answer in them. | `contradiction`: true or false |
+| `report` | The report is in the file. | |
+| `nodes` | The nodes are in the file. | |
+| `conforms`, `does-not-conform` | The data conforms to the shapes, or not. There is no report. | |
+| `failure` | The product decided that the shapes, the rules or the expression can't be used. | `reason` |
 | `unsupported` | The product can't do this one. | `reason` |
 | `error` | It went wrong. | `error`: `syntax`, `limit` or `internal`; `reason` |
 
@@ -126,7 +171,7 @@ A document that is wrong on purpose is `refused`. The error `syntax` is for a do
 
 ### The file with facts
 
-Write the facts to the path in `facts`, as N-Quads or N-Triples in UTF-8, and close the file before you answer. For
+This is about all tasks except the [three](#reports-new-facts-and-nodes) with a result of their own. Write the facts to the path in `facts`, as N-Quads or N-Triples in UTF-8, and close the file before you answer. For
 reasoning, include the given facts and everything that follows. A literal may be the subject and a blank node the
 predicate, because rules can produce such facts. For `writing`, these are the facts
 that the product read back from what it wrote in the format `write_as`. The runner deletes the file.

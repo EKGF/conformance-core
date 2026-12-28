@@ -10,6 +10,7 @@ async fn main() -> ExitCode {
     let suite = products::example().await;
     let runner = products::selections(&suite)
         .into_iter()
+        .chain(products::result_selections(&suite))
         .fold(Runner::new(products::Table), Runner::select);
     runner.main().await
 }

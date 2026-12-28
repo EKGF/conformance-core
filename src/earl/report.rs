@@ -190,6 +190,7 @@ fn notes(record: &Record) -> Vec<String> {
             .iter()
             .map(|reason| format!("known failure: {reason}")),
     );
+    notes.extend(record.unchecked_note());
     let versions = record.versions.iter();
     notes.extend(versions.map(|name| {
         format!("read from another version of the document: {name}")

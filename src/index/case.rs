@@ -40,18 +40,43 @@ impl Case {
             .find(|document| document.name == *name)
     }
 
+    /// Whether the document is the expected result of a check in this case. It
+    /// holds a right answer then, whatever it is made from.
+    #[must_use]
+    pub fn is_expected(&self, name: &DocumentName) -> bool {
+        self.checks
+            .iter()
+            .filter_map(|check| check.question.expected())
+            .any(|(expected, _)| expected == name)
+    }
+
+    /// The documents that hold the same as `name` in another syntax, as our
+    /// conversions. What a check expects is never one of them: neither a
+    /// result nor the goal of a closure.
+    pub(crate) fn versions<'c, 'n>(
+        &'c self,
+        name: &'n DocumentName,
+    ) -> impl Iterator<Item = &'c Document> + use<'c, 'n> {
+        self.documents
+            .iter()
+            .filter(|document| document.is_version_of(name))
+            .filter(|document| {
+                !self.is_expected(&document.name) &&
+                    !self.checks.iter().any(|check| {
+                        check.question.is_closure_of(&document.name)
+                    })
+            })
+    }
+
     /// The content of `name` in N-Triples or N-Quads, if the case has it:
     /// the document itself, or our conversion of it.
     #[must_use]
     pub fn as_facts(&self, name: &DocumentName) -> Option<&Document> {
         let readable =
             |document: &&Document| document.media_type.is_line_based_rdf();
-        self.document(name).filter(readable).or_else(|| {
-            self.documents
-                .iter()
-                .filter(readable)
-                .find(|document| document.is_version_of(name))
-        })
+        self.document(name)
+            .filter(readable)
+            .or_else(|| self.versions(name).find(readable))
     }
 }
 

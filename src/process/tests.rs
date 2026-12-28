@@ -61,7 +61,7 @@ fn every_answer_in_the_document_is_read() {
         for name in cells[1].split('`').skip(1).step_by(2) {
             let more = match name {
                 "facts" => r#","contradiction":true"#,
-                "different" | "unsupported" => r#","reason":"why""#,
+                "different" | "unsupported" | "failure" => r#","reason":"why""#,
                 "error" => r#","error":"limit","reason":"why""#,
                 _ => "",
             };
@@ -89,7 +89,7 @@ fn every_answer_in_the_document_is_read() {
             count += 1;
         }
     }
-    assert_eq!(count, 15);
+    assert_eq!(count, 20);
 }
 
 #[test]
@@ -129,18 +129,75 @@ fn a_question_has_the_fields_of_the_document() {
         member_of:            None,
         imports:              Vec::new(),
         facts:                "/tmp/x/facts-7.nq".into(),
-    };
-    #[allow(clippy::zero_sized_map_values, reason = "only the names count")]
-    let names = |line: &str| -> Vec<String> {
-        let fields: BTreeMap<String, IgnoredAny> =
-            serde_json::from_str(line).unwrap();
-        fields.into_keys().collect()
+        missing_imports:      &[],
+        own:                  None,
     };
     let written = serde_json::to_string(&request).unwrap();
     assert_eq!(
-        names(&written),
-        names(example(r#"{"id": 7, "task""#))
+        fields(&written),
+        fields(example(r#"{"id": 7, "task""#))
     );
+}
+
+/// The names of the fields of a question.
+#[allow(clippy::zero_sized_map_values, reason = "only the names count")]
+fn fields(line: &str) -> Vec<String> {
+    let fields: BTreeMap<String, IgnoredAny> =
+        serde_json::from_str(line).unwrap();
+    fields.into_keys().collect()
+}
+
+/// Every check of the example suite as a question. The fields of the older
+/// tasks are always the same, so a worker of today sees nothing new. Only an
+/// import that the suite doesn't have adds a field.
+#[tokio::test]
+async fn each_task_has_the_fields_of_the_document() {
+    let suite = Suite::open_folder("tests/suites/example").await.unwrap();
+    let old = fields(example(r#"{"id": 7, "task""#));
+    let mut files = Files::new().unwrap();
+    let mut seen = Vec::new();
+    for case in &suite.index().cases {
+        for check in &case.checks {
+            let profile = "owl2-rl".parse().unwrap();
+            let prepared = prepare(
+                &suite,
+                case,
+                check,
+                (&profile, None),
+                |_| true,
+                ComparisonLimit::default(),
+            );
+            let Ok(Prepared::Ask(mut question, _)) = prepared.await else {
+                panic!("{} has no question", check.id);
+            };
+            let missing = std::mem::take(&mut question.missing_imports);
+            let request = files.request(1, &question).await.unwrap();
+            let line = serde_json::to_string(&request).unwrap();
+            let expected = match question.task() {
+                Task::Validation => fields(example(r#"{"id": 8, "#)),
+                Task::Derivation => fields(example(r#"{"id": 9, "#)),
+                Task::Evaluation => fields(example(r#"{"id": 10, "#)),
+                _ => old.clone(),
+            };
+            assert_eq!(fields(&line), expected, "{}", check.id);
+            // The kind is the right answer, so the question can't tell it.
+            assert!(!line.contains("fails"), "{line}");
+            assert!(!line.contains("ordered"), "{line}");
+            seen.push(question.task());
+            question.missing_imports = missing;
+            let request = files.request(2, &question).await.unwrap();
+            let line = serde_json::to_string(&request).unwrap();
+            assert_eq!(
+                line.contains(
+                    r#""missing_imports":["http://example.org/more-shapes"]"#
+                ),
+                case.id.as_str() == "report-1"
+            );
+        }
+    }
+    for kind in CheckKind::ALL {
+        assert!(seen.contains(&kind.task()), "{kind}");
+    }
 }
 
 #[test]

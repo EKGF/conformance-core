@@ -3,7 +3,7 @@
 use {
     super::{
         ProcessError,
-        message::{FileMessage, ImportMessage, Request},
+        message::{FileMessage, ImportMessage, OwnFields, Request},
     },
     crate::product::{Asked, Input, Question},
     std::{
@@ -39,7 +39,7 @@ impl Files {
         question: &'q Question,
     ) -> Result<Request<'q>, ProcessError> {
         let (mut premise, mut goal, mut documents) = (None, None, Vec::new());
-        let (mut write_as, mut member_of) = (None, None);
+        let (mut write_as, mut member_of, mut own) = (None, None, None);
         match &question.asked {
             Asked::Consistency { premise: input } |
             Asked::Closure { premise: input } => {
@@ -69,6 +69,27 @@ impl Files {
                 }
                 member_of = Some(profile);
             },
+            Asked::Validation { data, shapes, disallowed_severities } => {
+                own = Some(OwnFields::Validation {
+                    data:                  self.file(data).await?,
+                    shapes:                self.file(shapes).await?,
+                    disallowed_severities: disallowed_severities.as_deref(),
+                });
+            },
+            Asked::Derivation { data, rules } => {
+                own = Some(OwnFields::Derivation {
+                    data:  self.file(data).await?,
+                    rules: self.file(rules).await?,
+                });
+            },
+            Asked::Evaluation { data, expression, focus, scope } => {
+                own = Some(OwnFields::Evaluation {
+                    data: self.file(data).await?,
+                    expression,
+                    focus: focus.as_ref(),
+                    scope,
+                });
+            },
         }
         let mut imports = Vec::new();
         for import in &question.imports {
@@ -88,6 +109,8 @@ impl Files {
             member_of,
             imports,
             facts: self.folder.path().join(format!("facts-{id}.nq")),
+            missing_imports: &question.missing_imports,
+            own,
         })
     }
 

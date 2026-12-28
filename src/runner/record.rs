@@ -18,6 +18,10 @@ pub struct Record {
     pub case_iri:  Option<IriText>,
     /// The result.
     pub result:    CheckResult,
+    /// Why nobody could look whether the blank nodes of the input are the
+    /// right ones in the result. None when they are, or when it doesn't
+    /// matter.
+    pub unchecked: Option<String>,
     /// The versions that were used instead of the documents that count.
     pub versions:  Vec<DocumentName>,
     /// Why the product is known to fail this check.

@@ -52,9 +52,11 @@ impl Judgement {
 impl Record {
     fn new(selection: &Selection, at: Selected, attempt: Attempt) -> Self {
         let (case, check) = selection.get(at);
+        let mut unchecked = None;
         let result = match attempt.judged {
             Err(why) => CheckResult::NotJudged(why),
-            Ok(Judged { answer, detail }) => {
+            Ok(Judged { answer, detail, unchecked: why }) => {
+                unchecked = why;
                 CheckResult::Graded {
                     grade: check.grade(&answer),
                     answer,
@@ -70,6 +72,7 @@ impl Record {
             case_name: case.name.clone(),
             case_iri: case.iri.clone(),
             result,
+            unchecked,
             versions: attempt.versions,
             known: selection
                 .known
@@ -77,6 +80,13 @@ impl Record {
                 .map(|known| known.reason.clone()),
             errata: errata.map(|erratum| erratum.reason.clone()).collect(),
         }
+    }
+
+    /// What was not looked at, although the check passed.
+    pub(crate) fn unchecked_note(&self) -> Option<String> {
+        self.unchecked.as_ref().map(|why| {
+            format!("identity of the blank nodes not checked: {why}")
+        })
     }
 
     /// What a person needs to know about a check that failed.
@@ -92,6 +102,7 @@ impl Record {
             lines.push(format!("the answer was: {answer}"));
             lines.extend(detail.clone());
         }
+        lines.extend(self.unchecked_note());
         for version in &self.versions {
             lines.push(format!(
                 "read from another version of the document: {version}"

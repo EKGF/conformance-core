@@ -9,6 +9,7 @@ use {
         DocumentName,
         ErratumId,
         Index,
+        IriText,
         Mistake,
         SuitePath,
     },
@@ -75,7 +76,8 @@ impl<'i> Validator<'i> {
         let mut iris = HashSet::new();
         for import in &case.imports {
             if let Some(document) = &import.document &&
-                Self::exists(case, document)?.part().is_some()
+                (Self::exists(case, document)?.part().is_some() ||
+                    case.is_expected(document))
             {
                 return Err(Mistake::ImportOfPart {
                     case:     case.id.clone(),
@@ -154,16 +156,53 @@ impl<'i> Validator<'i> {
         })
     }
 
+    /// The expected result is N-Triples or N-Quads, and is not another part of
+    /// a document. Lists of the newer kinds are sorted.
+    fn expected(case: &Case, check: &Check) -> Result<(), Mistake> {
+        if let Some((name, part)) = check.question.expected() {
+            let document = Self::exists(case, name)?;
+            let fits = document.media_type.is_line_based_rdf() &&
+                document.part().is_none_or(|own| own == part);
+            if !fits {
+                return Err(Mistake::ExpectedResult {
+                    check:    check.id.clone(),
+                    document: name.clone(),
+                });
+            }
+        }
+        let sorted = match &check.question {
+            CheckQuestion::Conforms { disallowed_severities, .. } |
+            CheckQuestion::Violates { disallowed_severities, .. } |
+            CheckQuestion::ValidateFails { disallowed_severities, .. } => {
+                let severities = disallowed_severities.iter().flatten();
+                is_sorted(severities.map(IriText::as_str))
+            },
+            CheckQuestion::Evaluate { evaluation, .. } |
+            CheckQuestion::EvaluateFails { evaluation } => {
+                is_sorted(evaluation.scope.iter().map(|v| v.name.as_str()))
+            },
+            _ => true,
+        };
+        if sorted {
+            Ok(())
+        } else {
+            Err(Mistake::ListNotSorted(check.id.clone()))
+        }
+    }
+
     fn check(&self, case: &Case, check: &Check) -> Result<(), Mistake> {
         let documents = check.question.documents();
         for name in &documents {
-            if Self::exists(case, name)?.part().is_some() {
+            if Self::exists(case, name)?.part().is_some() ||
+                case.is_expected(name)
+            {
                 return Err(Mistake::AnswerInQuestion {
                     check:    check.id.clone(),
                     document: (*name).clone(),
                 });
             }
         }
+        Self::expected(case, check)?;
         // Premise and goal may be the same document; everything else is a list
         // without repeats.
         let unique = match &check.question {
@@ -172,6 +211,7 @@ impl<'i> Validator<'i> {
             CheckQuestion::Closure { premise, goal } => {
                 all_differ(premise.names()) && all_differ(goal.names())
             },
+            // `documents` names data and shapes once when they are the same.
             _ => all_differ(documents.iter()),
         };
         if documents.is_empty() || !unique {
@@ -190,7 +230,7 @@ impl<'i> Validator<'i> {
             if check.question.premise().is_none() {
                 return Err(Mistake::DatatypesWithoutPremise(check.id.clone()));
             }
-            if !datatypes.is_sorted_by(|a, b| a.as_str() < b.as_str()) {
+            if !is_sorted(datatypes.iter().map(IriText::as_str)) {
                 return Err(Mistake::DatatypesNotSorted(check.id.clone()));
             }
         }
@@ -210,6 +250,11 @@ impl<'i> Validator<'i> {
             },
         }
     }
+}
+
+/// Whether a list is sorted, without repeats.
+fn is_sorted<'t>(items: impl Iterator<Item = &'t str>) -> bool {
+    items.is_sorted_by(|a, b| a < b)
 }
 
 fn all_differ<T: Eq + Hash>(items: impl IntoIterator<Item = T>) -> bool {

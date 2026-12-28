@@ -36,6 +36,7 @@ Known failures still run. The run fails when:
 | --- | --- |
 | `wrong-answer` | The opposite of the right answer, or wrong facts. |
 | `nothing-found` | The product found nothing, but there is something to find. |
+| `conformance-only` | Whether the data conforms is right, but the [report](reports.md) is not. |
 | `answer-to-another-question` | The plug-in is wrong: it answered something else. |
 | `error-syntax` | The product says that a right document is wrong. |
 | `error-limit` | A limit of the product, or of the comparison. |

@@ -5,7 +5,9 @@ use {
         CheckId,
         CheckKind,
         DocumentName,
+        DocumentPart,
         ErratumId,
+        Evaluation,
         IriText,
         MediaType,
         check_record::CheckRecord,
@@ -131,6 +133,70 @@ pub enum CheckQuestion {
         /// The profile.
         profile:   ProfileToken,
     },
+    /// The data conforms to the shapes.
+    Conforms {
+        /// The data.
+        data:                  DocumentName,
+        /// The shapes. This can be the same document.
+        shapes:                DocumentName,
+        /// Results of these severities make the data not conform. None when
+        /// the standard says which.
+        disallowed_severities: Option<Vec<IriText>>,
+        /// The expected report.
+        report:                DocumentName,
+    },
+    /// The data doesn't conform to the shapes.
+    Violates {
+        /// The data.
+        data:                  DocumentName,
+        /// The shapes. This can be the same document.
+        shapes:                DocumentName,
+        /// Results of these severities make the data not conform. None when
+        /// the standard says which.
+        disallowed_severities: Option<Vec<IriText>>,
+        /// The expected report.
+        report:                DocumentName,
+    },
+    /// The shapes can't be used, and a product must say so.
+    ValidateFails {
+        /// The data.
+        data:                  DocumentName,
+        /// The shapes. This can be the same document.
+        shapes:                DocumentName,
+        /// Results of these severities make the data not conform. None when
+        /// the standard says which.
+        disallowed_severities: Option<Vec<IriText>>,
+    },
+    /// The rules give these facts.
+    Derive {
+        /// The data.
+        data:  DocumentName,
+        /// The rules. This can be the same document.
+        rules: DocumentName,
+        /// Exactly the facts that are new.
+        facts: DocumentName,
+    },
+    /// The rules can't be used, and a product must say so.
+    DeriveFails {
+        /// The data.
+        data:  DocumentName,
+        /// The rules. This can be the same document.
+        rules: DocumentName,
+    },
+    /// The expression gives these nodes.
+    Evaluate {
+        /// The expression, and what it is evaluated on.
+        evaluation: Evaluation,
+        /// Whether the order of the nodes counts.
+        ordered:    bool,
+        /// Exactly the nodes that the expression gives.
+        nodes:      DocumentName,
+    },
+    /// The expression can't be evaluated, and a product must say so.
+    EvaluateFails {
+        /// The expression, and what it is evaluated on.
+        evaluation: Evaluation,
+    },
 }
 
 impl CheckQuestion {
@@ -161,10 +227,18 @@ impl CheckQuestion {
             Self::Write { .. } => CheckKind::Write,
             Self::Member { .. } => CheckKind::Member,
             Self::NotMember { .. } => CheckKind::NotMember,
+            Self::Conforms { .. } => CheckKind::Conforms,
+            Self::Violates { .. } => CheckKind::Violates,
+            Self::ValidateFails { .. } => CheckKind::ValidateFails,
+            Self::Derive { .. } => CheckKind::Derive,
+            Self::DeriveFails { .. } => CheckKind::DeriveFails,
+            Self::Evaluate { .. } => CheckKind::Evaluate,
+            Self::EvaluateFails { .. } => CheckKind::EvaluateFails,
         }
     }
 
-    /// Every document that the question names.
+    /// Every document that a product is asked about. The expected result is
+    /// not one of them.
     #[must_use]
     pub fn documents(&self) -> Vec<&DocumentName> {
         match self {
@@ -184,6 +258,45 @@ impl CheckQuestion {
             Self::Same { documents } => documents.iter().collect(),
             Self::Member { documents, .. } |
             Self::NotMember { documents, .. } => documents.iter().collect(),
+            Self::Conforms { data, shapes: other, .. } |
+            Self::Violates { data, shapes: other, .. } |
+            Self::ValidateFails { data, shapes: other, .. } |
+            Self::Derive { data, rules: other, .. } |
+            Self::DeriveFails { data, rules: other } => {
+                if data == other {
+                    vec![data]
+                } else {
+                    vec![data, other]
+                }
+            },
+            Self::Evaluate { evaluation, .. } |
+            Self::EvaluateFails { evaluation } => vec![&evaluation.data],
+        }
+    }
+
+    /// Whether this is the goal of a closure, in any syntax. A product never
+    /// gets that.
+    pub(crate) fn is_closure_of(&self, name: &DocumentName) -> bool {
+        matches!(self, Self::Closure { goal, .. }
+            if goal.names().any(|goal| goal == name))
+    }
+
+    /// The document with the expected result, and what it holds. A product
+    /// never gets it. The older kinds name what they expect in their kind, or
+    /// as the goal.
+    #[must_use]
+    pub const fn expected(&self) -> Option<(&DocumentName, DocumentPart)> {
+        match self {
+            Self::Conforms { report, .. } | Self::Violates { report, .. } => {
+                Some((report, DocumentPart::ExpectedReport))
+            },
+            Self::Derive { facts, .. } => {
+                Some((facts, DocumentPart::ExpectedFacts))
+            },
+            Self::Evaluate { nodes, .. } => {
+                Some((nodes, DocumentPart::ExpectedNodes))
+            },
+            _ => None,
         }
     }
 }

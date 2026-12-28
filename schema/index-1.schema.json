@@ -1061,6 +1061,676 @@
             "errata",
             "corrected"
           ]
+        },
+        {
+          "description": "The data conforms to the shapes.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "disallowed_severities": {
+              "description": "Results of these severities make the data not conform. Sorted. Null when the standard says which.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "conforms"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "report": {
+              "description": "The expected report.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "shapes": {
+              "description": "The shapes. This can be the same document.",
+              "$ref": "#/$defs/DocumentName"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "shapes",
+            "disallowed_severities",
+            "report",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The data doesn't conform to the shapes.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "disallowed_severities": {
+              "description": "Results of these severities make the data not conform. Sorted. Null when the standard says which.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "violates"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "report": {
+              "description": "The expected report.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "shapes": {
+              "description": "The shapes. This can be the same document.",
+              "$ref": "#/$defs/DocumentName"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "shapes",
+            "disallowed_severities",
+            "report",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The shapes can't be used.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "disallowed_severities": {
+              "description": "Results of these severities make the data not conform. Sorted. Null when the standard says which.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "validate-fails"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "shapes": {
+              "description": "The shapes. This can be the same document.",
+              "$ref": "#/$defs/DocumentName"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "shapes",
+            "disallowed_severities",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The rules give these facts.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "facts": {
+              "description": "Exactly the facts that are new.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "derive"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rules": {
+              "description": "The rules. This can be the same document.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "rules",
+            "facts",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The rules can't be used.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "derive-fails"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rules": {
+              "description": "The rules. This can be the same document.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "rules",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The expression gives these nodes.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "expression": {
+              "description": "The expression, as a node of the data.",
+              "$ref": "#/$defs/Pointer"
+            },
+            "focus": {
+              "description": "The focus node, or null.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Pointer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "evaluate"
+            },
+            "nodes": {
+              "description": "Exactly the nodes that the expression gives.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "ordered": {
+              "description": "Whether the order of the nodes counts.",
+              "type": "boolean"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scope": {
+              "description": "The variables that have a value. Sorted by name.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ScopeVariable"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "expression",
+            "focus",
+            "scope",
+            "ordered",
+            "nodes",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The expression can't be evaluated.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "The data.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "expression": {
+              "description": "The expression, as a node of the data.",
+              "$ref": "#/$defs/Pointer"
+            },
+            "focus": {
+              "description": "The focus node, or null.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Pointer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "evaluate-fails"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "scope": {
+              "description": "The variables that have a value. Sorted by name.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ScopeVariable"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "data",
+            "expression",
+            "focus",
+            "scope",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
         }
       ]
     },
@@ -1126,6 +1796,41 @@
           "description": "The documents are not in a profile.",
           "type": "string",
           "const": "not-member"
+        },
+        {
+          "description": "The data has no violation of the shapes.",
+          "type": "string",
+          "const": "conforms"
+        },
+        {
+          "description": "The data violates the shapes.",
+          "type": "string",
+          "const": "violates"
+        },
+        {
+          "description": "The shapes can't be used, so there is no report.",
+          "type": "string",
+          "const": "validate-fails"
+        },
+        {
+          "description": "The rules give exactly these new facts.",
+          "type": "string",
+          "const": "derive"
+        },
+        {
+          "description": "The rules can't be used.",
+          "type": "string",
+          "const": "derive-fails"
+        },
+        {
+          "description": "The expression gives exactly these nodes.",
+          "type": "string",
+          "const": "evaluate"
+        },
+        {
+          "description": "The expression can't be evaluated.",
+          "type": "string",
+          "const": "evaluate-fails"
         }
       ]
     },
@@ -1401,10 +2106,51 @@
         }
       ]
     },
+    "Pointer": {
+      "description": "Names a node of a document by a way to it, because a blank node has no name of its own.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The predicates to follow, one after the other. From each node there is exactly one such fact. An empty way ends at the start.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IriText"
+          }
+        },
+        "start": {
+          "description": "The node where the way starts.",
+          "$ref": "#/$defs/IriText"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "path"
+      ]
+    },
     "ProfileToken": {
       "description": "small letters and digits, in groups divided by one '-' or '.'",
       "type": "string",
       "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$"
+    },
+    "ScopeVariable": {
+      "description": "A variable that has a value before the evaluation starts.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name, without a `?` or `$`.",
+          "$ref": "#/$defs/VariableName"
+        },
+        "value": {
+          "description": "The value.",
+          "$ref": "#/$defs/Pointer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ]
     },
     "Sha256Digest": {
       "description": "64 digits of 0-9 a-f",
@@ -1474,6 +2220,11 @@
       "type": "string",
       "maxLength": 120,
       "pattern": "^(?:[A-Za-z0-9_][A-Za-z0-9._-]*)(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$"
+    },
+    "VariableName": {
+      "description": "letters, digits and '_', and the first is no digit",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
     }
   }
 }

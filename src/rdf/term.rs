@@ -256,6 +256,10 @@ impl BlankLabel {
     /// A label that a reader has checked. In RDF 1.1 it can have a `:`.
     pub(super) fn from_checked(label: &str) -> Self { Self(label.to_owned()) }
 
+    /// A label for a node that this crate makes. With a `#` in front it differs
+    /// from all labels of documents and products.
+    pub(crate) const fn made(label: String) -> Self { Self(label) }
+
     /// The label.
     #[must_use]
     pub fn as_str(&self) -> &str { &self.0 }

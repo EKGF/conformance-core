@@ -1,22 +1,19 @@
 //! The question that a product gets.
 
 use {
-    super::{FactSink, ImportedInput, Input},
+    super::{ImportedInput, Input},
     crate::{
         index::{
-            Case,
             Check,
             CheckQuestion,
-            Document,
-            DocumentChoice,
             DocumentName,
             IriText,
             MediaType,
+            Pointer,
+            ScopeVariable,
         },
         judge::Task,
         profile::ProfileToken,
-        rdf::ComparisonLimit,
-        suite::{Suite, SuiteError},
     },
 };
 
@@ -94,6 +91,36 @@ pub enum Asked {
         /// The profile that the question is about.
         profile:   ProfileToken,
     },
+    /// Does the data conform to the shapes? Send the report. When both are the
+    /// same document, read it once, so that its blank nodes stay the same.
+    Validation {
+        /// The data. Its own import statements don't count.
+        data:                  Input,
+        /// The shapes. [`Question::imports`] belongs to them.
+        shapes:                Input,
+        /// Results of these severities make the data not conform. None when
+        /// the standard says which.
+        disallowed_severities: Option<Vec<IriText>>,
+    },
+    /// Which new facts do the rules give?
+    Derivation {
+        /// The data.
+        data:  Input,
+        /// The rules. [`Question::imports`] belongs to them.
+        rules: Input,
+    },
+    /// Which nodes does the expression give? Send them in the order in which it
+    /// gives them.
+    Evaluation {
+        /// The data. The nodes of the other fields are in this document.
+        data:       Input,
+        /// The expression.
+        expression: Pointer,
+        /// The focus node, if there is one.
+        focus:      Option<Pointer>,
+        /// The variables that have a value.
+        scope:      Vec<ScopeVariable>,
+    },
 }
 
 impl Question {
@@ -108,12 +135,16 @@ impl Question {
             Asked::Sameness { .. } => Task::Sameness,
             Asked::Writing { .. } => Task::Writing,
             Asked::Membership { .. } => Task::Membership,
+            Asked::Validation { .. } => Task::Validation,
+            Asked::Derivation { .. } => Task::Derivation,
+            Asked::Evaluation { .. } => Task::Evaluation,
         }
     }
 
-    /// The documents that the premise is made of: the premise itself and
-    /// everything that it imports, directly or not, each once. Empty when the
-    /// question has no premise.
+    /// The documents that the premise, the shapes or the rules are made of: the
+    /// document itself and everything that it imports, directly or not, each
+    /// once. For an evaluation, those of the data. Empty for the other
+    /// questions.
     ///
     /// So a product need not follow `owl:imports` itself. Blank nodes of two
     /// documents are never the same, whatever their labels.
@@ -121,7 +152,10 @@ impl Question {
     pub fn sources(&self) -> Vec<&Input> {
         let (Asked::Consistency { premise } |
         Asked::Entailment { premise, .. } |
-        Asked::Closure { premise }) = &self.asked
+        Asked::Closure { premise } |
+        Asked::Validation { shapes: premise, .. } |
+        Asked::Derivation { rules: premise, .. } |
+        Asked::Evaluation { data: premise, .. }) = &self.asked
         else {
             return Vec::new();
         };
@@ -148,195 +182,17 @@ impl Question {
             },
             Asked::Sameness { documents } => documents.iter().collect(),
             Asked::Membership { documents, .. } => documents.iter().collect(),
+            Asked::Validation { data, shapes: other, .. } |
+            Asked::Derivation { data, rules: other } => {
+                if data.is_same(other) {
+                    vec![data]
+                } else {
+                    vec![data, other]
+                }
+            },
+            Asked::Evaluation { data, .. } => vec![data],
         }
     }
-}
-
-/// A question that is ready to be asked, or the reason why it can't be.
-pub(crate) enum Prepared {
-    Ask(Box<Question>, FactSink),
-    /// The product can't read a document of the question.
-    Unreadable(String),
-}
-
-/// Makes the question of a check for a product that reads what `reads` accepts.
-pub(crate) async fn prepare(
-    suite: &Suite,
-    case: &Case,
-    check: &Check,
-    (profile, semantics): (&ProfileToken, Option<&ProfileToken>),
-    reads: impl Fn(&MediaType) -> bool,
-    limit: ComparisonLimit,
-) -> Result<Prepared, SuiteError> {
-    let chooser = Chooser { suite, case, reads };
-    let asked = match chooser.ask(&check.question) {
-        Ok(asked) => asked,
-        Err(why) => return Ok(Prepared::Unreadable(why)),
-    };
-    let imports = match chooser.imports(&check.question, &asked) {
-        Ok(imports) => imports,
-        Err(why) => return Ok(Prepared::Unreadable(why)),
-    };
-    let missing = case.imports.iter().filter(|i| i.document.is_none());
-    let missing_imports = missing.map(|i| i.iri.clone()).collect();
-    let profile = profile.clone();
-    let question = Question {
-        profile,
-        semantics: semantics.cloned(),
-        recognized_datatypes: check.recognized_datatypes.clone(),
-        asked,
-        imports,
-        missing_imports,
-    };
-    // Looked at before the product gets them, so that a damaged suite is not
-    // its fault.
-    for input in question
-        .inputs()
-        .into_iter()
-        .chain(question.imports.iter().map(|i| &i.input))
-    {
-        input.open().await?;
-    }
-    let sink = FactSink::for_check(suite, case, check, limit).await?;
-    Ok(Prepared::Ask(Box::new(question), sink))
-}
-
-/// Chooses the versions of documents that a product can read.
-struct Chooser<'s, R> {
-    suite: &'s Suite,
-    case:  &'s Case,
-    reads: R,
-}
-
-impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
-    fn ask(&self, question: &CheckQuestion) -> Result<Asked, String> {
-        use CheckQuestion as Q;
-        Ok(match question {
-            Q::Consistent { premise } | Q::Inconsistent { premise } => {
-                Asked::Consistency { premise: self.logic(premise.names())? }
-            },
-            Q::Entails { premise, goal } | Q::NotEntails { premise, goal } => {
-                let premise = self.logic(premise.names())?;
-                let goal = match self.logic(goal.names()) {
-                    Ok(goal) => Some(goal),
-                    Err(_) if goal_facts(self.case, goal).is_some() => None,
-                    Err(why) => return Err(why),
-                };
-                Asked::Entailment { premise, goal }
-            },
-            Q::Closure { premise, .. } => {
-                Asked::Closure { premise: self.logic(premise.names())? }
-            },
-            Q::Read { document } | Q::Refuse { document } => {
-                Asked::Reading { document: self.exact(document)? }
-            },
-            Q::Same { documents: [first, second] } => {
-                Asked::Sameness {
-                    documents: Box::new([
-                        self.exact(first)?,
-                        self.exact(second)?,
-                    ]),
-                }
-            },
-            Q::Write { document, write_as } => {
-                Asked::Writing {
-                    document: self.exact(document)?,
-                    write_as: write_as.clone(),
-                }
-            },
-            Q::Member { documents, profile } |
-            Q::NotMember { documents, profile } => {
-                Asked::Membership {
-                    documents: documents
-                        .iter()
-                        .map(|d| self.exact(d))
-                        .collect::<Result<_, _>>()?,
-                    profile:   profile.clone(),
-                }
-            },
-        })
-    }
-
-    /// The imports of the case. When an import leads back to the premise, it is
-    /// the same version of the premise that the product gets.
-    fn imports(
-        &self,
-        question: &CheckQuestion,
-        asked: &Asked,
-    ) -> Result<Vec<ImportedInput>, String> {
-        let premise = match (question.premise(), asked) {
-            (
-                Some(names),
-                Asked::Consistency { premise } |
-                Asked::Entailment { premise, .. } |
-                Asked::Closure { premise },
-            ) => Some((names, premise)),
-            _ => None,
-        };
-        let input = |document: &DocumentName| {
-            match premise {
-                Some((names, input))
-                    if names.names().any(|n| n == document) =>
-                {
-                    Ok(input.clone())
-                },
-                _ => self.logic(std::iter::once(document)),
-            }
-        };
-        self.case
-            .imports
-            .iter()
-            .filter_map(|import| Some((&import.iri, import.document.as_ref()?)))
-            .map(|(iri, document)| {
-                Ok(ImportedInput {
-                    iri:   iri.clone(),
-                    input: input(document)?,
-                })
-            })
-            .collect()
-    }
-
-    /// The first document that the product reads: the one that counts, an
-    /// alternative, or our conversion of one of them.
-    fn logic<'n>(
-        &self,
-        names: impl Iterator<Item = &'n DocumentName>,
-    ) -> Result<Input, String> {
-        let names: Vec<_> = names.collect();
-        let direct = names.iter().filter_map(|name| self.case.document(name));
-        let converted = self.case.documents.iter().filter(|document| {
-            names.iter().any(|name| document.is_version_of(name))
-        });
-        let versions: Vec<&Document> = direct.chain(converted).collect();
-        self.first(&versions)
-    }
-
-    /// This document and no other version, because the question is about its
-    /// syntax.
-    fn exact(&self, name: &DocumentName) -> Result<Input, String> {
-        self.first(&Vec::from_iter(self.case.document(name)))
-    }
-
-    fn first(&self, versions: &[&Document]) -> Result<Input, String> {
-        let found = versions
-            .iter()
-            .find(|document| (self.reads)(&document.media_type));
-        found
-            .map(|document| Input::new(self.suite, document))
-            .ok_or_else(|| {
-                let types: Vec<_> =
-                    versions.iter().map(|d| d.media_type.as_str()).collect();
-                format!("the product reads none of: {}", types.join(", "))
-            })
-    }
-}
-
-/// A version of the goal that the runner can read itself.
-pub(super) fn goal_facts<'c>(
-    case: &'c Case,
-    goal: &DocumentChoice,
-) -> Option<&'c Document> {
-    goal.names().find_map(|name| case.as_facts(name))
 }
 
 impl Question {
@@ -353,7 +209,7 @@ impl Question {
                 CheckQuestion::Closure { premise, goal } => {
                     premise.normative == *name || goal.normative == *name
                 },
-                _ => true,
+                other => other.documents().contains(&name),
             }
         };
         let names = self
