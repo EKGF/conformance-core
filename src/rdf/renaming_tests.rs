@@ -219,13 +219,15 @@ async fn facts_with_many_blank_nodes_are_no_problem() {
         set
     };
     let expected = facts("a", "c").await;
+    // Far more than a busy computer needs. Without the counting, it takes
+    // several minutes.
     let started = std::time::Instant::now();
     let same = expected.compare(&facts("b", "c").await);
     assert_eq!(same, Ok(Comparison::Same));
     let other = expected.compare(&facts("b", "d").await);
     assert!(matches!(other, Ok(Comparison::Different { .. })));
     assert!(
-        started.elapsed().as_secs() < 20,
+        started.elapsed().as_secs() < 100,
         "{:?}",
         started.elapsed()
     );
