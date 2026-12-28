@@ -8,10 +8,19 @@ import rdflib
 from rdflib import BNode, Dataset, Graph, Literal, URIRef
 from rdflib.term import Node
 
-from .answers import ErrorKind, Failure, ProductError
+from .answers import ErrorKind, Failure, ProductError, Unsupported
 from .questions import Document
 
 Triple: TypeAlias = tuple[Node, Node, Node]
+
+# RDFLib knows the media types too, but not each library that stands in for it does.
+_NAMES = {
+    "text/turtle": "turtle",
+    "application/n-triples": "nt",
+    "application/trig": "trig",
+    "application/n-quads": "nquads",
+    "application/rdf+xml": "xml",
+}
 
 
 def read_into(graph: Graph, document: Document) -> None:
@@ -19,7 +28,8 @@ def read_into(graph: Graph, document: Document) -> None:
     before = rdflib.NORMALIZE_LITERALS
     rdflib.NORMALIZE_LITERALS = False
     try:
-        graph.parse(document.path, format=document.media_type, publicID=document.base)
+        name = _NAMES.get(document.media_type, document.media_type)
+        graph.parse(document.path, format=name, publicID=document.base)
     except Exception as error:
         raise ProductError(ErrorKind.SYNTAX, f"{type(error).__name__}: {error}") from error
     finally:
@@ -36,6 +46,9 @@ def triples(graph: Graph) -> Iterator[Triple]:
 
 def failure(error: Exception) -> Failure:
     """What to say when the product decided that it can't go on."""
+    if isinstance(error, Unsupported | ProductError):
+        # A worker whose failures are all exceptions still says these two itself.
+        raise error
     return Failure(f"{type(error).__name__}: {error}")
 
 

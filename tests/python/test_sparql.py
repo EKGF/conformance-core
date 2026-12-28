@@ -13,7 +13,7 @@ from rdflib.query import Result
 from test_shacl import document
 from test_worker import Lines, request
 
-from conformance_core import Unsupported
+from conformance_core import ErrorKind, ProductError, Unsupported
 from conformance_core.sparql import SparqlWorker
 
 A, B = URIRef("a:a"), URIRef("a:b")
@@ -36,7 +36,7 @@ class Fixed(SparqlWorker):
 
     product = "fixed"
     version = "1"
-    failures = (Refused,)
+    failures: tuple[type[Exception], ...] = (Refused,)
 
     def __init__(self, answer: Any) -> None:
         self.answer = answer
@@ -176,6 +176,18 @@ def test_an_update_gives_the_whole_dataset(tmp_path: Path) -> None:
 def test_exceptions(tmp_path: Path, task: str, answer: Any, expected: dict[str, Any]) -> None:
     _, reply, _ = ask(tmp_path, answer, task, write_as="text/csv")
     assert reply == {"id": 7} | expected
+
+
+@pytest.mark.parametrize("answer", [
+    Unsupported("later"), ProductError(ErrorKind.LIMIT, "too much"),
+])
+def test_only_the_product_can_fail(tmp_path: Path, answer: Exception) -> None:
+    class All(Fixed):
+        failures = (Exception,)
+
+    _, reply, _ = ask(tmp_path, answer, worker=All)
+    assert reply["answer"] in ("unsupported", "error")
+    assert reply["reason"] == str(answer)
 
 
 def test_an_error_at_a_later_row_is_a_failure_too(tmp_path: Path) -> None:

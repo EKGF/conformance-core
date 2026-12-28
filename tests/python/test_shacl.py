@@ -11,7 +11,13 @@ from conftest import Folder
 from rdflib import BNode, Dataset, Graph, Literal, URIRef
 from test_worker import Lines, request
 
-from conformance_core import EvaluationQuestion, Unsupported, ValidationQuestion
+from conformance_core import (
+    ErrorKind,
+    EvaluationQuestion,
+    ProductError,
+    Unsupported,
+    ValidationQuestion,
+)
 from conformance_core.shacl import DATA, SHAPES, ShaclWorker
 
 A = URIRef("a:a")
@@ -159,6 +165,18 @@ def test_imports_go_to_the_product_and_not_back(tmp_path: Path) -> None:
 def test_each_result_has_its_answer(tmp_path: Path, answer: Any, expected: dict[str, Any]) -> None:
     _, reply, _ = validate(tmp_path, answer, "", "")
     assert reply == {"id": 7} | expected
+
+
+@pytest.mark.parametrize("answer", [
+    Unsupported("later"), ProductError(ErrorKind.LIMIT, "too much"),
+])
+def test_only_the_product_can_fail(
+    tmp_path: Path, answer: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Fixed, "failures", (Exception,))
+    _, reply, _ = validate(tmp_path, answer, "", "")
+    assert reply["answer"] in ("unsupported", "error")
+    assert reply["reason"] == str(answer)
 
 
 def test_a_blank_node_with_any_name_can_be_written(tmp_path: Path) -> None:
