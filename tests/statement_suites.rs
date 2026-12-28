@@ -7,22 +7,14 @@ use {
     conformance_core::{
         judge::Answer,
         process::ProcessProduct,
-        product::Product,
-        runner::{CheckResult, RunOutcome, Runner, Selection},
+        runner::{CheckResult, Runner, Selection},
         suite::Suite,
     },
-    products::{Table, arguments, copy_example, statement_selections},
+    products::{Table, arguments, copy_example, run_all},
     std::{fs, process::Command},
 };
 
 const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
-
-async fn run_all(product: impl Product, suite: &Suite) -> RunOutcome {
-    let runner = statement_selections(suite)
-        .into_iter()
-        .fold(Runner::new(product), Runner::select);
-    runner.run(&arguments(&[])).await.unwrap()
-}
 
 /// The endpoints with their data and the features that a query needs reach the
 /// process.

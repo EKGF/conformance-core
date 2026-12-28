@@ -10,20 +10,12 @@ use {
         product::{FactSink, Product, ProductIdentity, Question, Reply},
         rdf::{ComparisonLimit, Literal, Term},
         runner::{CheckResult, RunOutcome, Runner},
-        suite::Suite,
     },
-    products::{Table, arguments, example, statement_selections},
+    products::{Table, arguments, example, run_all, statement_selections},
     std::process::Command,
 };
 
 const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
-
-async fn run_all(product: impl Product, suite: &Suite) -> RunOutcome {
-    let runner = statement_selections(suite)
-        .into_iter()
-        .fold(Runner::new(product), Runner::select);
-    runner.run(&arguments(&[])).await.unwrap()
-}
 
 fn grade(outcome: &RunOutcome, check: &str) -> (Grade, String) {
     let mut records = outcome.results().iter().flat_map(|r| &r.records);

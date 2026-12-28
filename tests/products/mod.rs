@@ -7,9 +7,12 @@
     reason = "these products have nothing to wait for"
 )]
 
+mod asking;
 mod copy;
 mod statements;
 
+#[allow(unused_imports, reason = "only some tests ask statements")]
+pub use asking::{run_all, statement_selections};
 #[allow(unused_imports, reason = "only some tests damage the suite")]
 pub use copy::copy_example;
 use {
@@ -60,12 +63,6 @@ pub fn result_selections(suite: &Suite) -> [Selection; 3] {
         "shacl12-node-expr",
     ]
     .map(|profile| Selection::new(suite, profile.parse().unwrap()))
-}
-
-/// The selections with a query or an update.
-pub fn statement_selections(suite: &Suite) -> [Selection; 2] {
-    ["sparql11-query", "sparql11-update"]
-        .map(|profile| Selection::new(suite, profile.parse().unwrap()))
 }
 
 /// All selections of the example suite, one after the other.
