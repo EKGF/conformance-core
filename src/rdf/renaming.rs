@@ -67,10 +67,10 @@ impl<'f, 's> Renaming<'f, 's> {
     /// same number of nodes on both sides.
     fn solve(
         &mut self,
-        mut nodes: Vec<usize>,
+        nodes: Vec<usize>,
         depth: usize,
     ) -> Result<bool, ComparisonError> {
-        nodes.retain(|&node| !self.colours.is_settled(node));
+        let nodes = self.colours.unsettled(nodes, self.steps)?;
         if nodes.is_empty() {
             return Ok(true);
         }
@@ -79,7 +79,7 @@ impl<'f, 's> Renaming<'f, 's> {
         }
         let mut partners: HashMap<Vec<usize>, Vec<Vec<usize>>> = HashMap::new();
         let mut groups = Vec::new();
-        for group in self.groups(&nodes)? {
+        for group in self.colours.groups(&nodes, self.steps)? {
             if self.colours.is_left(group[0]) {
                 groups.push(group);
             } else {
@@ -118,33 +118,6 @@ impl<'f, 's> Renaming<'f, 's> {
         colours
     }
 
-    /// Groups of nodes that touch each other.
-    fn groups(
-        &mut self,
-        nodes: &[usize],
-    ) -> Result<Vec<Vec<usize>>, ComparisonError> {
-        let mut open: HashSet<usize> = nodes.iter().copied().collect();
-        let mut groups = Vec::new();
-        for &first in nodes {
-            if !open.remove(&first) {
-                continue;
-            }
-            let mut group = vec![first];
-            let mut next = 0;
-            while let Some(&node) = group.get(next) {
-                next += 1;
-                for other in self.colours.neighbours(node) {
-                    self.steps.take(1)?;
-                    if open.remove(&other) {
-                        group.push(other);
-                    }
-                }
-            }
-            groups.push(group);
-        }
-        Ok(groups)
-    }
-
     /// Whether a group of the left side corresponds to one of the right side.
     /// If not, nothing has changed.
     fn fits(
@@ -153,6 +126,7 @@ impl<'f, 's> Renaming<'f, 's> {
         right: &[usize],
         depth: usize,
     ) -> Result<bool, ComparisonError> {
+        self.steps.take(left.len() + right.len())?;
         let mut sizes: HashMap<usize, usize> = HashMap::new();
         for &node in left {
             *sizes.entry(self.colours.colour(node)).or_default() += 1;

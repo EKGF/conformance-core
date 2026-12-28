@@ -30,7 +30,8 @@ async fn set(edges: &Edges, name: impl Fn(u64) -> u64) -> FactSet {
 }
 
 async fn read(text: &str) -> FactSet {
-    let mut reader = FactReader::new(text.as_bytes(), FactSyntax::NQuads);
+    let mut reader = FactReader::new(text.as_bytes(), FactSyntax::NQuads)
+        .places(TermPlaces::Generalized);
     let mut set = FactSet::new(ComparisonLimit::default());
     while let Some(fact) = reader.next().await.unwrap() {
         set.insert(fact).unwrap();
@@ -176,4 +177,56 @@ async fn a_wrong_choice_is_taken_back() {
             assert_ne!(left.compare(&right).unwrap(), Comparison::Same);
         }
     }
+}
+
+/// A term with two to the power of `depth` blank nodes.
+fn tree(depth: u32, label: &str, next: &mut u32) -> String {
+    if depth == 0 {
+        *next += 1;
+        return format!("_:{label}{next}");
+    }
+    let subject = tree(depth - 1, label, next);
+    let object = tree(depth - 1, label, next);
+    format!("<<( {subject} <urn:p> {object} )>>")
+}
+
+/// A product can put thousands of blank nodes in one fact. Then the work must
+/// not grow with the square of their number.
+#[tokio::test]
+async fn facts_with_many_blank_nodes_are_no_problem() {
+    const DEPTH: u32 = 14;
+    let limit =
+        ComparisonLimit { steps: 100 << DEPTH, ..ComparisonLimit::default() };
+    // Two facts that share half of their nodes. The other half of the first
+    // one can be exchanged with that of the second.
+    let facts = async |label: &str, end: &str| {
+        let shared = tree(DEPTH, &format!("{label}s"), &mut 0);
+        let mut text = String::new();
+        for (own, end) in [("x", "c"), ("y", end)] {
+            let own = format!("{label}{own}");
+            let tree = tree(DEPTH, &own, &mut 0);
+            writeln!(
+                text,
+                "<<( {shared} <urn:q> {tree} )>> <urn:p> <urn:o> ."
+            )
+            .unwrap();
+            writeln!(text, "_:{own}9 <urn:p> <urn:{end}> .").unwrap();
+        }
+        let mut set = FactSet::new(limit);
+        for fact in read(&text).await {
+            set.insert(fact).unwrap();
+        }
+        set
+    };
+    let expected = facts("a", "c").await;
+    let started = std::time::Instant::now();
+    let same = expected.compare(&facts("b", "c").await);
+    assert_eq!(same, Ok(Comparison::Same));
+    let other = expected.compare(&facts("b", "d").await);
+    assert!(matches!(other, Ok(Comparison::Different { .. })));
+    assert!(
+        started.elapsed().as_secs() < 20,
+        "{:?}",
+        started.elapsed()
+    );
 }

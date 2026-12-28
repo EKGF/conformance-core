@@ -8,6 +8,8 @@
 //! looked at again. So long lists and large reports take a time that grows
 //! with their size, and not with its square.
 
+mod groups;
+
 use {
     super::{BlankLabel, ComparisonError, Fact, Term, limit::Steps},
     std::{
@@ -149,15 +151,15 @@ impl<'f> Colours<'f> {
             for fact in facts {
                 let fact = &self.facts[fact];
                 steps.take(fact.places.len())?;
-                for &node in &fact.places {
-                    let look =
-                        fact.places.iter().fold(fact.hash, |hash, &other| {
-                            let colour = self.seen_colour(other);
-                            mix(mix(hash, colour), u64::from(other == node))
-                        });
+                // All nodes of the fact see the same colours, each from its own
+                // places.
+                let seen = fact.places.iter().fold(fact.hash, |hash, &node| {
+                    mix(hash, self.seen_colour(node))
+                });
+                for (place, &node) in fact.places.iter().enumerate() {
                     // A sum, because the facts have no order.
                     let sum = looks.entry(node).or_default();
-                    *sum = sum.wrapping_add(mix(look, 0));
+                    *sum = sum.wrapping_add(mix(seen, place as u64));
                 }
             }
             let mut looks: Vec<(usize, u64, usize)> = looks
@@ -287,29 +289,6 @@ impl<'f> Colours<'f> {
             side(0..self.left_nodes),
             side(self.left_nodes..self.labels.len()),
         ]
-    }
-
-    /// Whether it is clear by now what the node corresponds to: it is the only
-    /// one of its colour, or it touches only such nodes. Nodes of the second
-    /// kind can be exchanged when they have the same colour.
-    pub(super) fn is_settled(&self, node: usize) -> bool {
-        self.is_pair(node) ||
-            self.neighbours(node).all(|other| self.is_pair(other))
-    }
-
-    fn is_pair(&self, node: usize) -> bool {
-        self.counts[self.current[node]].is_pair()
-    }
-
-    /// The other nodes in the facts around a node, with repeats.
-    pub(super) fn neighbours(
-        &self,
-        node: usize,
-    ) -> impl Iterator<Item = usize> {
-        self.around[node]
-            .iter()
-            .flat_map(|&fact| self.facts[fact].places.iter().copied())
-            .filter(move |&other| other != node)
     }
 
     /// The facts of each side around the nodes that are too many: of each
