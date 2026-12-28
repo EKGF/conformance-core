@@ -11,6 +11,7 @@ import secrets
 import socket
 import sys
 import threading
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from .worker import Worker
 
 HOST = "127.0.0.1"
 LOOK_SECONDS = 0.2
+# For the whole token. The relay sends it at once.
+TOKEN_SECONDS = 2.0
 
 
 def load_worker(path: Path) -> type[Worker]:
@@ -71,12 +74,27 @@ def _accept(server: socket.socket, judge: Judge, token: str) -> _SocketChannel:
                 # It raises the right error, because there is no result.
                 judge.result()
             continue
-        connection.settimeout(None)
-        channel = _SocketChannel(connection)
         # Another program of this computer could connect too.
-        if hmac.compare_digest((channel.receive() or "").strip().encode(), token.encode()):
-            return channel
-        channel.close()
+        if _has_token(connection, token.encode() + b"\n"):
+            connection.settimeout(None)
+            return _SocketChannel(connection)
+        connection.close()
+
+
+def _has_token(connection: socket.socket, expected: bytes) -> bool:
+    """Whether the other side knows the token. Until then it gets little time, and no more bytes are read."""
+    end = time.monotonic() + TOKEN_SECONDS
+    sent = b""
+    try:
+        while len(sent) < len(expected) and (left := end - time.monotonic()) > 0:
+            connection.settimeout(left)
+            piece = connection.recv(len(expected) - len(sent))
+            if not piece:
+                break
+            sent += piece
+    except OSError:  # Also when the time is over.
+        return False
+    return hmac.compare_digest(sent, expected)
 
 
 class _SocketChannel:
