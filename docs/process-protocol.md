@@ -105,16 +105,18 @@ These three tasks have fields of their own, which no other task has:
   `start`, and then follow the predicates of `path`. Each step has exactly one value. `focus` can be `null`.
 - Keep the text of literals as it is: `"01"` stays `"01"`.
 
-Write the result to the path in `facts`, in the default graph:
+Write the result to the path in `facts`. A report and a list of nodes are in the default graph:
 
 - for `report`: the validation report, as SHACL describes it,
-- for `facts`: only the new facts, and none that was in the data already. `contradiction` is false,
+- for `facts`: only the new facts, and none that was in the data already, each in its own graph. So a new fact of the default graph is in the default
+  graph, and a new fact of a named graph has the name of that graph at the end. `contradiction` is false,
 - for `nodes`: one blank node with the nodes as values of `rdf:_1`, `rdf:_2` and so on, in the order in which the expression gives them. No nodes is
   an empty file.
 
 If the result can have a blank node of the input, also write the input to the same file: the data in the graph `urn:conformance:data`, and the
 shapes or rules in the graph `urn:conformance:shapes`, if they are another document. A blank node has the same label in all graphs. Write only
-what was in these documents, without imports. If you leave the input out, the check can still pass, but the report says that nobody looked which blank nodes they are.
+what was in these documents, without imports. Data with named graphs can't be given back this way, because there is one graph for all data: then leave the input
+out. If you leave the input out, the check can still pass, but the report says that nobody looked which blank nodes they are.
 [How results are compared](reports.md) says what counts.
 
 `failure` means that the product decided that the shapes, the rules or the expression can't be used. It is the right answer to some checks. Give it only for

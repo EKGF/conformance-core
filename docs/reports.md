@@ -34,6 +34,7 @@ apart. A product without reports can answer only whether the data conforms, and 
 ## New facts, and nodes
 
 - For rules, the result is exactly the new facts. A fact that was already in the data is one too many.
+  The graph counts: a fact in the wrong graph is one too many, and the right one is missing.
 - For a node expression, the result is a list of nodes. The check says whether their order counts. How often a node is there always counts.
 
 ## Which blank node is it?

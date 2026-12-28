@@ -114,7 +114,8 @@ The kinds with a result, from `conforms` on, are made for SHACL. Their own field
   predicates to follow from there. So it can lead to a blank node. Each step has exactly one value. `focus` can be null.
 - `scope` is a list of variables that have a value. Each has a `name`, without `?`, and a pointer as `value`.
 - `ordered` says whether the order of the nodes counts.
-- `report`, `facts` and `nodes` name the document with the expected result, in N-Quads or N-Triples. The result is in the default graph. If it has a
+- `report`, `facts` and `nodes` name the document with the expected result, in N-Quads or N-Triples. The result is in the default graph, except new
+  facts of a named graph: they are in that graph. If the result has a
   blank node of the input, the document also has the input, in the graphs `urn:conformance:data` and `urn:conformance:shapes`. The second
   graph also holds rules, and is there only if they are a document of their own. A list of nodes is one blank node with the nodes as values of `rdf:_1`,
   `rdf:_2` and so on. [How results are compared](reports.md) says what counts.

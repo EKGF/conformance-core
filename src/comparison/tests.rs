@@ -314,3 +314,21 @@ async fn a_report_that_is_none_is_an_error() {
         assert!(!error.is_limit());
     }
 }
+
+#[tokio::test]
+async fn a_new_fact_belongs_to_its_graph() {
+    let expected = ":a :p :b\n :a :p :c :g";
+    assert!(is_same(ResultKind::Facts, expected, expected).await);
+    for wrong in [
+        // In the default graph, in another graph, or in both.
+        ":a :p :b\n :a :p :c",
+        ":a :p :b\n :a :p :c :h",
+        ":a :p :b\n :a :p :c :g\n :a :p :c",
+        ":a :p :b :g\n :a :p :c :g",
+    ] {
+        assert!(
+            !is_same(ResultKind::Facts, expected, wrong).await,
+            "{wrong}"
+        );
+    }
+}
