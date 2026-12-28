@@ -80,6 +80,7 @@ impl Files {
             task: question.task(),
             profile: &question.profile,
             semantics: question.semantics.as_ref(),
+            recognized_datatypes: question.recognized_datatypes.as_deref(),
             premise,
             goal,
             documents,

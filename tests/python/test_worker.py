@@ -50,8 +50,8 @@ class Lines:
 
 def request(task: str, facts: Path = Path("/unused"), **fields: Any) -> str:
     return json.dumps({
-        "id": 7, "task": task, "profile": "owl2-rl", "semantics": None, "premise": None,
-        "goal": None, "documents": [], "write_as": None, "member_of": None, "imports": [],
+        "id": 7, "task": task, "profile": "owl2-rl", "semantics": None,
+        "recognized_datatypes": None, "premise": None, "goal": None, "documents": [], "write_as": None, "member_of": None, "imports": [],
         "facts": str(facts), **fields,
     })
 
@@ -139,6 +139,12 @@ def test_each_task_has_its_question() -> None:
     imports.append({"iri": "a:j", "document": DOCUMENT | {"path": "/y.nt"}})
     question, _ = ask(Answer.PROVED, request("entailment", premise=DOCUMENT, imports=imports))
     assert [source.path for source in question.sources] == [Path("/x.nt"), Path("/y.nt")]
+    assert question.recognized_datatypes is None
+    for datatypes in ([], ["a:d"]):
+        question, _ = ask(Answer.PROVED, request(
+            "entailment", premise=DOCUMENT, recognized_datatypes=datatypes
+        ))
+        assert question.recognized_datatypes == tuple(datatypes)
     question, _ = ask(Answer.ACCEPTED, request("reading", documents=[DOCUMENT]))
     assert isinstance(question, ReadingQuestion)
     question, _ = ask(Facts([]), request("writing", documents=[DOCUMENT], write_as="a/c"))

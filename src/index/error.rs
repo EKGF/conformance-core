@@ -101,6 +101,17 @@ pub enum Mistake {
     /// A check names a profile or a semantics twice, or an erratum.
     #[error("check {0} names a profile, a semantics or an erratum twice")]
     LabelTwice(CheckId),
+    /// The recognized datatypes of a check are not sorted, or one is there
+    /// twice.
+    #[error(
+        "check {0}: the recognized datatypes must be sorted, each only once"
+    )]
+    DatatypesNotSorted(CheckId),
+    /// A check has recognized datatypes, but its kind has no premise.
+    #[error(
+        "check {0}: only a check with a premise can have recognized datatypes"
+    )]
+    DatatypesWithoutPremise(CheckId),
     /// A check belongs to no profile, so no run would ever select it.
     #[error("check {0} belongs to no profile")]
     NoProfile(CheckId),

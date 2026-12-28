@@ -51,7 +51,7 @@ Unknown fields are an error, here and in answers. The first line must be the sam
 ## Questions
 
 ```json
-{"id": 7, "task": "entailment", "profile": "owl2-rl", "semantics": "owl2-rdf-based-semantics", "premise": {"path": "/tmp/x/document-1.nt", "media_type": "application/n-triples", "base": null, "declared_encoding": null}, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-7.nq"}
+{"id": 7, "task": "entailment", "profile": "owl2-rl", "semantics": "owl2-rdf-based-semantics", "recognized_datatypes": null, "premise": {"path": "/tmp/x/document-1.nt", "media_type": "application/n-triples", "base": null, "declared_encoding": null}, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-7.nq"}
 ```
 
 Every field is always there. A field that has no meaning for the task is `null` or an empty list.
@@ -67,6 +67,7 @@ Every field is always there. A field that has no meaning for the task is `null` 
 | `membership` | Is each document in the profile? | `documents`, `member_of` | `member`, `not-member` |
 
 - `profile` and `semantics` say under which rules the question is asked. `semantics` is `null` if the meaning doesn't matter.
+- `recognized_datatypes` is a list of IRIs or `null`; see [Recognized datatypes](#recognized-datatypes).
 - `goal` can be `null`: then the product does not read any format that the goal has. The answer must then be `facts` or
   `unsupported`, and the runner looks for the goal.
 - `path` is a file on this computer. Its name says nothing about the case. Do not change it.
@@ -76,6 +77,25 @@ Every field is always there. A field that has no meaning for the task is `null` 
   it reaches all of them, directly or through another import. So read the premise and each document in `imports`, and you have everything: you need
   not follow the import statements. An import can lead back to the premise. Then it has the same `path` and `base`, and you read it only once.
   Blank nodes of two documents are never the same. For `membership`, look at the import statements of each document yourself.
+
+### Recognized datatypes
+
+Under some semantics, what follows depends on the datatypes that have a meaning. If `xsd:integer` is recognized, `"01"` and `"1"` are the
+same number. If not, nobody knows. Then `recognized_datatypes` is a list: exactly these are recognized, besides those that the semantics
+always requires. An empty list means only the required ones. `null` means that the semantics has no such choice or fixes the set itself.
+
+The best is to reason with exactly this set. A product with a fixed set may still answer when its set can't change the answer, because
+with more datatypes more follows, and never less. Take both sets with the required datatypes: D is the set of the question, and F that of
+the product.
+
+| Answer | Safe if |
+| --- | --- |
+| `inconsistent`, `proved`, and `facts` | every datatype of F is in D |
+| `consistent`, `refuted` | every datatype of D is in F |
+| `none-found`, `not-derived` | always, because they claim nothing |
+| `facts` for `closure` | F and D are the same |
+
+Otherwise the answer is `unsupported`, with the datatypes in the reason.
 
 ## Answers
 

@@ -165,6 +165,14 @@ impl<'i> Validator<'i> {
         {
             return Err(Mistake::LabelTwice(check.id.clone()));
         }
+        if let Some(datatypes) = &check.recognized_datatypes {
+            if check.question.premise().is_none() {
+                return Err(Mistake::DatatypesWithoutPremise(check.id.clone()));
+            }
+            if !datatypes.is_sorted_by(|a, b| a.as_str() < b.as_str()) {
+                return Err(Mistake::DatatypesNotSorted(check.id.clone()));
+            }
+        }
         if check.corrected.is_some() &&
             (check.errata.is_empty() ||
                 check.corrected != check.kind().opposite())

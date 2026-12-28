@@ -6,6 +6,7 @@ use {
         CheckKind,
         DocumentName,
         ErratumId,
+        IriText,
         MediaType,
         check_record::CheckRecord,
     },
@@ -18,18 +19,22 @@ use {
 #[serde(from = "CheckRecord")]
 pub struct Check {
     /// The id of the check: the id of the case, a `/` and a name.
-    pub id:        CheckId,
+    pub id:                   CheckId,
     /// The question, with the fields of its kind.
-    pub question:  CheckQuestion,
+    pub question:             CheckQuestion,
     /// The profiles that this check belongs to.
-    pub profiles:  Vec<ProfileToken>,
+    pub profiles:             Vec<ProfileToken>,
     /// The semantics that it holds for. Empty when meaning plays no part.
-    pub semantics: Vec<ProfileToken>,
+    pub semantics:            Vec<ProfileToken>,
+    /// Exactly these datatypes are recognized, besides those that the
+    /// semantics always requires, in the order of their bytes. None when the
+    /// semantics has no such parameter or fixes the set itself.
+    pub recognized_datatypes: Option<Vec<IriText>>,
     /// Known mistakes in this check.
-    pub errata:    Vec<ErratumId>,
+    pub errata:               Vec<ErratumId>,
     /// For a check with errata: the kind that is right, or none when nobody
     /// can say.
-    pub corrected: Option<CheckKind>,
+    pub corrected:            Option<CheckKind>,
 }
 
 impl Check {

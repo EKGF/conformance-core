@@ -40,6 +40,8 @@ class Question:
     profile: ProfileToken
     semantics: ProfileToken | None
     """None if the meaning plays no part."""
+    recognized_datatypes: tuple[Iri, ...] | None
+    """The datatypes that count, besides those that the semantics always requires. None if the semantics fixes them."""
     imports: tuple[Import, ...]
 
 

@@ -59,18 +59,19 @@ impl Hello {
 /// A question. All fields are always there.
 #[derive(Debug, Serialize)]
 pub(super) struct Request<'q> {
-    pub(super) id:        u64,
-    pub(super) task:      Task,
-    pub(super) profile:   &'q ProfileToken,
-    pub(super) semantics: Option<&'q ProfileToken>,
-    pub(super) premise:   Option<FileMessage<'q>>,
-    pub(super) goal:      Option<FileMessage<'q>>,
-    pub(super) documents: Vec<FileMessage<'q>>,
-    pub(super) write_as:  Option<&'q MediaType>,
-    pub(super) member_of: Option<&'q ProfileToken>,
-    pub(super) imports:   Vec<ImportMessage<'q>>,
+    pub(super) id:                   u64,
+    pub(super) task:                 Task,
+    pub(super) profile:              &'q ProfileToken,
+    pub(super) semantics:            Option<&'q ProfileToken>,
+    pub(super) recognized_datatypes: Option<&'q [IriText]>,
+    pub(super) premise:              Option<FileMessage<'q>>,
+    pub(super) goal:                 Option<FileMessage<'q>>,
+    pub(super) documents:            Vec<FileMessage<'q>>,
+    pub(super) write_as:             Option<&'q MediaType>,
+    pub(super) member_of:            Option<&'q ProfileToken>,
+    pub(super) imports:              Vec<ImportMessage<'q>>,
     /// Where the process writes facts, if it answers with facts.
-    pub(super) facts:     PathBuf,
+    pub(super) facts:                PathBuf,
 }
 
 /// A document of a question.

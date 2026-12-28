@@ -9,6 +9,7 @@ use {
         CheckKind,
         DocumentName,
         ErratumId,
+        IriText,
         MediaType,
         check::{Check, CheckQuestion, DocumentChoice},
     },
@@ -61,6 +62,12 @@ macro_rules! record {
             profiles: Vec<ProfileToken>,
             /// The semantics that it holds for. Empty when meaning plays no part.
             semantics: Vec<ProfileToken>,
+            /// Exactly these datatypes are recognized, besides those that the semantics always
+            /// requires. Sorted. Null when the semantics has no such parameter or fixes the set
+            /// itself, and for all kinds without a premise.
+            #[serde(deserialize_with = "super::nullable")]
+            #[cfg_attr(test, schemars(with = "super::nullable::Nullable<Vec<IriText>>"))]
+            recognized_datatypes: Option<Vec<IriText>>,
             /// Known mistakes in this check.
             errata: Vec<ErratumId>,
             /// For a check with errata: the kind that is right, or null when nobody can say.
@@ -76,6 +83,7 @@ macro_rules! record {
                     question: question($(self.$field),*),
                     profiles: self.profiles,
                     semantics: self.semantics,
+                    recognized_datatypes: self.recognized_datatypes,
                     errata: self.errata,
                     corrected: self.corrected,
                 }
@@ -194,7 +202,7 @@ impl Serialize for Check {
             Q::Entails { .. } | Q::NotEntails { .. } | Q::Closure { .. } => 4,
             _ => 2,
         };
-        let mut out = serializer.serialize_struct("Check", own + 6)?;
+        let mut out = serializer.serialize_struct("Check", own + 7)?;
         out.serialize_field("id", &self.id)?;
         out.serialize_field("kind", &self.kind())?;
         match &self.question {
@@ -234,6 +242,10 @@ impl Serialize for Check {
         }
         out.serialize_field("profiles", &self.profiles)?;
         out.serialize_field("semantics", &self.semantics)?;
+        out.serialize_field(
+            "recognized_datatypes",
+            &self.recognized_datatypes,
+        )?;
         out.serialize_field("errata", &self.errata)?;
         out.serialize_field("corrected", &self.corrected)?;
         out.end()

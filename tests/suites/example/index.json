@@ -69,6 +69,7 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         },
@@ -88,6 +89,7 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         },
@@ -107,6 +109,7 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }
@@ -143,6 +146,7 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }
@@ -189,6 +193,7 @@
           "semantics": [
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }
@@ -236,6 +241,7 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [
             "not-symmetric"
           ],
@@ -299,6 +305,73 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "number-1",
+      "name": "number-1",
+      "iri": null,
+      "title": "Two ways to write a number",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/number-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "f693fb30014eb7d700ee3ef8ad8b9c159d23f77d1297382ba6592187a0df91bd",
+          "derived_from": null
+        },
+        {
+          "name": "conclusion",
+          "path": "cases/number-1/conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "8bc31a4ed673eb8a978ff2a2ddd5fbd737c35af4e7b764d876f73e9a27318fd5",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "number-1/entails",
+          "kind": "entails",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "rdfs11"
+          ],
+          "semantics": [
+            "rdfs11"
+          ],
+          "recognized_datatypes": [
+            "http://www.w3.org/2001/XMLSchema#integer"
+          ],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "number-1/not-entails",
+          "kind": "not-entails",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "rdfs11"
+          ],
+          "semantics": [
+            "rdfs11"
+          ],
+          "recognized_datatypes": [],
           "errata": [],
           "corrected": null
         }
@@ -343,6 +416,7 @@
             "owl2-dl"
           ],
           "semantics": [],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         },
@@ -358,6 +432,7 @@
             "owl2-dl"
           ],
           "semantics": [],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }
@@ -414,6 +489,7 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         },
@@ -430,6 +506,7 @@
           "semantics": [
             "owl2-rdf-based-semantics"
           ],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }
@@ -475,6 +552,7 @@
             "rdf11-turtle"
           ],
           "semantics": [],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         },
@@ -489,6 +567,7 @@
             "rdf11-turtle"
           ],
           "semantics": [],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         },
@@ -501,6 +580,7 @@
             "rdf11-turtle"
           ],
           "semantics": [],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }
@@ -533,6 +613,7 @@
             "rdf11-turtle"
           ],
           "semantics": [],
+          "recognized_datatypes": null,
           "errata": [],
           "corrected": null
         }

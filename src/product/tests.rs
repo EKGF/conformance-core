@@ -153,6 +153,22 @@ async fn asked_after(check: &str, from: &str, to: &str) -> Question {
 }
 
 #[tokio::test]
+async fn the_datatypes_come_with_the_question() {
+    let integer = "http://www.w3.org/2001/XMLSchema#integer";
+    for (check, expected) in [
+        (
+            "number-1/entails",
+            Some(vec![integer.parse().unwrap()]),
+        ),
+        ("number-1/not-entails", Some(Vec::new())),
+        ("chain-1/entails", None),
+    ] {
+        let (question, _) = asked(check, &[TRIPLES]).await;
+        assert_eq!(question.recognized_datatypes, expected, "{check}");
+    }
+}
+
+#[tokio::test]
 async fn the_sources_are_the_premise_and_its_imports_each_once() {
     let paths = |question: &Question| -> Vec<String> {
         let sources = question.sources();

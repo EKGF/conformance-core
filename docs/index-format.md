@@ -65,8 +65,8 @@ Every field must be there. A value that may be missing is `null`.
 
 ## Checks
 
-Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one), `semantics` (may be empty), `errata` and
-`corrected`, in this order.
+Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one), `semantics` (may be empty),
+`recognized_datatypes`, `errata` and `corrected`, in this order.
 
 | `kind` | Own fields | Right when |
 | --- | --- | --- |
@@ -85,6 +85,12 @@ What some kinds ask exactly:
 - `member` and `not-member` name every document that the label covers. Each document, except the imports, is an ontology of its own and
   is judged with its own imports. The documents are never merged. The label "member" holds when each of them is in the profile;
   "not-member" holds when at least one is not. Only documents that count are named, no alternatives.
+
+`recognized_datatypes` says which datatypes have a meaning in this check. Some semantics, such as `rdfs11`, leave that open, and the right
+answer depends on it.
+
+- null: the semantics has no such choice, or fixes the set itself, as in OWL 2 and SHACL. It is also null for each kind without a premise.
+- A list of IRIs: exactly these are recognized, besides those that the semantics always requires. An empty list means only the required ones.
 
 `corrected` is for a check with errata. It is the kind that is right, always the opposite of `kind`, or null when nobody can say.
 Without errata it is null. The result of such a check is neither passed nor failed, but the report says whether the answer was the
@@ -107,10 +113,12 @@ product read with that file, so that a product does not have to judge itself.
 - Paths have at most 120 characters. Each part between two `/` follows the rule for ids. So no path leaves the folder.
 - No two ids, and no two paths, differ only in capitals.
 - Every document, import and erratum that is named exists in the case or the index. Nothing is named twice in one list.
+- `recognized_datatypes` is sorted byte by byte, without repeats. Only a kind with a premise can have a list.
 - `corrected` needs an erratum.
 - A conversion is made from an original, not from another conversion.
 - `errata`: `id`, `class` (`wrong-label`, `wrong-file` or `limit-of-syntax`), `reason` and `reference` (an IRI).
 
 ## Changes
 
-A new field or a new kind needs a new `format` number, because a reader refuses what it doesn't know.
+A new field or a new kind needs a new `format` number, because a reader refuses what it doesn't know. A newer reader also reads the older
+formats. So a suite keeps its number, and changes only when it uses something new.

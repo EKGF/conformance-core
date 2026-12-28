@@ -92,9 +92,11 @@ def _document(fields: Fields) -> Document:
 
 
 def _question(task: Task, fields: Fields) -> Question:
+    datatypes = fields["recognized_datatypes"]
     common: Fields = {
         "profile": fields["profile"],
         "semantics": fields["semantics"],
+        "recognized_datatypes": None if datatypes is None else tuple(datatypes),
         "imports": tuple(
             Import(item["iri"], _document(item["document"])) for item in fields["imports"]
         ),

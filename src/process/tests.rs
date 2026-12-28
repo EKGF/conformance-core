@@ -117,17 +117,18 @@ fn the_document_has_every_task() {
 fn a_question_has_the_fields_of_the_document() {
     let profile = "owl2-rl".parse().unwrap();
     let request = Request {
-        id:        7,
-        task:      Task::Entailment,
-        profile:   &profile,
-        semantics: None,
-        premise:   None,
-        goal:      None,
-        documents: Vec::new(),
-        write_as:  None,
-        member_of: None,
-        imports:   Vec::new(),
-        facts:     "/tmp/x/facts-7.nq".into(),
+        id:                   7,
+        task:                 Task::Entailment,
+        profile:              &profile,
+        semantics:            None,
+        recognized_datatypes: None,
+        premise:              None,
+        goal:                 None,
+        documents:            Vec::new(),
+        write_as:             None,
+        member_of:            None,
+        imports:              Vec::new(),
+        facts:                "/tmp/x/facts-7.nq".into(),
     };
     #[allow(clippy::zero_sized_map_values, reason = "only the names count")]
     let names = |line: &str| -> Vec<String> {
@@ -171,11 +172,18 @@ async fn a_document_is_written_once_and_its_name_tells_nothing() {
             |media_type| media_type.as_str() == "application/n-triples",
             ComparisonLimit::default(),
         );
-        let Ok(Prepared::Ask(question, _)) = prepared.await else {
+        let Ok(Prepared::Ask(mut question, _)) = prepared.await else {
             panic!("{} has no question", check.id);
         };
         let request = files.request(id, &question).await.unwrap();
         paths.push(request.premise.unwrap().path);
+        let datatypes = |request: &Request<'_>| {
+            let line = serde_json::to_string(request).unwrap();
+            line.contains(r#""recognized_datatypes":["urn:d"]"#)
+        };
+        question.recognized_datatypes = Some(vec!["urn:d".parse().unwrap()]);
+        let request = files.request(id, &question).await.unwrap();
+        assert!(datatypes(&request));
         let message = serde_json::to_string(&paths).unwrap();
         assert!(!message.contains("chain"), "{message}");
         assert!(!message.contains("premise"), "{message}");

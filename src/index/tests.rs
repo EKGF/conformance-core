@@ -136,6 +136,16 @@ fn wrong_shapes_are_refused_by_the_reader_and_by_the_schema() {
             "\"kind\": \"consistent\",",
             "\"kind\": \"entails\",",
         ),
+        (
+            "no field for the datatypes",
+            "\"recognized_datatypes\": null,",
+            "",
+        ),
+        (
+            "a datatype that is no IRI",
+            "\"recognized_datatypes\": null",
+            "\"recognized_datatypes\": [\"xsd integer\"]",
+        ),
         ("no kind", "\"kind\": \"consistent\",", ""),
         (
             "an unknown origin",
@@ -345,6 +355,51 @@ fn errata_labels_and_imports_must_not_repeat() {
     assert!(matches!(no_opposite, Mistake::Corrected(_)));
     let none = change(|index| index.cases[0].checks[0].profiles.clear());
     assert!(matches!(none, Mistake::NoProfile(_)));
+}
+
+#[test]
+fn recognized_datatypes_are_a_sorted_list_of_a_check_with_a_premise() {
+    let index = read(EXAMPLE).unwrap();
+    let with = |kind: CheckKind, datatypes: &[&str]| {
+        let mut index = index.clone();
+        let checks = index.cases.iter_mut().flat_map(|case| &mut case.checks);
+        for check in checks.filter(|check| check.kind() == kind) {
+            let list = datatypes.iter().map(|d| d.parse().unwrap()).collect();
+            check.recognized_datatypes = Some(list);
+        }
+        index
+    };
+    for kind in CheckKind::ALL {
+        let premise = matches!(
+            kind,
+            CheckKind::Consistent |
+                CheckKind::Inconsistent |
+                CheckKind::Entails |
+                CheckKind::NotEntails |
+                CheckKind::Closure
+        );
+        for list in [&[][..], &["urn:B", "urn:a"]] {
+            let changed = with(kind, list);
+            let result = changed.validate();
+            if premise {
+                assert_eq!(result, Ok(()), "{kind}");
+                let json = changed.to_json().unwrap();
+                assert_eq!(read(&json).unwrap(), changed);
+                assert!(schema_accepts(&json));
+            } else {
+                assert!(
+                    matches!(result, Err(Mistake::DatatypesWithoutPremise(_))),
+                    "{kind}"
+                );
+            }
+        }
+    }
+    for list in [["urn:a", "urn:B"], ["urn:a", "urn:a"]] {
+        assert!(matches!(
+            with(CheckKind::Entails, &list).validate(),
+            Err(Mistake::DatatypesNotSorted(_))
+        ));
+    }
 }
 
 #[test]

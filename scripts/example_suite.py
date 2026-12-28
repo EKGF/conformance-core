@@ -46,14 +46,15 @@ def case(id: str, title: str, documents: list[dict], checks: list[dict], imports
                   "imports": list(imports), "checks": checks})
 
 
-def check(kind: str, id=None, profiles=RL, semantics=(), errata=(), corrected=None, **own) -> dict:
+def check(kind: str, id=None, profiles=RL, semantics=(), datatypes=None, errata=(), corrected=None,
+          **own) -> dict:
     for part in ("premise", "goal"):
         if part in own:
             own = {k: v for key, value in own.items() for k, v in
                    ([(key, value), (f"{part}_alternatives", own.get(f"{part}_alternatives", []))]
                     if key == part else [(key, value)])}
     return {"id": id or kind, "kind": kind, **own, "profiles": profiles,
-            "semantics": list(semantics), "errata": list(errata), "corrected": corrected}
+            "semantics": list(semantics), "recognized_datatypes": datatypes, "errata": list(errata), "corrected": corrected}
 
 
 def build() -> None:
@@ -87,6 +88,13 @@ def build() -> None:
         document("import-1", "conclusion", TRIPLES, lines("Tom type Animal")),
     ], [check("entails", semantics=both, premise="premise", goal="conclusion")],
          [{"iri": "http://example.org/cats", "document": "cats"}], name="Import 1: cats")
+    integer = "http://www.w3.org/2001/XMLSchema#integer"
+    one = f'Tom age "%s"^^<{integer}>'
+    rdfs = {"profiles": ["rdfs11"], "semantics": ["rdfs11"], "premise": "premise", "goal": "conclusion"}
+    case("number-1", "Two ways to write a number", [
+        document("number-1", "premise", TRIPLES, lines(one % "01")),
+        document("number-1", "conclusion", TRIPLES, lines(one % "1")),
+    ], [check("entails", datatypes=[integer], **rdfs), check("not-entails", datatypes=[], **rdfs)])
     case("profile-1", "In a profile, or not", [
         document("profile-1", "plain", TRIPLES, lines("Cat sub Animal")),
         document("profile-1", "odd", TRIPLES, lines("type type type")),

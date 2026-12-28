@@ -10,6 +10,7 @@ use {
             Document,
             DocumentChoice,
             DocumentName,
+            IriText,
             MediaType,
         },
         judge::Task,
@@ -23,15 +24,22 @@ use {
 #[derive(Debug, Clone)]
 pub struct Question {
     /// The profile of the run.
-    pub profile:   ProfileToken,
+    pub profile:              ProfileToken,
     /// The semantics of the run, if the run is for one.
-    pub semantics: Option<ProfileToken>,
+    pub semantics:            Option<ProfileToken>,
+    /// The datatypes that count as recognized, besides those that the
+    /// semantics always requires, sorted. None when the semantics has no such
+    /// parameter or fixes the set itself.
+    ///
+    /// A product with a fixed set may still answer some of these questions:
+    /// see "Recognized datatypes" in `docs/process-protocol.md`.
+    pub recognized_datatypes: Option<Vec<IriText>>,
     /// What is asked.
-    pub asked:     Asked,
+    pub asked:                Asked,
     /// Every document that the others import, by its address. A product must
     /// not use the network. For the documents of a premise, use
     /// [`Question::sources`].
-    pub imports:   Vec<ImportedInput>,
+    pub imports:              Vec<ImportedInput>,
 }
 
 /// What is asked, with the documents.
@@ -167,6 +175,7 @@ pub(crate) async fn prepare(
     let question = Question {
         profile,
         semantics: semantics.cloned(),
+        recognized_datatypes: check.recognized_datatypes.clone(),
         asked,
         imports,
     };

@@ -122,6 +122,7 @@ fn check(kind: CheckKind, errata: bool, corrected: Option<CheckKind>) -> Check {
         question,
         profiles: vec![profile()],
         semantics: Vec::new(),
+        recognized_datatypes: None,
         errata: if errata {
             vec!["e".parse().unwrap()]
         } else {
