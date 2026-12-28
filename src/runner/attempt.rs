@@ -35,11 +35,11 @@ const STACK: usize = 16 * 1024 * 1024;
 const GRACE: Duration = Duration::from_secs(1);
 
 pub(super) struct Asker<P> {
-    pub(super) product:  Arc<P>,
-    pub(super) runtime:  Handle,
-    pub(super) settings: Settings,
+    pub(super) product: Arc<P>,
+    runtime:            Handle,
+    settings:           Settings,
     /// Held during a question when the product takes only one at a time.
-    pub(super) turn:     Mutex<()>,
+    turn:               Mutex<()>,
 }
 
 /// What came out of a question.
@@ -64,6 +64,16 @@ enum Step {
 }
 
 impl<P: Product> Asker<P> {
+    /// Call it inside the runtime.
+    pub(super) fn new(product: Arc<P>, settings: Settings) -> Self {
+        Self {
+            product,
+            runtime: Handle::current(),
+            settings,
+            turn: Mutex::new(()),
+        }
+    }
+
     pub(super) fn ask(
         &self,
         selection: &Arc<Selection>,

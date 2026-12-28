@@ -2,6 +2,8 @@
 
 mod text;
 
+#[cfg(feature = "command")]
+pub mod command;
 mod earl;
 pub mod index;
 pub mod judge;

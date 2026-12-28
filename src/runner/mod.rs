@@ -2,13 +2,20 @@
 
 mod attempt;
 mod error;
+mod judgement;
 mod outcome;
 mod record;
 mod run;
 mod selection;
 mod settings;
+#[cfg(feature = "command")]
+mod single;
 mod summary;
 
+#[cfg(feature = "command")]
+pub(crate) use judgement::Judgement;
+#[cfg(feature = "command")]
+pub(crate) use single::SingleChecks;
 pub use {
     error::RunnerError,
     outcome::{RunOutcome, SelectionResult},

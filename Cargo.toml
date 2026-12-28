@@ -32,10 +32,13 @@ all-features = true
 # Also know the profiles whose name can still change.
 # Without it a suite can name them, but nothing more is known about them.
 drafts = ["conformance-profiles/drafts"]
+# The command `conformance`, for products that are not written in Rust.
+command = ["dep:clap", "drafts", "tokio/rt-multi-thread"]
 
 [dependencies]
 # From the folder next to this one until it is published. The release gate refuses the path.
 conformance-profiles = { version = ">=0.0.0, <0.1.0", path = "../conformance-profiles" }
+clap = { version = "4", features = ["derive"], optional = true }
 libtest-mimic = "0.8.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -62,6 +65,14 @@ unsafe_code = "forbid"
 [lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+
+[[bin]]
+name = "conformance"
+required-features = ["command"]
+
+[[test]]
+name = "command"
+required-features = ["command"]
 
 [[test]]
 name = "table"

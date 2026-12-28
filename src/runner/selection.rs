@@ -24,7 +24,7 @@ pub struct Selection {
 
 /// A selected check, by its place in the index.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Selected {
+pub(crate) struct Selected {
     case:  usize,
     check: usize,
 }
@@ -73,7 +73,7 @@ impl Selection {
             (self.kinds.is_empty() || self.kinds.contains(&check.kind()))
     }
 
-    pub(super) fn selected(&self) -> Vec<Selected> {
+    pub(crate) fn selected(&self) -> Vec<Selected> {
         let cases = self.suite.index().cases.iter().enumerate();
         cases
             .flat_map(|(at, case)| {
@@ -85,13 +85,13 @@ impl Selection {
             .collect()
     }
 
-    pub(super) fn get(&self, at: Selected) -> (&Case, &Check) {
+    pub(crate) fn get(&self, at: Selected) -> (&Case, &Check) {
         let case = &self.suite.index().cases[at.case];
         (case, &case.checks[at.check])
     }
 
     /// Every known failure must be about a check that runs and that can fail.
-    pub(super) fn validate(&self) -> Result<(), RunnerError> {
+    pub(crate) fn validate(&self) -> Result<(), RunnerError> {
         if self.selected().is_empty() {
             return Err(RunnerError::EmptySelection(self.to_string()));
         }

@@ -3,18 +3,14 @@
 use {
     super::{
         RunnerError,
-        attempt::{Asker, Attempt},
+        attempt::Asker,
+        judgement::Judgement,
         outcome::{RunOutcome, SelectionResult},
-        record::{CheckResult, Record},
+        record::Record,
         selection::{Selected, Selection},
         settings::Settings,
     },
-    crate::{
-        judge::Answer,
-        known::Verdict,
-        product::{Judged, Product},
-        rdf::ComparisonLimit,
-    },
+    crate::{known::Verdict, product::Product, rdf::ComparisonLimit},
     libtest_mimic::{Arguments, Completion, Failed, Trial},
     std::{
         collections::HashSet,
@@ -23,7 +19,6 @@ use {
         sync::{Arc, Mutex, PoisonError},
         time::Duration,
     },
-    tokio::runtime::Handle,
 };
 
 /// The results of a selection while the checks run.
@@ -46,10 +41,10 @@ type Records = Arc<Mutex<Vec<Record>>>;
 /// ```
 #[derive(Debug)]
 pub struct Runner<P> {
-    product:    P,
-    selections: Vec<Selection>,
-    settings:   Settings,
-    reports:    Option<PathBuf>,
+    pub(super) product:    P,
+    pub(super) selections: Vec<Selection>,
+    pub(super) settings:   Settings,
+    reports:               Option<PathBuf>,
 }
 
 impl<P: Product> Runner<P> {
@@ -129,12 +124,7 @@ impl<P: Product> Runner<P> {
     ) -> Result<RunOutcome, RunnerError> {
         self.validate()?;
         let product = Arc::new(self.product);
-        let asker = Arc::new(Asker {
-            product:  Arc::clone(&product),
-            runtime:  Handle::current(),
-            settings: self.settings,
-            turn:     Mutex::new(()),
-        });
+        let asker = Arc::new(Asker::new(Arc::clone(&product), self.settings));
         let mut trials = Vec::new();
         let mut running = Vec::new();
         for selection in self.selections {
@@ -179,7 +169,7 @@ impl<P: Product> Runner<P> {
         Ok(outcome)
     }
 
-    fn validate(&self) -> Result<(), RunnerError> {
+    pub(super) fn validate(&self) -> Result<(), RunnerError> {
         if self.selections.is_empty() {
             return Err(RunnerError::NoSelection);
         }
@@ -217,27 +207,8 @@ impl<P: Product> Runner<P> {
         let (_, check) = selection.get(at);
         let name = format!("{selection}::{}::{}", check.kind(), check.id);
         Trial::ignorable_test(name, move || {
-            let record =
-                Self::record(&selection, at, asker.ask(&selection, at));
-            let (_, check) = selection.get(at);
-            let verdict = match &record.result {
-                CheckResult::Graded { grade, .. } => {
-                    Verdict::of(*grade, selection.known.get(&check.id))
-                },
-                CheckResult::NotJudged(why) => {
-                    Verdict::Bad(format!("the suite is damaged: {why}"))
-                },
-            };
-            let verdict = match (verdict, &record.result) {
-                (
-                    Verdict::Noted(what),
-                    CheckResult::Graded {
-                        answer: Answer::Unsupported(why),
-                        ..
-                    },
-                ) => Verdict::Noted(format!("{what}: {why}")),
-                (verdict, _) => verdict,
-            };
+            let Judgement { record, verdict } =
+                Judgement::of(&asker, &selection, at);
             let message = record.message();
             records
                 .lock()
@@ -251,57 +222,5 @@ impl<P: Product> Runner<P> {
                 },
             }
         })
-    }
-
-    fn record(selection: &Selection, at: Selected, attempt: Attempt) -> Record {
-        let (case, check) = selection.get(at);
-        let result = match attempt.judged {
-            Err(why) => CheckResult::NotJudged(why),
-            Ok(Judged { answer, detail }) => {
-                CheckResult::Graded {
-                    grade: check.grade(&answer),
-                    answer,
-                    detail,
-                }
-            },
-        };
-        let index = selection.suite.index();
-        let errata = check.errata.iter().filter_map(|id| index.erratum(id));
-        Record {
-            check: check.id.clone(),
-            kind: check.kind(),
-            case_name: case.name.clone(),
-            case_iri: case.iri.clone(),
-            result,
-            versions: attempt.versions,
-            known: selection
-                .known
-                .get(&check.id)
-                .map(|known| known.reason.clone()),
-            errata: errata.map(|erratum| erratum.reason.clone()).collect(),
-        }
-    }
-}
-
-impl Record {
-    /// What a person needs to know about a check that failed.
-    fn message(&self) -> String {
-        let mut lines = Vec::new();
-        if self.case_name.as_str() != self.check.case() {
-            lines.push(format!("case: {}", self.case_name));
-        }
-        if let CheckResult::Graded { answer, detail, .. } = &self.result {
-            if !matches!(answer, Answer::Unsupported(_)) {
-                lines.push(format!("the check expects: {}", self.kind));
-            }
-            lines.push(format!("the answer was: {answer}"));
-            lines.extend(detail.clone());
-        }
-        for version in &self.versions {
-            lines.push(format!(
-                "read from another version of the document: {version}"
-            ));
-        }
-        lines.join("\n")
     }
 }
