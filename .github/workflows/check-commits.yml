@@ -21,4 +21,4 @@ jobs:
       - name: Check the new commits
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: ./.scripts/check-commits.sh "$BASE..HEAD"
+        run: ./.scripts/check-commits.sh "$BASE" HEAD
