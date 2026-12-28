@@ -190,7 +190,11 @@ class _Input:
 
 
 class _Writer:
-    """Writes N-Quads. Each blank node has one label in the whole file, and none is lost or shared."""
+    """Writes N-Quads. Each blank node has one label in the whole file, and none is lost or shared.
+
+    RDFLib 7 has no terms of RDF 1.2. A library that adds them says so with the attribute `direction`
+    of a literal, and with `subject`, `predicate` and `object` of a triple term.
+    """
 
     _ESCAPES: ClassVar[dict[int, str]] = {
         ord("\\"): "\\\\", ord('"'): '\\"', ord("\n"): "\\n", ord("\r"): "\\r", ord("\t"): "\\t",
@@ -215,8 +219,13 @@ class _Writer:
             case Literal():
                 text = f'"{term.translate(self._ESCAPES)}"'
                 if term.language:
-                    return f"{text}@{term.language}"
+                    direction = getattr(term, "direction", None)
+                    return f"{text}@{term.language}" + (f"--{direction}" if direction else "")
                 return text if term.datatype is None else f"{text}^^{self._term(term.datatype)}"
+        names = ("subject", "predicate", "object")
+        parts = [part for name in names if isinstance(part := getattr(term, name, None), Node)]
+        if len(parts) == len(names):
+            return f"<<( {' '.join(self._term(part) for part in parts)} )>>"
         raise TypeError(f"{term!r} can't be written as N-Quads")
 
 

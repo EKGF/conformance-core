@@ -115,7 +115,8 @@ if __name__ == "__main__":
 - `failures` has the exceptions that mean *these shapes, rules or this expression can't be used*. Some tests ask for exactly
   that. Take the narrowest ones: any other exception is an error of the product, also when a failure is right. An exception that
   `validate` returns counts as one that it raises.
-- Change the graphs as you like. The input that goes back is a copy from before.
+- Change the graphs as you like. The input that goes back is a copy from before. But if the data and the rules are one graph, what your
+  product writes into the rules counts as a new fact. Give it a copy of the rules then.
 - `question.disallowed_severities` is not `None` if other severities than usual make the data not conform. Raise `Unsupported` if
   your product can't do that.
 - `shapes` and `rules` have the imports in them, and `question.missing_imports` names what the suite does not have.

@@ -171,6 +171,29 @@ def test_a_blank_node_with_any_name_can_be_written(tmp_path: Path) -> None:
     assert first != second
 
 
+def test_terms_of_rdf_1_2(tmp_path: Path) -> None:
+    class Directed(Literal):
+        direction = "rtl"
+
+    class TripleTerm(rdflib.term.Identifier):
+        subject, predicate, object = BNode("x"), A, Directed("a", lang="ar")
+
+        def n3(self, namespace_manager: Any = None) -> str:
+            raise NotImplementedError
+
+    def report(*_: object) -> Graph:
+        found = Graph()
+        found.add((BNode("x"), A, TripleTerm("t")))
+        return found
+
+    # RDFLib can't read these, so the test looks at the text.
+    given = document(tmp_path / "data.ttl", "")
+    fields = {"data": given, "shapes": given, "disallowed_severities": None}
+    Fixed(report).serve(Lines(request("validation", tmp_path / "facts", **fields)))
+    assert (tmp_path / "facts").read_text("utf-8") == \
+        '_:b0 <a:a> <<( _:b0 <a:a> "a"@ar--rtl )>> .\n'
+
+
 def test_a_document_that_rdflib_refuses(tmp_path: Path) -> None:
     _, reply, _ = validate(tmp_path, True, "", "<a:a> <a:b> ")
     assert (reply["answer"], reply["error"]) == ("error", "syntax")
