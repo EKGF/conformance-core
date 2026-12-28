@@ -63,7 +63,7 @@ def main() -> int:
         os.environ['CARGO_TARGET_DIR'] = str(folder / 'target')
         # The file with the toolchain is not in the archive.
         os.environ['RUSTUP_TOOLCHAIN'] = subprocess.check_output(
-            ['rustup', 'show', 'active-toolchain'], cwd=ROOT, text=True).split()[0]
+            ['rustup', 'show', 'active-toolchain'], cwd=ROOT, encoding='utf-8').split()[0]
         run('cargo', 'test', '--locked', cwd=folder / name)
     return 0
 

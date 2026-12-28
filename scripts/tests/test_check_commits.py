@@ -20,7 +20,7 @@ class CheckCommits(unittest.TestCase):
         self.repository = self.folder / 'repository'
         self.repository.mkdir()
         cog = self.folder / 'cog'
-        cog.write_text(COG)
+        cog.write_text(COG, encoding='utf-8')
         cog.chmod(0o755)
         self.env = {
             'PATH': f'{self.folder}{os.pathsep}{os.environ["PATH"]}', 'SEEN': str(self.seen),
@@ -33,7 +33,7 @@ class CheckCommits(unittest.TestCase):
 
     def git(self, *arguments: str) -> str:
         return subprocess.run(['git', *arguments], cwd=self.repository, env=self.env, check=True,
-                              capture_output=True, text=True).stdout.strip()
+                              capture_output=True, encoding='utf-8').stdout.strip()
 
     def commit(self, message: str) -> str:
         self.git('commit', '-q', '--allow-empty', '-m', message)
@@ -41,9 +41,9 @@ class CheckCommits(unittest.TestCase):
 
     def check(self, *arguments: str) -> tuple[int, list[str]]:
         """The exit code, and the messages that were checked, the newest first."""
-        self.seen.write_text('')
+        self.seen.write_text('', encoding='utf-8')
         done = subprocess.run([SCRIPT, *arguments], cwd=self.repository, env=self.env, capture_output=True)
-        return done.returncode, self.seen.read_text().split()
+        return done.returncode, self.seen.read_text(encoding='utf-8').split()
 
     def test_only_new_commits_are_checked(self):
         base = self.commit('bad')
