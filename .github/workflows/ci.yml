@@ -40,6 +40,28 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - run: python -B scripts/example_suite.py --check
       - run: python -B -m unittest discover -s scripts/tests
+  python:
+    # The oldest Python that we promise, and the newest one.
+    name: scripts and workers with Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.x"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: python -B scripts/example_suite.py --check
+      - run: python -B -m unittest discover -s scripts/tests
+      - run: cargo test --locked --test process
   package:
     name: pack, and test the package
     runs-on: ubuntu-latest
@@ -48,6 +70,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
-      - run: python3 -B scripts/test_package.py
+      - run: python -B scripts/test_package.py

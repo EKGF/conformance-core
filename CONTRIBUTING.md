@@ -13,6 +13,12 @@ python3 -B -m unittest discover -s scripts/tests
 grapharch build --offline --strict . --output output/grapharch
 ```
 
+CI runs the scripts and the workers with Python 3.11 and with the newest one. To do that here:
+
+```sh
+uv run --no-project --python 3.11 python -B -m unittest discover -s scripts/tests
+```
+
 `cog install-hook commit-msg` makes Git check the message, the format and Clippy at every commit.
 
 ## Files that come from others

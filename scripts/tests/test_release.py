@@ -48,6 +48,7 @@ class Workflows(unittest.TestCase):
     def test_the_tests_run_on_three_systems_and_the_release_waits_for_them(self):
         ci = (WORKFLOWS / 'ci.yml').read_text(encoding='utf-8')
         self.assertIn('os: [ubuntu-latest, macos-latest, windows-latest]', ci)
+        self.assertIn('python: ["3.11", "3.x"]', ci)
         release = (WORKFLOWS / 'release.yml').read_text(encoding='utf-8')
         self.assertIn('workflows: ["CI"]', release)
         self.assertTrue(ci.startswith('name: CI\n'))
