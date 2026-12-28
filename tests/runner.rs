@@ -7,6 +7,7 @@ use conformance_core::index::CheckKind;
 use conformance_core::judge::{ErratumAnswer, Failure, Grade, ProductErrorKind};
 use conformance_core::known::KnownFailures;
 use conformance_core::product::Product;
+use conformance_core::profile::Profile;
 use conformance_core::runner::{CheckResult, RunOutcome, Runner, RunnerError, Selection};
 use conformance_core::suite::Suite;
 use products::{Nothing, Table, Trouble, Troubled, example, selections};
@@ -327,7 +328,13 @@ async fn reports_are_written_only_for_complete_runs_and_are_always_the_same() {
     if std::env::var_os("UPDATE_EXPECTED").is_some() {
         fs::write(expected, &written).unwrap();
     }
-    assert_eq!(written, fs::read_to_string(expected).unwrap());
+    let mut expected = fs::read_to_string(expected).unwrap();
+    // This profile is a draft, and only with the feature `drafts` its address is known.
+    if let Ok(profile) = Profile::from_token("owl2-rl") {
+        let address = format!("conf:profile <{}>", profile.iri());
+        expected = expected.replace("conf:profile [ dct:identifier \"owl2-rl\" ]", &address);
+    }
+    assert_eq!(written, expected);
 }
 
 #[tokio::test]

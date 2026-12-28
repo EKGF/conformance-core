@@ -1,19 +1,22 @@
-//! Names of profiles.
+//! Names of profiles, and what the crate `conformance-profiles` knows about them.
 //!
-//! This module is the one place that will be connected to the crate
-//! `conformance-profiles`. That crate has the list of all names; until it is
-//! there, a [`ProfileToken`] only checks how a name is written, not whether
-//! the name exists.
+//! A suite can name a profile that the crate doesn't have: a draft, which it
+//! has only with the feature `drafts`, or a newer one. So a name in an index is a
+//! [`ProfileToken`], which checks only how the name is written. Ask
+//! [`ProfileToken::resolve`] for the [`Profile`] with its address and relations.
 
 use crate::text::text_type;
+pub use conformance_profiles::Profile;
+use std::fmt::{self, Display, Formatter};
 
-/// The start of the address of every profile without an address of the W3C.
-/// The permanent address is not decided yet. It is only here.
-const PROFILE_BASE: &str = "https://w3id.org/conformance-profiles/";
+/// The names that reports need and EARL does not have start with the address
+/// of the list of profiles and this.
+const REPORT_TERMS: &str = "terms#";
 
 /// The start of the names that reports need and EARL does not have.
-/// The permanent address is not decided yet. It is only here.
-pub(crate) const REPORT_TERMS: &str = "https://w3id.org/conformance-profiles/terms#";
+pub(crate) fn report_terms() -> String {
+    format!("{}{REPORT_TERMS}", Profile::BASE)
+}
 
 text_type! {
     /// The short name of a profile, such as `owl2-rl`.
@@ -30,20 +33,83 @@ text_type! {
 }
 
 impl ProfileToken {
-    /// The address of the profile, for reports.
-    #[must_use]
-    pub fn iri(&self) -> String {
-        format!("{PROFILE_BASE}{self}")
+    /// The profile with this name.
+    ///
+    /// # Errors
+    /// When this version of the list does not have it.
+    pub fn resolve(&self) -> Result<Profile, UnlistedProfile> {
+        Profile::from_token(self.as_str()).map_err(|_| UnlistedProfile {
+            token: self.clone(),
+        })
     }
 }
 
+impl From<Profile> for ProfileToken {
+    fn from(profile: Profile) -> Self {
+        // A test checks that this holds for every profile in the list.
+        Self(profile.token().to_owned())
+    }
+}
+
+/// A profile that the list of profiles does not have.
+///
+/// That is no mistake in itself: the checks run and count. But nobody has looked
+/// whether the name is right, and a report has no address for it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct UnlistedProfile {
+    /// The name.
+    pub token: ProfileToken,
+}
+
+impl Display for UnlistedProfile {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let token = &self.token;
+        write!(f, "the list of profiles does not have \"{token}\"")?;
+        if cfg!(feature = "drafts") {
+            f.write_str(": the name is wrong, or newer than the list")
+        } else {
+            f.write_str(": the name is wrong, newer than the list, or a draft (feature `drafts`)")
+        }
+    }
+}
+
+impl std::error::Error for UnlistedProfile {}
+
 #[cfg(test)]
 mod tests {
-    use super::ProfileToken;
+    use super::{Profile, ProfileToken};
     use crate::text::Examples;
 
     #[test]
     fn the_rule_and_the_pattern_agree() {
         ProfileToken::check();
+    }
+
+    #[test]
+    fn every_profile_has_a_name_that_a_suite_can_have() {
+        for profile in Profile::all() {
+            let token = ProfileToken::from(*profile);
+            assert_eq!(ProfileToken::new(profile.token()), Ok(token.clone()));
+            assert_eq!(token.resolve(), Ok(*profile));
+        }
+    }
+
+    #[test]
+    fn a_profile_that_is_not_listed_is_named() {
+        let token = ProfileToken::new("rdfs99").unwrap();
+        let error = token.resolve().unwrap_err();
+        assert_eq!(error.token, token);
+        assert!(error.to_string().contains("rdfs99"), "{error}");
+    }
+
+    #[test]
+    fn a_draft_is_listed_only_with_the_feature() {
+        let token = ProfileToken::new("owl2-rl").unwrap();
+        assert_eq!(token.resolve().is_ok(), cfg!(feature = "drafts"));
+        let hint = ProfileToken::new("x").unwrap().resolve().unwrap_err();
+        assert_eq!(
+            hint.to_string().contains("feature `drafts`"),
+            !cfg!(feature = "drafts")
+        );
     }
 }

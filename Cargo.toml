@@ -11,7 +11,14 @@ keywords = ["conformance", "rdf", "owl", "testing", "earl"]
 categories = ["development-tools::testing"]
 include = ["/src", "/tests", "/schema", "/docs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
+[features]
+# Also know the profiles whose name can still change, such as `owl2-rl`.
+# Without it a suite can name them, but nothing more is known about them.
+drafts = ["conformance-profiles/drafts"]
+
 [dependencies]
+# From the folder next to this one until it is published.
+conformance-profiles = { version = "0.0.0", path = "../conformance-profiles" }
 libtest-mimic = "0.8.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

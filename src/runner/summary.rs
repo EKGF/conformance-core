@@ -6,6 +6,7 @@ use super::record::CheckResult;
 use crate::index::CheckKind;
 use crate::judge::{ErratumAnswer, Grade};
 use crate::product::ProductIdentity;
+use crate::profile::ProfileToken;
 use std::collections::BTreeMap;
 use std::fmt::{self, Display, Formatter};
 
@@ -68,6 +69,11 @@ impl Display for Summary<'_> {
             write!(f, ": {} {}", product.name, product.version)?;
         }
         writeln!(f)?;
+        for name in [Some(&result.profile), result.semantics.as_ref()] {
+            if let Some(Err(unlisted)) = name.map(ProfileToken::resolve) {
+                writeln!(f, "note: {unlisted}")?;
+            }
+        }
         if !result.is_complete() {
             writeln!(
                 f,

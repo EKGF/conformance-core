@@ -29,5 +29,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
             .count();
         println!("{kind:>13} {count:5} checks, {errata} with errata");
     }
+    for unlisted in index.unlisted_profiles() {
+        println!("note: {unlisted}");
+    }
     Ok(())
 }

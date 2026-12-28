@@ -3,7 +3,7 @@
 use super::turtle::Quoted;
 use crate::judge::{Answer, Grade};
 use crate::product::ProductIdentity;
-use crate::profile::REPORT_TERMS;
+use crate::profile::{ProfileToken, report_terms};
 use crate::runner::{CheckResult, Record, SelectionResult};
 use std::fmt::{self, Display, Formatter};
 
@@ -27,7 +27,7 @@ impl<'r> EarlReport<'r> {
     }
 
     fn head(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        writeln!(f, "@prefix conf: <{REPORT_TERMS}> .")?;
+        writeln!(f, "@prefix conf: <{}> .", report_terms())?;
         writeln!(f, "@prefix dct: <http://purl.org/dc/terms/> .")?;
         writeln!(f, "@prefix doap: <http://usefulinc.com/ns/doap#> .")?;
         writeln!(f, "@prefix earl: <http://www.w3.org/ns/earl#> .")?;
@@ -68,9 +68,9 @@ impl<'r> EarlReport<'r> {
         writeln!(f, "    conf:suite {} ;", Quoted(self.result.suite.as_str()))?;
         writeln!(f, "    conf:check {id} ;")?;
         writeln!(f, "    conf:kind {} ;", Quoted(record.kind.as_str()))?;
-        writeln!(f, "    conf:profile <{}> ;", self.result.profile.iri())?;
+        writeln!(f, "    conf:profile {} ;", Named(&self.result.profile))?;
         if let Some(semantics) = &self.result.semantics {
-            writeln!(f, "    conf:semantics <{}> ;", semantics.iri())?;
+            writeln!(f, "    conf:semantics {} ;", Named(semantics))?;
         }
         write!(
             f,
@@ -91,6 +91,18 @@ impl Display for EarlReport<'_> {
             .records
             .iter()
             .try_for_each(|record| self.assertion(f, record))
+    }
+}
+
+/// A profile: its address, or only its name when nobody has given it an address.
+struct Named<'r>(&'r ProfileToken);
+
+impl Display for Named<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self.0.resolve() {
+            Ok(profile) => write!(f, "<{}>", profile.iri()),
+            Err(unlisted) => write!(f, "[ dct:identifier {} ]", Quoted(unlisted.token.as_str())),
+        }
     }
 }
 

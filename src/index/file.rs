@@ -2,8 +2,12 @@
 
 use super::format::FormatProbe;
 use super::validate::Validator;
-use super::{Case, CaseId, Erratum, ErratumId, FormatVersion, IndexError, Mistake, SuiteInfo};
+use super::{
+    Case, CaseId, CheckQuestion, Erratum, ErratumId, FormatVersion, IndexError, Mistake, SuiteInfo,
+};
+use crate::profile::UnlistedProfile;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// The content of `index.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +68,29 @@ impl Index {
         let mut json = serde_json::to_string_pretty(self)?;
         json.push('\n');
         Ok(json)
+    }
+
+    /// The profiles and semantics in this index that the list of profiles does not have.
+    ///
+    /// Their checks still run and count. But each of them can be a spelling
+    /// mistake, so a suite should look at this list.
+    #[must_use]
+    pub fn unlisted_profiles(&self) -> BTreeSet<UnlistedProfile> {
+        let mut unlisted = BTreeSet::new();
+        for check in self.cases.iter().flat_map(|case| &case.checks) {
+            let member_of = match &check.question {
+                CheckQuestion::Member { profile, .. }
+                | CheckQuestion::NotMember { profile, .. } => Some(profile),
+                _ => None,
+            };
+            let names = check
+                .profiles
+                .iter()
+                .chain(&check.semantics)
+                .chain(member_of);
+            unlisted.extend(names.filter_map(|name| name.resolve().err()));
+        }
+        unlisted
     }
 
     /// The case with this id.

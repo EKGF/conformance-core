@@ -197,6 +197,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 name = "conformance-core"
 version = "0.0.1"
 dependencies = [
+ "conformance-profiles",
  "jsonschema",
  "libtest-mimic",
  "regex",
@@ -210,6 +211,10 @@ dependencies = [
  "tokio",
  "toml",
 ]
+
+[[package]]
+name = "conformance-profiles"
+version = "0.0.0"
 
 [[package]]
 name = "const-oid"
