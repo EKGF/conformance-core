@@ -313,11 +313,14 @@ async fn a_closure_must_be_exact() {
     let all = right.clone() + &fact("_:q", "type", "Animal");
     assert_eq!(
         judged("closure-1/closure", &all, false).await.answer,
-        Answer::Same
+        Answer::ExpectedResult
     );
     for wrong in [right, all + &fact("Cat", "sub", "Cat")] {
         let answer = judged("closure-1/closure", &wrong, false).await.answer;
-        assert!(matches!(answer, Answer::Different(_)), "{answer}");
+        assert!(
+            matches!(answer, Answer::OtherResult(_)),
+            "{answer}"
+        );
     }
 }
 
@@ -327,11 +330,11 @@ async fn the_suite_compares_what_was_read_when_it_can() {
     for check in ["syntax-1/read", "syntax-1/write"] {
         assert_eq!(
             judged(check, &right, false).await.answer,
-            Answer::Same
+            Answer::ExpectedResult
         );
         assert!(matches!(
             judged(check, "", false).await.answer,
-            Answer::Different(_)
+            Answer::OtherResult(_)
         ));
     }
     assert_eq!(

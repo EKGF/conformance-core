@@ -57,6 +57,14 @@ pub fn result_selections(suite: &Suite) -> [Selection; 3] {
     .map(|profile| Selection::new(suite, profile.parse().unwrap()))
 }
 
+/// All selections of the example suite, one after the other.
+pub fn every_selection(suite: &Suite) -> Vec<Selection> {
+    selections(suite)
+        .into_iter()
+        .chain(result_selections(suite))
+        .collect()
+}
+
 fn identity(name: &str) -> ProductIdentity {
     ProductIdentity {
         name:    name.to_owned(),
@@ -107,6 +115,9 @@ enum Canned {
     Nodes(&'static [&'static str]),
 }
 
+/// The document with the right syntax, as a product reads it.
+const GOOD: &str = include_str!("../suites/example/cases/syntax-1/good-nt.nt");
+
 const TABLE: &[Row] = &[
     (Task::Consistency, "disjointWith", "", Canned::Contradiction),
     (Task::Consistency, "", "", Canned::Is(|| Answer::Consistent)),
@@ -151,7 +162,7 @@ const TABLE: &[Row] = &[
     (Task::Reading, "Fish", "", Canned::Is(|| Answer::Accepted)),
     (Task::Reading, "", "", Canned::Is(|| Answer::Refused)),
     (Task::Sameness, "", "", Canned::Is(|| Answer::Same)),
-    (Task::Writing, "", "", Canned::Is(|| Answer::Same)),
+    (Task::Writing, "", "", Canned::Facts(GOOD)),
     (
         Task::Membership,
         "Animal",

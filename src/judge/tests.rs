@@ -34,10 +34,15 @@ fn table() -> Vec<(Answer, &'static str)> {
         (Answer::NotDerived, "--Nn--------------"),
         (Answer::Accepted, "-----PW-----------"),
         (Answer::Refused, "-----WP-----------"),
-        (Answer::Same, "----PPWPP-----PWPW"),
+        (Answer::Same, "-------P----------"),
         (
             Answer::Different(String::new()),
-            "----WWWWW-----WWWW",
+            "-------W----------",
+        ),
+        (Answer::ExpectedResult, "----PPW-P-----PWPW"),
+        (
+            Answer::OtherResult(String::new()),
+            "----WWW-W-----WWWW",
         ),
         (Answer::Member, "---------PW-------"),
         (Answer::NotMember, "---------WP-------"),

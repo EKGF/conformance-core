@@ -148,7 +148,7 @@ impl<P: Product> Asker<P> {
             product.answer(&question, &mut sink),
         );
         tell(match reply.await {
-            Ok(Reply::Answer(answer)) => Step::Answered(answer),
+            Ok(Reply::Answer(answer)) => Step::Answered(answer.of_product()),
             Ok(Reply::Facts { contradiction }) => {
                 Step::Sent { sink, what: Sent::Facts { contradiction } }
             },

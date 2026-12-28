@@ -114,15 +114,12 @@ impl CheckKind {
             (Self::NotEntails, A::Refuted) |
             (Self::Consistent, A::Consistent) |
             (Self::Inconsistent, A::Inconsistent) |
-            (Self::Read, A::Accepted | A::Same) |
+            (Self::Read, A::Accepted | A::ExpectedResult) |
             (Self::Refuse, A::Refused) |
+            (Self::Same, A::Same) |
             (
-                Self::Closure |
-                Self::Same |
-                Self::Write |
-                Self::Derive |
-                Self::Evaluate,
-                A::Same,
+                Self::Closure | Self::Write | Self::Derive | Self::Evaluate,
+                A::ExpectedResult,
             ) |
             (Self::Member, A::Member) |
             (Self::NotMember, A::NotMember) |
@@ -142,9 +139,13 @@ impl CheckKind {
             (Self::NotEntails, A::Proved) |
             (Self::Consistent, A::Inconsistent) |
             (Self::Inconsistent, A::Consistent) |
-            (Self::Read, A::Refused | A::Different(_)) |
-            (Self::Refuse, A::Accepted | A::Same | A::Different(_)) |
-            (Self::Closure | Self::Same | Self::Write, A::Different(_)) |
+            (Self::Read, A::Refused | A::OtherResult(_)) |
+            (
+                Self::Refuse,
+                A::Accepted | A::ExpectedResult | A::OtherResult(_),
+            ) |
+            (Self::Same, A::Different(_)) |
+            (Self::Closure | Self::Write, A::OtherResult(_)) |
             (Self::Member, A::NotMember) |
             (Self::NotMember, A::Member) |
             (
@@ -156,7 +157,7 @@ impl CheckKind {
                 Self::DeriveFails |
                 Self::Evaluate |
                 Self::EvaluateFails,
-                A::Same | A::Different(_),
+                A::ExpectedResult | A::OtherResult(_),
             ) |
             (
                 Self::Conforms | Self::Violates | Self::Derive | Self::Evaluate,

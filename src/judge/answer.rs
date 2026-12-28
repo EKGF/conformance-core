@@ -104,11 +104,17 @@ pub enum Answer {
     Accepted,
     /// Reading: the document is wrong.
     Refused,
-    /// Closure, sameness, writing, derivation, evaluation: the content is the
-    /// same.
+    /// Sameness: both documents have the same content.
     Same,
-    /// The same tasks and reading: the content differs, and how.
+    /// Sameness: the content differs, and how.
     Different(String),
+    /// What the product sent is the expected result: for closure, reading,
+    /// writing, derivation and evaluation. The runner finds this out; a
+    /// product sends its facts or nodes.
+    ExpectedResult,
+    /// The same tasks: what the product sent is another result, and how it
+    /// differs. The runner finds this out too.
+    OtherResult(String),
     /// Membership: each document is in the profile.
     Member,
     /// Membership: at least one document is not in the profile.
@@ -147,6 +153,22 @@ impl Answer {
     pub fn error(kind: ProductErrorKind, message: impl Into<String>) -> Self {
         Self::Error(ProductError { kind, message: message.into() })
     }
+
+    /// The answer when a product gives it itself. Some answers are only for
+    /// the runner, which looks at what the product sent.
+    pub(crate) fn of_product(self) -> Self {
+        match self {
+            Self::ExpectedResult |
+            Self::OtherResult(_) |
+            Self::ExpectedReport { .. } => {
+                Self::error(
+                    ProductErrorKind::Internal,
+                    format!("only the runner can say {self:?}"),
+                )
+            },
+            answer => answer,
+        }
+    }
 }
 
 impl fmt::Display for Answer {
@@ -162,6 +184,8 @@ impl fmt::Display for Answer {
             Self::Refused => f.write_str("refused"),
             Self::Same => f.write_str("the same"),
             Self::Different(how) => write!(f, "different: {how}"),
+            Self::ExpectedResult => f.write_str("the expected result"),
+            Self::OtherResult(how) => write!(f, "another result: {how}"),
             Self::Member => f.write_str("in the profile"),
             Self::NotMember => f.write_str("not in the profile"),
             Self::Conforms => f.write_str("the data conforms"),

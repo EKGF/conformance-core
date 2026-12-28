@@ -115,9 +115,9 @@ impl FactSink {
             Look::Compare { expected, given } => {
                 expected.compare(&given).map(|result| {
                     plain(match result {
-                        Comparison::Same => Answer::Same,
+                        Comparison::Same => Answer::ExpectedResult,
                         Comparison::Different { missing, extra } => {
-                            Answer::Different(Described::difference(
+                            Answer::OtherResult(Described::difference(
                                 &missing, &extra,
                             ))
                         },
@@ -154,14 +154,14 @@ impl FactSink {
                 Judged {
                     unchecked,
                     ..conforms
-                        .map_or(Answer::Same, |conforms| {
+                        .map_or(Answer::ExpectedResult, |conforms| {
                             Answer::ExpectedReport { conforms }
                         })
                         .into()
                 }
             },
             (Ok(Verdict::Different(how)), None) => {
-                Answer::Different(how).into()
+                Answer::OtherResult(how).into()
             },
             (Ok(Verdict::Different(how)), Some(conforms)) => {
                 Judged {
