@@ -16,6 +16,16 @@ The package asks, judges the answers, and shows each question as a test in pytes
 - **No other packages.** It needs only Python 3.11 or newer. The plug-in needs pytest, and the classes for SHACL and SPARQL need the
   RDFLib that your product brings.
 
+## Install it
+
+The package is not on PyPI yet. pip can build it from its source, which takes a few minutes and needs [Rust](https://rust-lang.org/tools/install/):
+
+```sh
+pip install "conformance-core[pytest] @ git+https://github.com/EKGF/conformance-core"
+```
+
+This also installs the command `conformance`. Without pytest, leave out `[pytest]`.
+
 ## Write the class
 
 ```python
@@ -77,7 +87,7 @@ If your product works with graphs of RDFLib, there are classes that do more of t
   exception counts as an internal error, with its type and message.
 - `question.recognized_datatypes` says which datatypes count, or is `None` if the semantics fixes them. Give them to your
   product. If it can't choose its datatypes, raise `Unsupported` when the answer could depend on that:
-  [the table](process-protocol.md#recognized-datatypes) says when.
+  [the table](https://ekgf.org/conformance-core/process-protocol/#recognized-datatypes) says when.
 - Import the product in the constructor, not at the top of the file. Then nothing that it prints at the start disturbs
   the questions. After that, your product can print what it likes: it goes to stderr.
 - The question never tells the name of the case, and never points to the right answer.
@@ -177,7 +187,7 @@ if __name__ == "__main__":
 
 ## Run it with pytest
 
-Install the package with `conformance-core[pytest]`, and put a file `conformance.toml` among your tests:
+Put a file `conformance.toml` among your tests:
 
 ```toml
 [[run]]
