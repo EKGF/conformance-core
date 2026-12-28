@@ -61,6 +61,9 @@ There is one method for each task. A task without a method counts as *unsupporte
 - Raise `Unsupported("why")` for a question that your product does not claim to answer.
 - Raise `ProductError(ErrorKind.SYNTAX, "why")` when the product refuses a document that should be right. Any other
   exception counts as an internal error, with its type and message.
+- `question.recognized_datatypes` says which datatypes count, or is `None` if the semantics fixes them. Give them to your
+  product. If it can't choose its datatypes, raise `Unsupported` when the answer could depend on that:
+  [the table](process-protocol.md#recognized-datatypes) says when.
 - Import the product in the constructor, not at the top of the file. Then nothing that it prints at the start disturbs
   the questions. After that, your product can print what it likes: it goes to stderr.
 - The question never tells the name of the case or the right answer.
