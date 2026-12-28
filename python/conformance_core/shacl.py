@@ -170,13 +170,11 @@ class _Input:
     def _add_imports(self, worker: ShaclWorker, question: Question, second: Document) -> None:
         """The product gets the imports too. They are not a part of what is given back."""
         together = Graph()
-        for fact in _triples(self.second):
-            together.add(fact)
+        _add_graph(together, self.second)
         others = dict.fromkeys(item.document for item in question.imports)
         for document in others:
             if (document.path, document.base) != (second.path, second.base):
-                for fact in _triples(worker.read(document)):
-                    together.add(fact)
+                _add_graph(together, worker.read(document))
         self.second = together
         if isinstance(question, EvaluationQuestion):
             self.data = together
@@ -227,6 +225,14 @@ class _Writer:
         if len(parts) == len(names):
             return f"<<( {' '.join(self._term(part) for part in parts)} )>>"
         raise TypeError(f"{term!r} can't be written as N-Quads")
+
+
+def _add_graph(together: Graph, more: Graph) -> None:
+    """Add the facts, and the prefixes too: some products use them in SPARQL."""
+    for prefix, namespace in more.namespaces():
+        together.bind(prefix, namespace, override=False)
+    for fact in _triples(more):
+        together.add(fact)
 
 
 def _triples(graph: Graph) -> Iterator[Triple]:

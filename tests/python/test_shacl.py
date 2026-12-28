@@ -130,15 +130,17 @@ def test_one_document_is_one_graph(tmp_path: Path) -> None:
 
 
 def test_imports_go_to_the_product_and_not_back(tmp_path: Path) -> None:
-    more = document(tmp_path / "more.ttl", "<a:more> <a:a> 2 .")
-    shapes = document(tmp_path / "shapes.ttl", "[] <a:a> 1 .")
+    more = document(tmp_path / "more.ttl", "@prefix my: <a:other> . <a:more> <a:a> 2 .")
+    shapes = document(tmp_path / "shapes.ttl", "@prefix my: <a:my> . [] <a:a> 1 .")
     worker, _, written = validate(
-        tmp_path, Graph(), "<a:data> <a:a> 0 .", "[] <a:a> 1 .",
+        tmp_path, Graph(), "<a:data> <a:a> 0 .", "@prefix my: <a:my> . [] <a:a> 1 .",
         # An import can lead back to the shapes.
         imports=[{"iri": "a:m", "document": more}, {"iri": "a:s", "document": shapes}],
     )
     data, together, question = worker.given
     assert (len(data), len(together)) == (1, 2)
+    # Some products use the prefixes of the shapes in SPARQL.
+    assert dict(together.namespaces())["my"] == URIRef("a:my")
     assert isinstance(question, ValidationQuestion)
     assert len(written.graph(SHAPES)) == 1
 
