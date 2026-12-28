@@ -69,9 +69,17 @@ that only for a crate that exists, and this crate needs `conformance-profiles`. 
    `python3 scripts/test_package.py`. `Cargo.lock` now has the source and the checksum of `conformance-profiles`. Commit it.
 3. Make the repository `EKGF/conformance-core`, push `main`, and set Pages to "GitHub Actions". Make the environments
    `github-pages` and `crates-io`, both only for `main`. The rules of `main` must allow the release workflow to add its signed
-   commit with the version. Wait until CI passes on Linux, macOS and Windows. The gate is still closed.
-4. On a branch: set `version = "0.0.1"` and `publish = ["crates-io"]`, run `cargo update --workspace`, and commit. Then
+   commit with the version. Wait until CI passes on Linux, macOS and Windows. The gate stays closed until then: before
+   the first push, no test ever ran on Windows.
+4. On a branch: set `version = "0.0.1"` and `publish = ["crates-io"]`, run `cargo update --workspace`, let
+   `docs/python.md` install the package with `pip install "conformance-core[pytest]"`, and commit. Then
    run `cargo publish` with your own key of crates.io, and push the tag `v0.0.1`.
 5. On crates.io, in the settings of the crate, add a trusted publisher: owner `EKGF`, repository `conformance-core`, workflow
    `release.yml`, environment `crates-io`. Remove your key, and add a second owner to the crate.
-6. Merge the branch. The workflow then releases 0.0.2, and shows that it works.
+6. On PyPI, in your account, add a pending publisher: project `conformance-core`, owner `EKGF`, repository `conformance-core`, workflow
+   `wheels.yml`, environment `pypi`. It needs no key, but it doesn't reserve the name. Make the environment `pypi` here, only for
+   tags `v*`.
+7. Merge the branch. The workflow then releases 0.0.2, and starts `wheels.yml` on its tag. That builds the Python package for Linux, macOS and
+   Windows, tests it, and publishes it. Add a second owner on PyPI too.
+
+If `wheels.yml` stops halfway, start it again on the same tag. It skips the files that PyPI already has.

@@ -61,6 +61,7 @@ def main() -> None:
         for version in PYTHONS:
             test_wheel(wheel, version, folder / version)
         if len(sys.argv) > 1:
+            Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)
             shutil.copy(wheel, sys.argv[1])
 
 

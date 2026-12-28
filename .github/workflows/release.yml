@@ -80,3 +80,5 @@ jobs:
     with:
       version-file: cargo
       publish-crates: true
+      # Then the Python package, from the new tag.
+      dispatch-workflow: wheels.yml

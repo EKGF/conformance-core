@@ -1,0 +1,113 @@
+name: Wheels
+# Builds the Python package for each system, tests exactly these files, and publishes them on PyPI. The release workflow
+# starts it on the tag of a release. The release gate counts here too. There is no stored key: PyPI trusts this file.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wheels-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      open: ${{ steps.gate.outputs.open }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: gate
+        run: python3 -B scripts/release_gate.py
+      - name: Check that this is the tag of the version
+        if: steps.gate.outputs.open == 'true'
+        run: python3 -B scripts/release_files.py tag "$GITHUB_REF"
+  source:
+    needs: check
+    if: needs.check.outputs.open == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: uv build --sdist --out-dir dist
+      - name: Check that the source archive can be built
+        run: uv build --wheel --out-dir from-source dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-source
+          path: dist/*
+          if-no-files-found: error
+  wheel:
+    needs: check
+    if: needs.check.outputs.open == 'true'
+    strategy:
+      matrix:
+        include:
+          # An old Linux, so that the command runs on every newer one.
+          - os: ubuntu-latest
+            container: quay.io/pypa/manylinux_2_28_x86_64
+          - os: ubuntu-24.04-arm
+            container: quay.io/pypa/manylinux_2_28_aarch64
+          - os: macos-latest
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 60
+    env:
+      # Give the wheel a name that PyPI accepts, and fail if it needs a newer Linux than the name says.
+      MATURIN_PEP517_ARGS: --compatibility pypi
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install rustup in the container
+        if: matrix.container
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf -o /tmp/rustup.sh https://sh.rustup.rs || exit 1
+          sh /tmp/rustup.sh -y --profile minimal --default-toolchain none || exit 1
+          echo "${CARGO_HOME:-$HOME/.cargo}/bin" >> "$GITHUB_PATH"
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: astral-sh/setup-uv@v7
+      # It copies the wheel to dist only when the tests of that wheel pass.
+      - run: uv run --no-project python -B scripts/test_wheel.py dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: [source, wheel]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/conformance-core/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Check that every file is there, and no other
+        run: python3 -B scripts/release_files.py files dist
+      - name: Sign a statement of where the files come from
+        uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5
+        with:
+          paths: dist/*
+      # With the address, a second try skips the files that are there already, and fails when one differs.
+      - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/*
