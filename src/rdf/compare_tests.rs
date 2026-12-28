@@ -250,6 +250,18 @@ async fn rings_that_look_alike_are_told_apart() {
     assert!(same(&two_threes, &(ring("_:x", 3) + &ring("_:y", 3))).await);
 }
 
+/// Each node has one fact to a node like itself and one from such a node. Only
+/// the comparison of the renamed facts shows where they lead.
+#[tokio::test]
+async fn a_node_that_leads_to_itself_is_no_ring_of_two() {
+    let loops = "_:a p _:a; _:b p _:b";
+    let ring = "_:a p _:b; _:b p _:a";
+    assert!(!same(loops, ring).await);
+    assert!(!same(ring, loops).await);
+    assert!(same(loops, "_:x p _:x; _:y p _:y").await);
+    assert!(same(ring, "_:x p _:y; _:y p _:x").await);
+}
+
 #[tokio::test]
 async fn many_nodes_that_look_alike_are_no_problem() {
     let many = |label: &str| {
