@@ -4,5 +4,6 @@ mod text;
 
 pub mod index;
 pub mod profile;
+pub mod suite;
 
 pub use text::ValueError;
