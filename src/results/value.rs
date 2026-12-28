@@ -6,7 +6,7 @@
 //! are not.
 
 use {
-    super::{duration::Duration, moment::Moment, tsv_term::short_form},
+    super::{duration::Duration, moment::Moment, number, tsv_term::short_form},
     crate::{
         index::IriText,
         rdf::{Literal, LiteralKind, Term, TripleTerm},
@@ -14,21 +14,6 @@ use {
 };
 
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
-const INTEGERS: [&str; 13] = [
-    "integer",
-    "nonPositiveInteger",
-    "negativeInteger",
-    "nonNegativeInteger",
-    "positiveInteger",
-    "long",
-    "int",
-    "short",
-    "byte",
-    "unsignedLong",
-    "unsignedInt",
-    "unsignedShort",
-    "unsignedByte",
-];
 
 /// Whether a literal still says what its datatype is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -37,7 +22,8 @@ pub(crate) enum Datatypes {
     Known,
     /// In CSV every value is only a text. Then the text shows whether it can be
     /// a number, a boolean, a date or a time, in the way that Turtle and XML
-    /// Schema write them.
+    /// Schema write them. Nobody can see which kind of number it was, so `2`,
+    /// `2.0` and `2.0E0` are the same there.
     Lost,
 }
 
@@ -72,10 +58,12 @@ impl Datatypes {
                 )
             },
             (LiteralKind::String, Self::Lost) => {
-                (
-                    IriText::constant(&format!("{XSD}{}", seems(text)?)),
-                    text,
-                )
+                let seems = seems(text)?;
+                let xsd = |name| IriText::constant(&format!("{XSD}{name}"));
+                if let Some(number) = number::plain(seems, text) {
+                    return Some(Literal::made(number, xsd("decimal")).into());
+                }
+                (xsd(seems), text)
             },
             _ => return None,
         };
@@ -86,28 +74,23 @@ impl Datatypes {
 
 /// The datatype that a text seems to have.
 fn seems(text: &str) -> Option<&'static str> {
+    if matches!(text, "INF" | "+INF" | "-INF" | "NaN") {
+        return Some("double");
+    }
     short_form(text).or_else(|| {
         ["dateTime", "date", "time"]
             .into_iter()
             .find(|datatype| Moment::read(datatype, text).is_some())
-            .or_else(|| Duration::read(text).map(|_| "duration"))
+            .or_else(|| Duration::read("duration", text).map(|_| "duration"))
     })
 }
 
 fn spelled(datatype: &IriText, text: &str) -> Option<String> {
     let name = datatype.as_str().strip_prefix(XSD)?;
     match name {
-        "decimal" => decimal(text),
-        "double" => {
-            float(text, |text| {
-                text.parse::<f64>().ok().map(|n| format!("{n:e}"))
-            })
-        },
-        "float" => {
-            float(text, |text| {
-                text.parse::<f32>().ok().map(|n| format!("{n:e}"))
-            })
-        },
+        "decimal" => number::decimal(text),
+        "double" => number::double(text),
+        "float" => number::float(text),
         "boolean" => {
             match text {
                 "true" | "1" => Some("true".to_owned()),
@@ -116,54 +99,11 @@ fn spelled(datatype: &IriText, text: &str) -> Option<String> {
             }
         },
         "duration" | "dayTimeDuration" | "yearMonthDuration" => {
-            Duration::read(text).map(|duration| duration.to_string())
+            Duration::read(name, text).map(|duration| duration.to_string())
         },
         "dateTime" | "dateTimeStamp" | "date" | "time" => {
             Moment::read(name, text).map(|moment| moment.to_string())
         },
-        name if INTEGERS.contains(&name) => {
-            (!text.contains('.')).then(|| decimal(text)).flatten()
-        },
-        _ => None,
-    }
-}
-
-/// Digits without the ones that say nothing. The number of digits has no
-/// limit.
-pub(super) fn decimal(text: &str) -> Option<String> {
-    let (sign, digits) = match text.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", text.strip_prefix('+').unwrap_or(text)),
-    };
-    let (whole, part) = digits.split_once('.').unwrap_or((digits, ""));
-    let all_digits =
-        |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    if (whole.is_empty() && part.is_empty()) ||
-        !all_digits(whole) ||
-        !all_digits(part)
-    {
-        return None;
-    }
-    let whole = whole.trim_start_matches('0');
-    let part = part.trim_end_matches('0');
-    Some(match (whole, part) {
-        ("", "") => "0".to_owned(),
-        (whole, "") => format!("{sign}{whole}"),
-        ("", part) => format!("{sign}0.{part}"),
-        (whole, part) => format!("{sign}{whole}.{part}"),
-    })
-}
-
-fn float(text: &str, read: impl Fn(&str) -> Option<String>) -> Option<String> {
-    match text {
-        "INF" | "+INF" => Some("INF".to_owned()),
-        "-INF" | "NaN" => Some(text.to_owned()),
-        // Rust also reads words, which are no numbers in XML Schema.
-        _ => {
-            let good = text
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || b"+-.eE".contains(&byte));
-            good.then(|| read(text)).flatten()
-        },
+        name => number::integer(name, text),
     }
 }

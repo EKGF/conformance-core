@@ -21,6 +21,7 @@ mod json_term;
 mod markup;
 mod markup_text;
 mod moment;
+mod number;
 mod result_set;
 mod tsv;
 mod tsv_term;

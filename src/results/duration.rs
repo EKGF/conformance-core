@@ -1,7 +1,7 @@
 //! Lengths of time.
 
 use {
-    super::value::decimal,
+    super::number::decimal,
     std::fmt::{self, Display, Formatter},
 };
 
@@ -17,8 +17,9 @@ pub(super) struct Duration {
 
 impl Duration {
     /// Reads `-P1Y2M3DT4H5M6.7S`. None when it is no duration, or a number in
-    /// it is too large to count with.
-    pub(super) fn read(text: &str) -> Option<Self> {
+    /// it is too large to count with. A `dayTimeDuration` has no years and
+    /// months, also not `0M`, and a `yearMonthDuration` has nothing else.
+    pub(super) fn read(datatype: &str, text: &str) -> Option<Self> {
         let (negative, text) = text
             .strip_prefix('-')
             .map_or((false, text), |rest| (true, rest));
@@ -29,6 +30,14 @@ impl Duration {
             None if text.is_empty() => return None,
             None => (text, ""),
         };
+        let good = match datatype {
+            "dayTimeDuration" => !date.contains(['Y', 'M']),
+            "yearMonthDuration" => !text.contains(['D', 'T']),
+            _ => true,
+        };
+        if !good {
+            return None;
+        }
         let mut result = Self {
             negative,
             months: 0,

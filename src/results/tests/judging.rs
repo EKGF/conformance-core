@@ -111,6 +111,19 @@ fn a_calculated_value_in_a_file() {
             "x\n2.01\n",
             false,
         ),
+        // CSV can't say that this is another datatype; TSV can.
+        (
+            ResultFormat::Csv,
+            "\"2.0\"".to_owned(),
+            "x\n2\n",
+            true,
+        ),
+        (
+            ResultFormat::Tsv,
+            format!("\"2.0\"{decimal}"),
+            "?x\n2\n",
+            false,
+        ),
         (
             ResultFormat::Tsv,
             format!("\"2.0\"{decimal}"),
