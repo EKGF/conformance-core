@@ -57,4 +57,4 @@ a *failure* where a result is expected is a wrong answer.
 ## Limits
 
 A result is input from outside. The runner keeps at most `ComparisonLimit::facts` facts, takes at most `ComparisonLimit::steps` steps, and
-reads paths of at most 100 levels and 64 million characters together. A result beyond that fails with `error-limit`.
+reads paths of at most 100 levels and 16 million characters together. A result beyond that fails with `error-limit`.

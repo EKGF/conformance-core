@@ -11,7 +11,7 @@ use {
 const MAX_DEPTH: usize = 100;
 /// The most characters of all paths of a report together. A few facts can
 /// describe a path without end when its parts are used again and again.
-const MAX_TEXT: usize = 64 * 1024 * 1024;
+const MAX_TEXT: usize = 16 * 1024 * 1024;
 
 const FIRST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#first";
 const REST: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#rest";

@@ -27,7 +27,7 @@ async fn paths_have_limits() {
     let small = doubling(5);
     assert!(is_same(ResultKind::Report, &small, &small).await);
     for (levels, error) in [
-        (30, ResultError::LongPaths(64 * 1024 * 1024)),
+        (30, ResultError::LongPaths(16 * 1024 * 1024)),
         (60, ResultError::DeepPath(100)),
     ] {
         let given = doubling(levels);
