@@ -265,6 +265,19 @@ fn errata_labels_and_imports_must_not_repeat() {
         profiles.push(profiles[0].clone());
     });
     assert!(matches!(label, Mistake::LabelTwice(_)));
+    let no_erratum = change(|index| {
+        index.cases[0].checks[0].corrected = Some(CheckKind::Inconsistent);
+    });
+    assert!(matches!(no_erratum, Mistake::Corrected(_)));
+    let no_opposite = change(|index| {
+        let checks = index.cases.iter_mut().flat_map(|case| &mut case.checks);
+        checks
+            .filter(|check| !check.errata.is_empty())
+            .for_each(|check| {
+                check.corrected = Some(CheckKind::Read);
+            });
+    });
+    assert!(matches!(no_opposite, Mistake::Corrected(_)));
     let none = change(|index| index.cases[0].checks[0].profiles.clear());
     assert!(matches!(none, Mistake::NoProfile(_)));
 }

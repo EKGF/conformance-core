@@ -36,12 +36,12 @@
   ],
   "$defs": {
     "Archive": {
-      "description": "The official file that the cases of a suite were taken from.\n\nIt stays in the repository of the suite and need not be in its package.",
+      "description": "The official file that the cases of a suite were taken from.\n\nOnly its name and checksum are here. A reader of the suite never opens it,\nbecause it need not be in the package of the suite.",
       "type": "object",
       "properties": {
-        "path": {
-          "description": "The path of the file.",
-          "$ref": "#/$defs/SuitePath"
+        "file": {
+          "description": "The name of the file.",
+          "$ref": "#/$defs/FileName"
         },
         "sha256": {
           "description": "The checksum of the file.",
@@ -50,7 +50,7 @@
       },
       "additionalProperties": false,
       "required": [
-        "path",
+        "file",
         "sha256"
       ]
     },
@@ -94,6 +94,10 @@
             }
           ]
         },
+        "name": {
+          "description": "The exact name in the source. The id is made from it, and is safe as the name of a file.",
+          "$ref": "#/$defs/CaseName"
+        },
         "origin": {
           "description": "Who made or approved the case.",
           "$ref": "#/$defs/Origin"
@@ -106,6 +110,7 @@
       "additionalProperties": false,
       "required": [
         "id",
+        "name",
         "iri",
         "title",
         "origin",
@@ -119,6 +124,11 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
     },
+    "CaseName": {
+      "description": "at least one character, and no control characters",
+      "type": "string",
+      "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+$"
+    },
     "Check": {
       "description": "A check in the file. The field `kind` says which other fields it has.",
       "oneOf": [
@@ -126,6 +136,17 @@
           "description": "The premise is consistent.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "errata": {
               "description": "Known mistakes in this check.",
               "type": "array",
@@ -175,13 +196,25 @@
             "premise_alternatives",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The premise is inconsistent.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "errata": {
               "description": "Known mistakes in this check.",
               "type": "array",
@@ -231,13 +264,25 @@
             "premise_alternatives",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The goal follows from the premise.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "errata": {
               "description": "Known mistakes in this check.",
               "type": "array",
@@ -300,13 +345,25 @@
             "goal_alternatives",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The goal does not follow from the premise.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "errata": {
               "description": "Known mistakes in this check.",
               "type": "array",
@@ -369,13 +426,25 @@
             "goal_alternatives",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The goal is exactly the set of facts that the product gives for the premise.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "errata": {
               "description": "Known mistakes in this check.",
               "type": "array",
@@ -438,13 +507,25 @@
             "goal_alternatives",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The document is right and can be read.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "document": {
               "description": "The document to read.",
               "$ref": "#/$defs/DocumentName"
@@ -486,13 +567,25 @@
             "document",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The document is wrong and must be refused.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "document": {
               "description": "The document to read.",
               "$ref": "#/$defs/DocumentName"
@@ -534,13 +627,25 @@
             "document",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "Two documents have the same content.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "documents": {
               "description": "The two documents.",
               "type": "array",
@@ -587,13 +692,25 @@
             "documents",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The document, written in a syntax and read again, has the same content.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "document": {
               "description": "The document to read first.",
               "$ref": "#/$defs/DocumentName"
@@ -640,13 +757,25 @@
             "write_as",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The documents are in the profile.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "documents": {
               "description": "All documents that the label covers.",
               "type": "array",
@@ -696,13 +825,25 @@
             "profile",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         },
         {
           "description": "The documents are not in the profile.",
           "type": "object",
           "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "documents": {
               "description": "All documents that the label covers.",
               "type": "array",
@@ -752,7 +893,8 @@
             "profile",
             "profiles",
             "semantics",
-            "errata"
+            "errata",
+            "corrected"
           ]
         }
       ]
@@ -761,6 +903,66 @@
       "description": "the id of the case, one '/', and a name of A-Z a-z 0-9 . _ -",
       "type": "string",
       "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}/[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "CheckKind": {
+      "description": "The kind of a check. The kind holds the right answer.",
+      "oneOf": [
+        {
+          "description": "The premise is consistent.",
+          "type": "string",
+          "const": "consistent"
+        },
+        {
+          "description": "The premise is inconsistent.",
+          "type": "string",
+          "const": "inconsistent"
+        },
+        {
+          "description": "The goal follows.",
+          "type": "string",
+          "const": "entails"
+        },
+        {
+          "description": "The goal does not follow.",
+          "type": "string",
+          "const": "not-entails"
+        },
+        {
+          "description": "The goal is the exact set of facts.",
+          "type": "string",
+          "const": "closure"
+        },
+        {
+          "description": "The document can be read.",
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "description": "The document must be refused.",
+          "type": "string",
+          "const": "refuse"
+        },
+        {
+          "description": "Two documents have the same content.",
+          "type": "string",
+          "const": "same"
+        },
+        {
+          "description": "The document can be written in another syntax.",
+          "type": "string",
+          "const": "write"
+        },
+        {
+          "description": "The documents are in a profile.",
+          "type": "string",
+          "const": "member"
+        },
+        {
+          "description": "The documents are not in a profile.",
+          "type": "string",
+          "const": "not-member"
+        }
+      ]
     },
     "Conversion": {
       "description": "How a document was made from another document of the same case.",
@@ -916,6 +1118,11 @@
       ]
     },
     "ErratumId": {
+      "description": "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "FileName": {
       "description": "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
       "type": "string",
       "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"

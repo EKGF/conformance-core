@@ -1,6 +1,6 @@
 //! Where a suite comes from.
 
-use super::{Date, IriText, Sha256Digest, SuiteId, SuitePath};
+use super::{Date, FileName, IriText, Sha256Digest, SuiteId};
 use serde::{Deserialize, Serialize};
 
 /// Where a suite comes from and under which licence.
@@ -28,13 +28,14 @@ pub struct SuiteInfo {
 
 /// The official file that the cases of a suite were taken from.
 ///
-/// It stays in the repository of the suite and need not be in its package.
+/// Only its name and checksum are here. A reader of the suite never opens it,
+/// because it need not be in the package of the suite.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Archive {
-    /// The path of the file.
-    pub path: SuitePath,
+    /// The name of the file.
+    pub file: FileName,
     /// The checksum of the file.
     pub sha256: Sha256Digest,
 }

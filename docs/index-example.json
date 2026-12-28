@@ -7,13 +7,14 @@
     "retrieved": "2026-12-28",
     "licence": "https://www.apache.org/licenses/LICENSE-2.0",
     "archive": {
-      "path": "archive/all.rdf",
+      "file": "all.rdf",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   },
   "cases": [
     {
       "id": "family-1",
+      "name": "Family 1",
       "iri": "http://example.org/tests#family-1",
       "title": "A child of a person is a person",
       "origin": "own",
@@ -89,7 +90,8 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "family-1/entails",
@@ -107,7 +109,8 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "family-1/not-entails",
@@ -125,7 +128,8 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "family-1/closure",
@@ -142,7 +146,8 @@
           "semantics": [
             "owl2-rdf-based-semantics"
           ],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "family-1/member-rl",
@@ -157,7 +162,8 @@
             "owl2-rl"
           ],
           "semantics": [],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "family-1/same",
@@ -170,12 +176,14 @@
             "owl2-rl"
           ],
           "semantics": [],
-          "errata": []
+          "errata": [],
+          "corrected": null
         }
       ]
     },
     {
       "id": "syntax-1",
+      "name": "syntax-1",
       "iri": null,
       "title": "Reading, refusing and writing",
       "origin": "own",
@@ -213,7 +221,8 @@
             "owl2-direct-semantics",
             "owl2-rdf-based-semantics"
           ],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "syntax-1/not-member-el",
@@ -228,7 +237,8 @@
           "semantics": [],
           "errata": [
             "label-of-syntax-1"
-          ]
+          ],
+          "corrected": "member"
         },
         {
           "id": "syntax-1/read",
@@ -238,7 +248,8 @@
             "rdf11-turtle"
           ],
           "semantics": [],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "syntax-1/refuse",
@@ -248,7 +259,8 @@
             "rdf11-turtle"
           ],
           "semantics": [],
-          "errata": []
+          "errata": [],
+          "corrected": null
         },
         {
           "id": "syntax-1/write",
@@ -259,7 +271,8 @@
             "rdf11-turtle"
           ],
           "semantics": [],
-          "errata": []
+          "errata": [],
+          "corrected": null
         }
       ]
     }

@@ -147,6 +147,11 @@ impl<'i> Validator<'i> {
         {
             return Err(Mistake::LabelTwice(check.id.clone()));
         }
+        if check.corrected.is_some()
+            && (check.errata.is_empty() || check.corrected != check.kind().opposite())
+        {
+            return Err(Mistake::Corrected(check.id.clone()));
+        }
         match check.errata.iter().find(|id| !self.errata.contains(id)) {
             None => Ok(()),
             Some(id) => Err(Mistake::NoSuchErratum {

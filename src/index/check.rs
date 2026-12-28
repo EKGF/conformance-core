@@ -1,10 +1,9 @@
 //! Checks: one question about a case.
 
 use super::check_record::CheckRecord;
-use super::{CheckId, DocumentName, ErratumId, MediaType};
+use super::{CheckId, CheckKind, DocumentName, ErratumId, MediaType};
 use crate::profile::ProfileToken;
 use serde::Deserialize;
-use std::fmt;
 
 /// One question about a case, with the right answer in its kind.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -20,6 +19,8 @@ pub struct Check {
     pub semantics: Vec<ProfileToken>,
     /// Known mistakes in this check.
     pub errata: Vec<ErratumId>,
+    /// For a check with errata: the kind that is right, or none when nobody can say.
+    pub corrected: Option<CheckKind>,
 }
 
 impl Check {
@@ -156,74 +157,5 @@ impl CheckQuestion {
                 documents.iter().collect()
             }
         }
-    }
-}
-
-/// The kind of a check. The kind holds the right answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum CheckKind {
-    /// The premise is consistent.
-    Consistent,
-    /// The premise is inconsistent.
-    Inconsistent,
-    /// The goal follows.
-    Entails,
-    /// The goal does not follow.
-    NotEntails,
-    /// The goal is the exact set of facts.
-    Closure,
-    /// The document can be read.
-    Read,
-    /// The document must be refused.
-    Refuse,
-    /// Two documents have the same content.
-    Same,
-    /// The document can be written in another syntax.
-    Write,
-    /// The documents are in a profile.
-    Member,
-    /// The documents are not in a profile.
-    NotMember,
-}
-
-impl CheckKind {
-    /// All kinds, in the order of summaries.
-    pub const ALL: [Self; 11] = [
-        Self::Consistent,
-        Self::Inconsistent,
-        Self::Entails,
-        Self::NotEntails,
-        Self::Closure,
-        Self::Read,
-        Self::Refuse,
-        Self::Same,
-        Self::Write,
-        Self::Member,
-        Self::NotMember,
-    ];
-
-    /// The name of the kind in the index.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Consistent => "consistent",
-            Self::Inconsistent => "inconsistent",
-            Self::Entails => "entails",
-            Self::NotEntails => "not-entails",
-            Self::Closure => "closure",
-            Self::Read => "read",
-            Self::Refuse => "refuse",
-            Self::Same => "same",
-            Self::Write => "write",
-            Self::Member => "member",
-            Self::NotMember => "not-member",
-        }
-    }
-}
-
-impl fmt::Display for CheckKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(self.as_str())
     }
 }

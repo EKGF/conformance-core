@@ -12,6 +12,7 @@ mod erratum;
 mod error;
 mod file;
 mod format;
+mod kind;
 mod nullable;
 mod suite_info;
 mod validate;
@@ -23,14 +24,15 @@ mod tests;
 use nullable::nullable;
 
 pub use case::{Case, Origin};
-pub use check::{Check, CheckKind, CheckQuestion, DocumentChoice};
+pub use check::{Check, CheckQuestion, DocumentChoice};
 pub use document::{Conversion, Document, Import};
 pub use erratum::{Erratum, ErratumClass};
 pub use error::{IndexError, Mistake};
 pub use file::Index;
 pub use format::FormatVersion;
+pub use kind::CheckKind;
 pub use suite_info::{Archive, SuiteInfo};
 pub use values::{
-    CaseId, CheckId, Date, DocumentName, Encoding, ErratumId, IriText, MediaType, Sha256Digest,
-    SuiteId, SuitePath,
+    CaseId, CaseName, CheckId, Date, DocumentName, Encoding, ErratumId, FileName, IriText,
+    MediaType, Sha256Digest, SuiteId, SuitePath,
 };

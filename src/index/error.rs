@@ -106,6 +106,9 @@ pub enum Mistake {
         /// The missing erratum.
         erratum: ErratumId,
     },
+    /// A check has a corrected kind, but no erratum or not the opposite kind.
+    #[error("check {0}: a corrected kind needs an erratum, and must be the opposite of the kind")]
+    Corrected(CheckId),
     /// Two errata have the same id.
     #[error("the id of erratum {0} is used twice")]
     ErratumTwice(ErratumId),

@@ -1,6 +1,6 @@
 //! Cases.
 
-use super::{CaseId, Check, Document, DocumentName, Import, IriText};
+use super::{CaseId, CaseName, Check, Document, DocumentName, Import, IriText};
 use serde::{Deserialize, Serialize};
 
 /// A set of documents with one id, and the checks on them.
@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub struct Case {
     /// The id of the case.
     pub id: CaseId,
+    /// The exact name in the source. The id is made from it, and is safe as the name of a file.
+    pub name: CaseName,
     /// The IRI that the source gives to this case.
     #[serde(deserialize_with = "super::nullable")]
     #[cfg_attr(test, schemars(with = "super::nullable::Nullable<IriText>"))]

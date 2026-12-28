@@ -33,11 +33,12 @@ Every field must be there. A value that may be missing is `null`.
 | `source` | IRI of the source. For a draft: the address of one version of it |
 | `retrieved` | The day of the copy, `YYYY-MM-DD`, or null |
 | `licence` | IRI of the licence |
-| `archive` | `path` and `sha256` of the official file that the cases were taken from, or null |
+| `archive` | `file` (a name) and `sha256` of the official file that the cases were taken from, or null. A reader never opens it |
 
 | Case | Value |
 | --- | --- |
-| `id` | Also usable as the name of a folder |
+| `id` | Safe as the name of a folder. Made from the name: each run of other characters becomes one `-` |
+| `name` | The exact name in the source, also with spaces. Reports show it where it differs from the id |
 | `iri` | The IRI that the source gives to the case, or null |
 | `title` | For people |
 | `origin` | `w3c-approved`, `w3c-draft`, `own`, or `product` (recorded from a product) |
@@ -57,7 +58,8 @@ Every field must be there. A value that may be missing is `null`.
 
 ## Checks
 
-Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one), `semantics` (may be empty) and `errata`, in this order.
+Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one), `semantics` (may be empty), `errata` and
+`corrected`, in this order.
 
 | `kind` | Own fields | Right when |
 | --- | --- | --- |
@@ -68,6 +70,18 @@ Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one),
 | `same` | `documents` (two) | both have the same content |
 | `write` | `document`, `write_as` (media type) | the document, written in that syntax and read again, has the same content |
 | `member`, `not-member` | `documents`, `profile` | all documents together are, or are not, in the profile |
+
+What some kinds ask exactly:
+
+- `read` of an RDF syntax asks for the RDF graph, not for the ontology that the graph describes. `read` of an OWL syntax asks for the ontology.
+- `same` asks whether both documents have the same content in this sense.
+- `member` and `not-member` name every document that the label covers. Each document, except the imports, is an ontology of its own and
+  is judged with its own imports. The documents are never merged. The label "member" holds when each of them is in the profile;
+  "not-member" holds when at least one is not. Only documents that count are named, no alternatives.
+
+`corrected` is for a check with errata. It is the kind that is right, always the opposite of `kind`, or null when nobody can say.
+Without errata it is null. The result of such a check is neither passed nor failed, but the report says whether the answer was the
+corrected one, so that a change of answer is seen.
 
 `premise` and `goal` name the document that counts. The alternatives hold the same content in other syntaxes, as the source claims.
 A product gets the document that counts if it can read it, and otherwise the first alternative that it can read.
@@ -81,6 +95,7 @@ product read with that file, so that a product does not have to judge itself.
 - Paths have at most 120 characters. Each part between two `/` follows the rule for ids. So no path leaves the folder.
 - No two ids, and no two paths, differ only in capitals.
 - Every document, import and erratum that is named exists in the case or the index. Nothing is named twice in one list.
+- `corrected` needs an erratum.
 - A conversion is made from an original, not from another conversion.
 - `errata`: `id`, `class` (`wrong-label`, `wrong-file` or `limit-of-syntax`), `reason` and `reference` (an IRI).
 

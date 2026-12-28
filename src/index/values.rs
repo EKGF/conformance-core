@@ -47,6 +47,26 @@ text_type! {
 }
 
 text_type! {
+    /// The name of a file outside the suite, such as the official archive.
+    FileName, "file name",
+    rule: "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
+    pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$",
+    check: is_name,
+    good: ["owl2-testcases-all.rdf"],
+    bad: ["", "archive/all.rdf"],
+}
+
+text_type! {
+    /// The exact name that the source gives to a case, also with spaces.
+    CaseName, "case name",
+    rule: "at least one character, and no control characters",
+    pattern: "^[^\\x00-\\x1F\\x7F-\\x9F]+$",
+    check: |text| !text.is_empty() && !text.chars().any(char::is_control),
+    good: ["Minus Infinity is not in owl:real", "one=two"],
+    bad: ["", "a\nb"],
+}
+
+text_type! {
     /// The id of an erratum.
     ErratumId, "erratum id",
     rule: "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
@@ -208,6 +228,8 @@ mod tests {
         SuiteId::check();
         CaseId::check();
         DocumentName::check();
+        FileName::check();
+        CaseName::check();
         ErratumId::check();
         CheckId::check();
         SuitePath::check();

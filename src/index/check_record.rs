@@ -4,7 +4,7 @@
 //! kind, is an error.
 
 use super::check::{Check, CheckQuestion, DocumentChoice};
-use super::{CheckId, DocumentName, ErratumId, MediaType};
+use super::{CheckId, CheckKind, DocumentName, ErratumId, MediaType};
 use crate::profile::ProfileToken;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
@@ -54,6 +54,10 @@ macro_rules! record {
             semantics: Vec<ProfileToken>,
             /// Known mistakes in this check.
             errata: Vec<ErratumId>,
+            /// For a check with errata: the kind that is right, or null when nobody can say.
+            #[serde(deserialize_with = "super::nullable")]
+            #[cfg_attr(test, schemars(with = "super::nullable::Nullable<CheckKind>"))]
+            corrected: Option<CheckKind>,
         }
 
         impl $name {
@@ -64,6 +68,7 @@ macro_rules! record {
                     profiles: self.profiles,
                     semantics: self.semantics,
                     errata: self.errata,
+                    corrected: self.corrected,
                 }
             }
         }
@@ -159,9 +164,9 @@ impl Serialize for Check {
             Q::Entails { .. } | Q::NotEntails { .. } | Q::Closure { .. } => 4,
             _ => 2,
         };
-        let mut out = serializer.serialize_struct("Check", own + 5)?;
+        let mut out = serializer.serialize_struct("Check", own + 6)?;
         out.serialize_field("id", &self.id)?;
-        out.serialize_field("kind", self.kind().as_str())?;
+        out.serialize_field("kind", &self.kind())?;
         match &self.question {
             Q::Consistent { premise } | Q::Inconsistent { premise } => {
                 out.serialize_field("premise", &premise.normative)?;
@@ -191,6 +196,7 @@ impl Serialize for Check {
         out.serialize_field("profiles", &self.profiles)?;
         out.serialize_field("semantics", &self.semantics)?;
         out.serialize_field("errata", &self.errata)?;
+        out.serialize_field("corrected", &self.corrected)?;
         out.end()
     }
 }
