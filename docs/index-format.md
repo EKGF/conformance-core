@@ -1,0 +1,89 @@
+# The index of a suite
+
+A suite is a folder with documents and one file `index.json`. The index says which cases and checks there are, where their
+documents are, and what the right answer is. Every tool in every language reads the same file.
+
+- [`index-example.json`](index-example.json) is a small index with every kind of check. The tests read it.
+- [`../schema/index-1.schema.json`](../schema/index-1.schema.json) is a JSON Schema (draft 2020-12) of the format. A test compares it
+  with the Rust types. The schema can't express every rule: the rules under "What must fit together" need a program.
+
+## Words
+
+- A **case** is a set of documents with one id. A **check** is one question about a case. Results are counted per check.
+- A **profile** is the name of a part of a standard, such as `owl2-rl`. A **semantics** is named the same way.
+- An **erratum** is a mistake in an official check. The official file is never changed.
+
+## The file
+
+UTF-8, two spaces of indentation, one line end after the last line, keys in the order of the tables, and nothing that is not in the
+tables. Cases are sorted by id, byte by byte. So a small change gives a small difference.
+
+Every field must be there. A value that may be missing is `null`.
+
+| Top level | Value |
+| --- | --- |
+| `format` | `1`. A reader that meets another number stops, and says which number it found and which it knows |
+| `suite` | Where the suite comes from |
+| `cases` | The cases |
+| `errata` | The mistakes that checks refer to |
+
+| `suite` | Value |
+| --- | --- |
+| `id`, `title` | Name for programs, name for people |
+| `source` | IRI of the source. For a draft: the address of one version of it |
+| `retrieved` | The day of the copy, `YYYY-MM-DD`, or null |
+| `licence` | IRI of the licence |
+| `archive` | `path` and `sha256` of the official file that the cases were taken from, or null |
+
+| Case | Value |
+| --- | --- |
+| `id` | Also usable as the name of a folder |
+| `iri` | The IRI that the source gives to the case, or null |
+| `title` | For people |
+| `origin` | `w3c-approved`, `w3c-draft`, `own`, or `product` (recorded from a product) |
+| `documents` | See below |
+| `imports` | Pairs of `iri` and `document`. A product never uses the network: every import that a case needs is here |
+| `checks` | See below |
+
+| Document | Value |
+| --- | --- |
+| `name` | Unique in the case |
+| `path` | From the folder of the index, with `/` |
+| `media_type` | Small letters, no parameters |
+| `base` | The address at which the document was published, for relative IRIs, or null |
+| `declared_encoding` | What the XML declaration of the file says, or null. The file itself is always UTF-8 |
+| `sha256` | Checksum of the file |
+| `derived_from` | null, or `document`, `tool` and `version` when the file is a conversion of another document |
+
+## Checks
+
+Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one), `semantics` (may be empty) and `errata`, in this order.
+
+| `kind` | Own fields | Right when |
+| --- | --- | --- |
+| `consistent`, `inconsistent` | `premise`, `premise_alternatives` | the premise is, or is not, free of contradictions |
+| `entails`, `not-entails` | the same, and `goal`, `goal_alternatives` | the goal follows, or does not follow |
+| `closure` | the same as `entails` | the product gives exactly the facts of the goal |
+| `read`, `refuse` | `document` | the document is accepted, or refused |
+| `same` | `documents` (two) | both have the same content |
+| `write` | `document`, `write_as` (media type) | the document, written in that syntax and read again, has the same content |
+| `member`, `not-member` | `documents`, `profile` | all documents together are, or are not, in the profile |
+
+`premise` and `goal` name the document that counts. The alternatives hold the same content in other syntaxes, as the source claims.
+A product gets the document that counts if it can read it, and otherwise the first alternative that it can read.
+
+A case can have a document in N-Triples or N-Quads that is `derived_from` another document. The runner then compares the facts that a
+product read with that file, so that a product does not have to judge itself.
+
+## What must fit together
+
+- Ids have at most 120 characters, only `A-Z a-z 0-9 . _ -`, and don't start with `.` or `-`. The id of a check is the id of its case, `/` and a name.
+- Paths have at most 120 characters. Each part between two `/` follows the rule for ids. So no path leaves the folder.
+- No two ids, and no two paths, differ only in capitals.
+- Every document, import and erratum that is named exists in the case or the index. Nothing is named twice in one list.
+- A conversion is made from an original, not from another conversion.
+- `errata`: `id`, `class` (`wrong-label`, `wrong-file` or `limit-of-syntax`), `reason` and `reference` (an IRI).
+
+## Changes
+
+A new field or a new kind needs a new `format` number, because a reader refuses what it doesn't know.

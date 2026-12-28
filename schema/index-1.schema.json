@@ -1,0 +1,1056 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Index",
+  "description": "The content of `index.json`.",
+  "type": "object",
+  "properties": {
+    "cases": {
+      "description": "The cases, sorted by id.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Case"
+      }
+    },
+    "errata": {
+      "description": "The mistakes that checks refer to.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Erratum"
+      }
+    },
+    "format": {
+      "description": "The version of the format.",
+      "$ref": "#/$defs/FormatVersion"
+    },
+    "suite": {
+      "description": "Where the suite comes from.",
+      "$ref": "#/$defs/SuiteInfo"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "suite",
+    "cases",
+    "errata"
+  ],
+  "$defs": {
+    "Archive": {
+      "description": "The official file that the cases of a suite were taken from.\n\nIt stays in the repository of the suite and need not be in its package.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The path of the file.",
+          "$ref": "#/$defs/SuitePath"
+        },
+        "sha256": {
+          "description": "The checksum of the file.",
+          "$ref": "#/$defs/Sha256Digest"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "Case": {
+      "description": "A set of documents with one id, and the checks on them.",
+      "type": "object",
+      "properties": {
+        "checks": {
+          "description": "The questions about the documents.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Check"
+          }
+        },
+        "documents": {
+          "description": "The files of the case.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Document"
+          }
+        },
+        "id": {
+          "description": "The id of the case.",
+          "$ref": "#/$defs/CaseId"
+        },
+        "imports": {
+          "description": "The documents that others import.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Import"
+          }
+        },
+        "iri": {
+          "description": "The IRI that the source gives to this case.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IriText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "description": "Who made or approved the case.",
+          "$ref": "#/$defs/Origin"
+        },
+        "title": {
+          "description": "A title for people.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "iri",
+        "title",
+        "origin",
+        "documents",
+        "imports",
+        "checks"
+      ]
+    },
+    "CaseId": {
+      "description": "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "Check": {
+      "description": "A check in the file. The field `kind` says which other fields it has.",
+      "oneOf": [
+        {
+          "description": "The premise is consistent.",
+          "type": "object",
+          "properties": {
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "consistent"
+            },
+            "premise": {
+              "description": "The facts and axioms.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "premise_alternatives": {
+              "description": "The premise in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "premise",
+            "premise_alternatives",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The premise is inconsistent.",
+          "type": "object",
+          "properties": {
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "inconsistent"
+            },
+            "premise": {
+              "description": "The facts and axioms.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "premise_alternatives": {
+              "description": "The premise in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "premise",
+            "premise_alternatives",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The goal follows from the premise.",
+          "type": "object",
+          "properties": {
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "goal": {
+              "description": "What does or does not follow.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "goal_alternatives": {
+              "description": "The goal in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "entails"
+            },
+            "premise": {
+              "description": "The facts and axioms.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "premise_alternatives": {
+              "description": "The premise in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "premise",
+            "premise_alternatives",
+            "goal",
+            "goal_alternatives",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The goal does not follow from the premise.",
+          "type": "object",
+          "properties": {
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "goal": {
+              "description": "What does or does not follow.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "goal_alternatives": {
+              "description": "The goal in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "not-entails"
+            },
+            "premise": {
+              "description": "The facts and axioms.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "premise_alternatives": {
+              "description": "The premise in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "premise",
+            "premise_alternatives",
+            "goal",
+            "goal_alternatives",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The goal is exactly the set of facts that the product gives for the premise.",
+          "type": "object",
+          "properties": {
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "goal": {
+              "description": "What does or does not follow.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "goal_alternatives": {
+              "description": "The goal in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "closure"
+            },
+            "premise": {
+              "description": "The facts and axioms.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "premise_alternatives": {
+              "description": "The premise in other syntaxes.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "premise",
+            "premise_alternatives",
+            "goal",
+            "goal_alternatives",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The document is right and can be read.",
+          "type": "object",
+          "properties": {
+            "document": {
+              "description": "The document to read.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "read"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "document",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The document is wrong and must be refused.",
+          "type": "object",
+          "properties": {
+            "document": {
+              "description": "The document to read.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "refuse"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "document",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "Two documents have the same content.",
+          "type": "object",
+          "properties": {
+            "documents": {
+              "description": "The two documents.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "same"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "documents",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The document, written in a syntax and read again, has the same content.",
+          "type": "object",
+          "properties": {
+            "document": {
+              "description": "The document to read first.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "write"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "write_as": {
+              "description": "The syntax to write.",
+              "$ref": "#/$defs/MediaType"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "document",
+            "write_as",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The documents are in the profile.",
+          "type": "object",
+          "properties": {
+            "documents": {
+              "description": "All documents that the label covers.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "member"
+            },
+            "profile": {
+              "description": "The profile that the documents are in, or not.",
+              "$ref": "#/$defs/ProfileToken"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "documents",
+            "profile",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        },
+        {
+          "description": "The documents are not in the profile.",
+          "type": "object",
+          "properties": {
+            "documents": {
+              "description": "All documents that the label covers.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DocumentName"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "not-member"
+            },
+            "profile": {
+              "description": "The profile that the documents are in, or not.",
+              "$ref": "#/$defs/ProfileToken"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "documents",
+            "profile",
+            "profiles",
+            "semantics",
+            "errata"
+          ]
+        }
+      ]
+    },
+    "CheckId": {
+      "description": "the id of the case, one '/', and a name of A-Z a-z 0-9 . _ -",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}/[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "Conversion": {
+      "description": "How a document was made from another document of the same case.",
+      "type": "object",
+      "properties": {
+        "document": {
+          "description": "The original document.",
+          "$ref": "#/$defs/DocumentName"
+        },
+        "tool": {
+          "description": "The program that made the conversion.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of that program.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "document",
+        "tool",
+        "version"
+      ]
+    },
+    "Date": {
+      "description": "an existing day, written as YYYY-MM-DD",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "Document": {
+      "description": "One file of a case.",
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "The address that the document was published at, for relative IRIs.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IriText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "declared_encoding": {
+          "description": "The encoding that the XML declaration of the file names. The file itself is UTF-8.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Encoding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derived_from": {
+          "description": "How the file was made, if it is a conversion of another document.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Conversion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media_type": {
+          "description": "The syntax of the file.",
+          "$ref": "#/$defs/MediaType"
+        },
+        "name": {
+          "description": "The name of the document inside its case.",
+          "$ref": "#/$defs/DocumentName"
+        },
+        "path": {
+          "description": "Where the file is.",
+          "$ref": "#/$defs/SuitePath"
+        },
+        "sha256": {
+          "description": "The checksum of the file.",
+          "$ref": "#/$defs/Sha256Digest"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "path",
+        "media_type",
+        "base",
+        "declared_encoding",
+        "sha256",
+        "derived_from"
+      ]
+    },
+    "DocumentName": {
+      "description": "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "Encoding": {
+      "description": "a letter, and then letters, digits and . _ -",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]*$"
+    },
+    "Erratum": {
+      "description": "A mistake in an official check. The official file stays as it is.",
+      "type": "object",
+      "properties": {
+        "class": {
+          "description": "What sort of mistake it is.",
+          "$ref": "#/$defs/ErratumClass"
+        },
+        "id": {
+          "description": "The id, which checks refer to.",
+          "$ref": "#/$defs/ErratumId"
+        },
+        "reason": {
+          "description": "Why the check is wrong.",
+          "type": "string"
+        },
+        "reference": {
+          "description": "The text that shows it.",
+          "$ref": "#/$defs/IriText"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "class",
+        "reason",
+        "reference"
+      ]
+    },
+    "ErratumClass": {
+      "description": "What sort of mistake an erratum is.",
+      "oneOf": [
+        {
+          "description": "The label says something that is not true for the documents.",
+          "type": "string",
+          "const": "wrong-label"
+        },
+        {
+          "description": "The file has a mistake.",
+          "type": "string",
+          "const": "wrong-file"
+        },
+        {
+          "description": "The syntax can't express what the check asks for.",
+          "type": "string",
+          "const": "limit-of-syntax"
+        }
+      ]
+    },
+    "ErratumId": {
+      "description": "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "FormatVersion": {
+      "description": "The version of this format.",
+      "const": 1
+    },
+    "Import": {
+      "description": "A document that other documents of the case import by its IRI.",
+      "type": "object",
+      "properties": {
+        "document": {
+          "description": "The document with the imported content.",
+          "$ref": "#/$defs/DocumentName"
+        },
+        "iri": {
+          "description": "The IRI in the import statement.",
+          "$ref": "#/$defs/IriText"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "iri",
+        "document"
+      ]
+    },
+    "IriText": {
+      "description": "a scheme, a ':', and no space, control character or any of < > \" { } | ^ ` \\",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[^\\x00-\\x20<>\"{}|^`\\\\]*$"
+    },
+    "MediaType": {
+      "description": "two parts of small letters, digits and + . -, with one '/' between them",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9+.-]*/[a-z0-9][a-z0-9+.-]*$"
+    },
+    "Origin": {
+      "description": "Who made or approved a case.",
+      "oneOf": [
+        {
+          "description": "Approved by a working group of the W3C.",
+          "type": "string",
+          "const": "w3c-approved"
+        },
+        {
+          "description": "From a draft of the W3C. The source of the suite names the version.",
+          "type": "string",
+          "const": "w3c-draft"
+        },
+        {
+          "description": "Made for this suite.",
+          "type": "string",
+          "const": "own"
+        },
+        {
+          "description": "Recorded from a product.",
+          "type": "string",
+          "const": "product"
+        }
+      ]
+    },
+    "ProfileToken": {
+      "description": "small letters and digits, in groups divided by one '-' or '.'",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$"
+    },
+    "Sha256Digest": {
+      "description": "64 digits of 0-9 a-f",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "SuiteId": {
+      "description": "at most 120 of A-Z a-z 0-9 . _ -, and the first is not . or -",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
+    },
+    "SuiteInfo": {
+      "description": "Where a suite comes from and under which licence.",
+      "type": "object",
+      "properties": {
+        "archive": {
+          "description": "The official file that the cases were taken from, if there is one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Archive"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "description": "The id of the suite.",
+          "$ref": "#/$defs/SuiteId"
+        },
+        "licence": {
+          "description": "The licence of the cases.",
+          "$ref": "#/$defs/IriText"
+        },
+        "retrieved": {
+          "description": "The day on which the source was copied; null for own cases.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "description": "Where the cases come from. For a draft: the address of one version.",
+          "$ref": "#/$defs/IriText"
+        },
+        "title": {
+          "description": "A title for people.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "source",
+        "retrieved",
+        "licence",
+        "archive"
+      ]
+    },
+    "SuitePath": {
+      "description": "at most 120 of A-Z a-z 0-9 . _ - /, relative, and no part is empty or starts with . or -",
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^(?:[A-Za-z0-9_][A-Za-z0-9._-]*)(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$"
+    }
+  }
+}

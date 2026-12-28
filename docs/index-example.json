@@ -1,0 +1,275 @@
+{
+  "format": 1,
+  "suite": {
+    "id": "example",
+    "title": "Example of an index",
+    "source": "https://example.org/suite",
+    "retrieved": "2026-12-28",
+    "licence": "https://www.apache.org/licenses/LICENSE-2.0",
+    "archive": {
+      "path": "archive/all.rdf",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "cases": [
+    {
+      "id": "family-1",
+      "iri": "http://example.org/tests#family-1",
+      "title": "A child of a person is a person",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "conclusion",
+          "path": "cases/family-1/conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": "http://example.org/family",
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "import-1",
+          "path": "cases/family-1/import-1.ttl",
+          "media_type": "text/turtle",
+          "base": "http://example.org/people",
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "non-conclusion",
+          "path": "cases/family-1/non-conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": "http://example.org/family",
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "premise",
+          "path": "cases/family-1/premise.rdf",
+          "media_type": "application/rdf+xml",
+          "base": "http://example.org/family",
+          "declared_encoding": "UTF-8",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "premise-nt",
+          "path": "cases/family-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": "http://example.org/family",
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "premise",
+            "tool": "example-converter",
+            "version": "1.0.0"
+          }
+        }
+      ],
+      "imports": [
+        {
+          "iri": "http://example.org/people",
+          "document": "import-1"
+        }
+      ],
+      "checks": [
+        {
+          "id": "family-1/consistent",
+          "kind": "consistent",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": []
+        },
+        {
+          "id": "family-1/entails",
+          "kind": "entails",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": []
+        },
+        {
+          "id": "family-1/not-entails",
+          "kind": "not-entails",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "goal": "non-conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": []
+        },
+        {
+          "id": "family-1/closure",
+          "kind": "closure",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl-rdf-rules"
+          ],
+          "semantics": [
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": []
+        },
+        {
+          "id": "family-1/member-rl",
+          "kind": "member",
+          "documents": [
+            "premise",
+            "conclusion",
+            "import-1"
+          ],
+          "profile": "owl2-rl",
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [],
+          "errata": []
+        },
+        {
+          "id": "family-1/same",
+          "kind": "same",
+          "documents": [
+            "premise",
+            "premise-nt"
+          ],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [],
+          "errata": []
+        }
+      ]
+    },
+    {
+      "id": "syntax-1",
+      "iri": null,
+      "title": "Reading, refusing and writing",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "bad",
+          "path": "cases/syntax-1/bad.ttl",
+          "media_type": "text/turtle",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "good",
+          "path": "cases/syntax-1/good.ttl",
+          "media_type": "text/turtle",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "syntax-1/inconsistent",
+          "kind": "inconsistent",
+          "premise": "good",
+          "premise_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": []
+        },
+        {
+          "id": "syntax-1/not-member-el",
+          "kind": "not-member",
+          "documents": [
+            "good"
+          ],
+          "profile": "owl2-el",
+          "profiles": [
+            "owl2-el"
+          ],
+          "semantics": [],
+          "errata": [
+            "label-of-syntax-1"
+          ]
+        },
+        {
+          "id": "syntax-1/read",
+          "kind": "read",
+          "document": "good",
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": []
+        },
+        {
+          "id": "syntax-1/refuse",
+          "kind": "refuse",
+          "document": "bad",
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": []
+        },
+        {
+          "id": "syntax-1/write",
+          "kind": "write",
+          "document": "good",
+          "write_as": "application/n-triples",
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": []
+        }
+      ]
+    }
+  ],
+  "errata": [
+    {
+      "id": "label-of-syntax-1",
+      "class": "wrong-label",
+      "reason": "The document is in the profile OWL 2 EL.",
+      "reference": "https://www.w3.org/TR/owl2-profiles/"
+    }
+  ]
+}
