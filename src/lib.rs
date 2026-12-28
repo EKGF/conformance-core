@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod comparison;
+mod results;
 mod text;
 
 #[cfg(feature = "command")]

@@ -29,6 +29,9 @@ pub enum ErratumClass {
     WrongLabel,
     /// The file has a mistake.
     WrongFile,
+    /// The question isn't complete: the source doesn't have a file that the
+    /// answer depends on.
+    MissingInput,
     /// The syntax can't express what the check asks for.
     LimitOfSyntax,
 }

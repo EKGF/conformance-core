@@ -58,11 +58,21 @@ pub enum CheckKind {
     Evaluate,
     /// The expression can't be evaluated.
     EvaluateFails,
+    /// The query gives exactly this result.
+    Query,
+    /// The query must fail.
+    QueryFails,
+    /// The update gives exactly this dataset.
+    Update,
+    /// The update must fail.
+    UpdateFails,
+    /// The result of the query can be written in a format.
+    WriteResult,
 }
 
 impl CheckKind {
     /// All kinds, in the order of summaries.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 23] = [
         Self::Consistent,
         Self::Inconsistent,
         Self::Entails,
@@ -81,6 +91,11 @@ impl CheckKind {
         Self::DeriveFails,
         Self::Evaluate,
         Self::EvaluateFails,
+        Self::Query,
+        Self::QueryFails,
+        Self::Update,
+        Self::UpdateFails,
+        Self::WriteResult,
     ];
 
     /// The kind that asks the same with the other answer. Not every kind has
@@ -105,7 +120,12 @@ impl CheckKind {
             Self::Derive |
             Self::DeriveFails |
             Self::Evaluate |
-            Self::EvaluateFails => None,
+            Self::EvaluateFails |
+            Self::Query |
+            Self::QueryFails |
+            Self::Update |
+            Self::UpdateFails |
+            Self::WriteResult => None,
         }
     }
 
@@ -131,6 +151,11 @@ impl CheckKind {
             Self::DeriveFails => "derive-fails",
             Self::Evaluate => "evaluate",
             Self::EvaluateFails => "evaluate-fails",
+            Self::Query => "query",
+            Self::QueryFails => "query-fails",
+            Self::Update => "update",
+            Self::UpdateFails => "update-fails",
+            Self::WriteResult => "write-result",
         }
     }
 }

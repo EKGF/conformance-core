@@ -1,0 +1,2 @@
+PREFIX : <urn:example:>
+ASK { :Tom :knows ?friend }

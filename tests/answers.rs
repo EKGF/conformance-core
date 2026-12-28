@@ -120,6 +120,7 @@ async fn a_product_can_not_judge_itself() {
         Answer::OtherResult(String::new()),
         Answer::ExpectedReport { conforms: true },
         Answer::ExpectedReport { conforms: false },
+        Answer::NotDecided(String::new()),
     ] {
         for (task, grade) in grades(&run(Always(answer.clone())).await) {
             assert!(

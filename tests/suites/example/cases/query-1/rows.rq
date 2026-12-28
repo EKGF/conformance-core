@@ -1,0 +1,5 @@
+PREFIX : <urn:example:>
+SELECT ?person ?name ?friend (1 / 2 AS ?half) WHERE {
+  ?person a :Person ; :name ?name .
+  OPTIONAL { GRAPH :friends { ?person :knows ?friend } }
+} ORDER BY ?name

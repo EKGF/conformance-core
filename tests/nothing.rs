@@ -24,6 +24,13 @@ async fn main() -> ExitCode {
         let known = known(&format!("nothing-{name}")).await.unwrap();
         runner = runner.select(selection.known_failures(known));
     }
+    for (name, selection) in ["querying", "updating"]
+        .iter()
+        .zip(products::statement_selections(&suite))
+    {
+        let known = known(&format!("nothing-{name}")).await.unwrap();
+        runner = runner.select(selection.known_failures(known));
+    }
     runner
         .select(logic)
         .select(membership)

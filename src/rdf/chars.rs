@@ -19,3 +19,10 @@ pub(super) const fn continues_label(c: char, colon: bool) -> bool {
     starts_label(c, colon) ||
         matches!(c, '-' | '.' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')
 }
+
+/// Whether this is `VARNAME` of the grammar of SPARQL.
+pub(crate) fn is_variable_name(text: &str) -> bool {
+    text.starts_with(|c| starts_label(c, false)) &&
+        text.chars()
+            .all(|c| continues_label(c, false) && !matches!(c, '-' | '.'))
+}

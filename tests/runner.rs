@@ -359,7 +359,7 @@ async fn judging_has_a_time_limit_too() {
 
 const WRONG: &str = "<urn:a> <urn:b> <urn:c> .\n";
 
-const TOO_LONG: Grade = Grade::Failed(Failure::ErrorLimit);
+const TOO_LONG: Grade = Grade::NotDecided;
 
 /// A plug-in may forget to look at the errors of the sink. Then what came
 /// before the error is not the whole answer.

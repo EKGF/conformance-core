@@ -31,6 +31,12 @@ pub enum ComparisonError {
         /// The most facts.
         limit: usize,
     },
+    /// Too long a text.
+    #[error("a result with more than {limit} bytes is not read")]
+    Text {
+        /// The most bytes.
+        limit: u64,
+    },
 }
 
 /// Counts steps up to a limit.

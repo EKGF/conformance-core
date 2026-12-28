@@ -14,7 +14,7 @@ fn a_suite_from_before_these_kinds_is_read_and_written_without_a_change() {
     assert!(schema_accepts(BEFORE));
     let checks = index.cases.iter().flat_map(|case| &case.checks);
     assert!(checks.clone().count() > 10);
-    assert!(checks.into_iter().all(|c| c.question.expected().is_none()));
+    assert!(checks.into_iter().all(|c| c.question.expected().is_empty()));
 }
 
 #[test]

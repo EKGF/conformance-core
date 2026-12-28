@@ -9,25 +9,28 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
     /// The check.
-    pub check:     CheckId,
+    pub check:          CheckId,
     /// The kind of the check.
-    pub kind:      CheckKind,
+    pub kind:           CheckKind,
     /// The name of the case in its source.
-    pub case_name: CaseName,
+    pub case_name:      CaseName,
     /// The IRI of the case, if the source has one.
-    pub case_iri:  Option<IriText>,
+    pub case_iri:       Option<IriText>,
     /// The result.
-    pub result:    CheckResult,
+    pub result:         CheckResult,
     /// Why nobody could look whether the blank nodes of the input are the
     /// right ones in the result. None when they are, or when it doesn't
     /// matter.
-    pub unchecked: Option<String>,
+    pub unchecked:      Option<String>,
+    /// The check passed, but a calculated value has another spelling than the
+    /// expected one, such as `2.0` for `2.00`.
+    pub other_spelling: bool,
     /// The versions that were used instead of the documents that count.
-    pub versions:  Vec<DocumentName>,
+    pub versions:       Vec<DocumentName>,
     /// Why the product is known to fail this check.
-    pub known:     Option<String>,
+    pub known:          Option<String>,
     /// Why the check is wrong, if it has errata.
-    pub errata:    Vec<String>,
+    pub errata:         Vec<String>,
 }
 
 /// The result of one check.

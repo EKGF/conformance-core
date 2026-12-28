@@ -7,12 +7,16 @@ HELLO = {
     "protocol": 1, "product": "always", "version": "1",
     "tasks": [
         "consistency", "entailment", "closure", "reading", "writing", "sameness", "membership",
-        "validation", "derivation", "evaluation",
+        "validation", "derivation", "evaluation", "querying", "updating", "result-writing",
     ],
-    "semantics": [], "media_types": ["text/turtle", "application/rdf+xml", "application/n-triples"],
+    "semantics": [],
+    "media_types": [
+        "text/turtle", "application/rdf+xml", "application/n-triples", "application/sparql-query",
+        "application/sparql-update",
+    ],
 }
 MORE = {
-    "facts": {"contradiction": False}, "different": {"reason": "always"}, "failure": {"reason": "always"},
+    "facts": {"contradiction": False}, "boolean": {"value": True}, "different": {"reason": "always"}, "failure": {"reason": "always"},
 }
 
 
@@ -21,7 +25,7 @@ def main():
     print(json.dumps(HELLO), flush=True)
     for line in sys.stdin:
         request = json.loads(line)
-        if name in ("facts", "report", "nodes"):
+        if name in ("facts", "report", "nodes", "solutions", "result"):
             with open(request["facts"], "w", encoding="utf-8"):
                 pass
         answer = {"id": request["id"], "answer": name, **MORE.get(name, {})}

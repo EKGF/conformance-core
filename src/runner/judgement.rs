@@ -52,11 +52,11 @@ impl Judgement {
 impl Record {
     fn new(selection: &Selection, at: Selected, attempt: Attempt) -> Self {
         let (case, check) = selection.get(at);
-        let mut unchecked = None;
+        let (mut unchecked, mut other_spelling) = (None, false);
         let result = match attempt.judged {
             Err(why) => CheckResult::NotJudged(why),
-            Ok(Judged { answer, detail, unchecked: why }) => {
-                unchecked = why;
+            Ok(Judged { answer, detail, unchecked: why, spelled }) => {
+                (unchecked, other_spelling) = (why, spelled);
                 CheckResult::Graded {
                     grade: check.grade(&answer),
                     answer,
@@ -73,6 +73,7 @@ impl Record {
             case_iri: case.iri.clone(),
             result,
             unchecked,
+            other_spelling,
             versions: attempt.versions,
             known: selection
                 .known
@@ -86,6 +87,14 @@ impl Record {
     pub(crate) fn unchecked_note(&self) -> Option<String> {
         self.unchecked.as_ref().map(|why| {
             format!("identity of the blank nodes not checked: {why}")
+        })
+    }
+
+    /// What differs, although the check passed.
+    pub(crate) fn spelling_note(&self) -> Option<String> {
+        self.other_spelling.then(|| {
+            "a calculated value has another spelling than the expected one"
+                .to_owned()
         })
     }
 
@@ -103,6 +112,7 @@ impl Record {
             lines.extend(detail.clone());
         }
         lines.extend(self.unchecked_note());
+        lines.extend(self.spelling_note());
         for version in &self.versions {
             lines.push(format!(
                 "read from another version of the document: {version}"

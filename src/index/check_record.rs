@@ -7,14 +7,17 @@ use {
     super::{
         CheckId,
         CheckKind,
+        ColumnName,
         DocumentName,
         ErratumId,
-        Evaluation,
+        GraphDocument,
         IriText,
         MediaType,
         Pointer,
+        ResultForm,
         ScopeVariable,
-        check::{Check, CheckQuestion, DocumentChoice},
+        ServiceData,
+        check::{Check, CheckQuestion},
     },
     crate::profile::ProfileToken,
     serde::Deserialize,
@@ -62,6 +65,16 @@ pub(super) enum CheckRecord {
     Evaluate(EvaluateRecord),
     /// The expression can't be evaluated.
     EvaluateFails(ExpressionRecord),
+    /// The query gives this result.
+    Query(QueryRecord),
+    /// The query must fail.
+    QueryFails(QuestionRecord),
+    /// The update gives this dataset.
+    Update(UpdateRecord),
+    /// The update must fail.
+    UpdateFails(ChangeRecord),
+    /// The result of the query, written in a format, is this one.
+    WriteResult(WriteResultRecord),
 }
 
 /// Declares the record of one or more kinds: its own fields, and those of all
@@ -94,7 +107,7 @@ macro_rules! record {
         }
 
         impl $name {
-            fn check(self, question: impl FnOnce($($type),*) -> CheckQuestion) -> Check {
+            pub(super) fn check(self, question: impl FnOnce($($type),*) -> CheckQuestion) -> Check {
                 Check {
                     id: self.id,
                     question: question($(self.$field),*),
@@ -212,101 +225,69 @@ record!(ExpressionRecord {
     scope: Vec<ScopeVariable>,
 });
 
-fn choice(
-    normative: DocumentName,
-    alternatives: Vec<DocumentName>,
-) -> DocumentChoice {
-    DocumentChoice { normative, alternatives }
+/// Declares the record of a query or an update, whose document has the name of
+/// the first field.
+macro_rules! statement_record {
+    ($name:ident, $(#[$meta:meta])* $text:ident {
+        $($(#[$more:meta])* $field:ident: $type:ty,)*
+    }) => {
+        record!($name {
+            $(#[$meta])*
+            $text: DocumentName,
+            /// The dataset.
+            dataset: Vec<GraphDocument>,
+            /// The endpoints of `SERVICE`, each with its data.
+            services: Vec<ServiceData>,
+            /// Features that a product may leave out, named by an address.
+            requires: Vec<IriText>,
+            $($(#[$more])* $field: $type,)*
+        });
+    };
 }
 
-impl From<CheckRecord> for Check {
-    fn from(record: CheckRecord) -> Self {
-        use CheckQuestion as Q;
-        match record {
-            CheckRecord::Consistent(r) => {
-                r.check(|p, a| Q::Consistent { premise: choice(p, a) })
-            },
-            CheckRecord::Inconsistent(r) => {
-                r.check(|p, a| Q::Inconsistent { premise: choice(p, a) })
-            },
-            CheckRecord::Entails(r) => {
-                r.check(|p, pa, g, ga| {
-                    Q::Entails {
-                        premise: choice(p, pa),
-                        goal:    choice(g, ga),
-                    }
-                })
-            },
-            CheckRecord::NotEntails(r) => {
-                r.check(|p, pa, g, ga| {
-                    Q::NotEntails {
-                        premise: choice(p, pa),
-                        goal:    choice(g, ga),
-                    }
-                })
-            },
-            CheckRecord::Closure(r) => {
-                r.check(|p, pa, g, ga| {
-                    Q::Closure {
-                        premise: choice(p, pa),
-                        goal:    choice(g, ga),
-                    }
-                })
-            },
-            CheckRecord::Read(r) => r.check(|document| Q::Read { document }),
-            CheckRecord::Refuse(r) => {
-                r.check(|document| Q::Refuse { document })
-            },
-            CheckRecord::Same(r) => r.check(|documents| Q::Same { documents }),
-            CheckRecord::Write(r) => {
-                r.check(|document, write_as| Q::Write { document, write_as })
-            },
-            CheckRecord::Member(r) => {
-                r.check(|documents, profile| Q::Member { documents, profile })
-            },
-            CheckRecord::NotMember(r) => {
-                r.check(|documents, profile| {
-                    Q::NotMember { documents, profile }
-                })
-            },
-            CheckRecord::Conforms(r) => {
-                r.check(|data, shapes, disallowed_severities, report| {
-                    Q::Conforms { data, shapes, disallowed_severities, report }
-                })
-            },
-            CheckRecord::Violates(r) => {
-                r.check(|data, shapes, disallowed_severities, report| {
-                    Q::Violates { data, shapes, disallowed_severities, report }
-                })
-            },
-            CheckRecord::ValidateFails(r) => {
-                r.check(|data, shapes, disallowed_severities| {
-                    Q::ValidateFails { data, shapes, disallowed_severities }
-                })
-            },
-            CheckRecord::Derive(r) => {
-                r.check(|data, rules, facts| Q::Derive { data, rules, facts })
-            },
-            CheckRecord::DeriveFails(r) => {
-                r.check(|data, rules| Q::DeriveFails { data, rules })
-            },
-            CheckRecord::Evaluate(r) => {
-                r.check(|data, expression, focus, scope, ordered, nodes| {
-                    let evaluation =
-                        Evaluation { data, expression, focus, scope };
-                    Q::Evaluate { evaluation, ordered, nodes }
-                })
-            },
-            CheckRecord::EvaluateFails(r) => {
-                r.check(|data, expression, focus, scope| {
-                    let evaluation =
-                        Evaluation { data, expression, focus, scope };
-                    Q::EvaluateFails { evaluation }
-                })
-            },
-        }
-    }
-}
+statement_record!(QueryRecord, /// The query.
+query {
+    /// What kind of result it is.
+    form: ResultForm,
+    /// Whether the order of the rows counts.
+    ordered: bool,
+    /// Whether a row may be there less often than expected, but at least once.
+    reduced: bool,
+    /// The columns whose values come from a calculation. There a number may have another spelling.
+    calculated: Vec<ColumnName>,
+    /// The result.
+    result: DocumentName,
+});
+statement_record!(
+    QuestionRecord,
+    /// The query.
+    query {}
+);
+statement_record!(UpdateRecord, /// The update.
+update {
+    /// The whole dataset after the update.
+    result: Vec<GraphDocument>,
+});
+statement_record!(
+    ChangeRecord,
+    /// The update.
+    update {}
+);
+statement_record!(WriteResultRecord, /// The query.
+query {
+    /// What kind of result it is: rows, or yes or no.
+    form: ResultForm,
+    /// Whether the order of the rows counts.
+    ordered: bool,
+    /// Whether a row may be there less often than expected, but at least once.
+    reduced: bool,
+    /// The columns whose values come from a calculation. There a number may have another spelling.
+    calculated: Vec<ColumnName>,
+    /// The result: rows as facts, or for CSV a file in CSV.
+    result: DocumentName,
+    /// The format to write: JSON, XML, CSV or TSV.
+    write_as: MediaType,
+});
 
 #[cfg(test)]
 impl schemars::JsonSchema for Check {

@@ -12,7 +12,7 @@ use {
     },
     crate::{
         index::DocumentName,
-        judge::{Answer, ProductErrorKind},
+        judge::Answer,
         product::{Judged, Prepared, Product, Reply, Sent, prepare},
     },
     std::{
@@ -55,8 +55,7 @@ enum Step {
     /// The product has the question now.
     Asked(Vec<DocumentName>),
     Answered(Answer),
-    /// The product sent facts, a report or nodes, and the runner looks at them
-    /// now.
+    /// The product sent its result, and the runner looks at it now.
     Judging,
     Judged(Judged),
     /// Something is wrong with the suite.
@@ -157,6 +156,9 @@ impl<P: Product> Asker<P> {
             Ok(Reply::Facts { contradiction }) => Sent::Facts { contradiction },
             Ok(Reply::Report) => Sent::Report,
             Ok(Reply::Nodes) => Sent::Nodes,
+            Ok(Reply::Solutions) => Sent::Solutions,
+            Ok(Reply::Boolean(answer)) => Sent::Boolean(answer),
+            Ok(Reply::Written) => Sent::Written,
         };
         tell(Step::Judging);
         tell(Step::Judged(sink.judge(sent)));
@@ -189,13 +191,10 @@ impl<P: Product> Asker<P> {
                 Ok(Step::Judged(judged)) => break Ok(judged),
                 Ok(Step::Answered(answer)) => answer,
                 Err(RecvTimeoutError::Timeout) if judging => {
-                    Answer::error(
-                        ProductErrorKind::Limit,
-                        format!(
-                            "judging the facts takes more than {} s",
-                            limit.as_secs_f64()
-                        ),
-                    )
+                    Answer::NotDecided(format!(
+                        "judging it takes more than {} s",
+                        limit.as_secs_f64()
+                    ))
                 },
                 Err(RecvTimeoutError::Timeout) => Answer::TimeLimit(limit),
                 Err(RecvTimeoutError::Disconnected) => {

@@ -13,6 +13,7 @@ use {
         Mistake,
         SuitePath,
     },
+    crate::results::ResultFormat,
     std::{
         collections::{HashMap, HashSet},
         hash::Hash,
@@ -159,10 +160,14 @@ impl<'i> Validator<'i> {
     /// The expected result is N-Triples or N-Quads, and is not another part of
     /// a document. Lists of the newer kinds are sorted.
     fn expected(case: &Case, check: &Check) -> Result<(), Mistake> {
-        if let Some((name, part)) = check.question.expected() {
+        for (name, part) in check.question.expected() {
             let document = Self::exists(case, name)?;
-            let fits = document.media_type.is_line_based_rdf() &&
-                document.part().is_none_or(|own| own == part);
+            let syntax = if check.question.expects_csv() {
+                document.media_type.as_str() == ResultFormat::CSV
+            } else {
+                document.media_type.is_line_based_rdf()
+            };
+            let fits = syntax && document.part().is_none_or(|own| own == part);
             if !fits {
                 return Err(Mistake::ExpectedResult {
                     check:    check.id.clone(),
@@ -203,6 +208,9 @@ impl<'i> Validator<'i> {
             }
         }
         Self::expected(case, check)?;
+        if let Some(why) = check.question.statement_mistake(case) {
+            return Err(Mistake::Statement { check: check.id.clone(), why });
+        }
         // Premise and goal may be the same document; everything else is a list
         // without repeats.
         let unique = match &check.question {

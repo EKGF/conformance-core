@@ -8,8 +8,12 @@ use {
         DocumentPart,
         ErratumId,
         Evaluation,
+        ExpectedAnswer,
+        GraphDocument,
         IriText,
         MediaType,
+        ResultForm,
+        Statement,
         check_record::CheckRecord,
     },
     crate::profile::ProfileToken,
@@ -197,6 +201,39 @@ pub enum CheckQuestion {
         /// The expression, and what it is evaluated on.
         evaluation: Evaluation,
     },
+    /// The query gives this result.
+    Query {
+        /// The query and its data.
+        statement: Statement,
+        /// The right result.
+        expected:  ExpectedAnswer,
+    },
+    /// The query must fail, and a product must say so.
+    QueryFails {
+        /// The query and its data.
+        statement: Statement,
+    },
+    /// The update gives this dataset.
+    Update {
+        /// The update and the dataset before it.
+        statement: Statement,
+        /// The whole dataset after it.
+        result:    Vec<GraphDocument>,
+    },
+    /// The update must fail, and a product must say so.
+    UpdateFails {
+        /// The update and the dataset before it.
+        statement: Statement,
+    },
+    /// The result of the query, written in a format, is this one.
+    WriteResult {
+        /// The query and its data.
+        statement: Statement,
+        /// The right result.
+        expected:  ExpectedAnswer,
+        /// The format to write: JSON, XML, CSV or TSV.
+        write_as:  MediaType,
+    },
 }
 
 impl CheckQuestion {
@@ -234,6 +271,24 @@ impl CheckQuestion {
             Self::DeriveFails { .. } => CheckKind::DeriveFails,
             Self::Evaluate { .. } => CheckKind::Evaluate,
             Self::EvaluateFails { .. } => CheckKind::EvaluateFails,
+            Self::Query { .. } => CheckKind::Query,
+            Self::QueryFails { .. } => CheckKind::QueryFails,
+            Self::Update { .. } => CheckKind::Update,
+            Self::UpdateFails { .. } => CheckKind::UpdateFails,
+            Self::WriteResult { .. } => CheckKind::WriteResult,
+        }
+    }
+
+    /// The query or the update, for the kinds that have one.
+    #[must_use]
+    pub const fn statement(&self) -> Option<&Statement> {
+        match self {
+            Self::Query { statement, .. } |
+            Self::QueryFails { statement } |
+            Self::Update { statement, .. } |
+            Self::UpdateFails { statement } |
+            Self::WriteResult { statement, .. } => Some(statement),
+            _ => None,
         }
     }
 
@@ -271,6 +326,7 @@ impl CheckQuestion {
             },
             Self::Evaluate { evaluation, .. } |
             Self::EvaluateFails { evaluation } => vec![&evaluation.data],
+            _ => self.statement().map_or_else(Vec::new, Statement::documents),
         }
     }
 
@@ -281,22 +337,38 @@ impl CheckQuestion {
             if goal.names().any(|goal| goal == name))
     }
 
-    /// The document with the expected result, and what it holds. A product
-    /// never gets it. The older kinds name what they expect in their kind, or
-    /// as the goal.
+    /// The documents with the expected result, and what they hold. Only an
+    /// update can have more than one. A product never gets them. The older
+    /// kinds name what they expect in their kind, or as the goal.
     #[must_use]
-    pub const fn expected(&self) -> Option<(&DocumentName, DocumentPart)> {
+    pub fn expected(&self) -> Vec<(&DocumentName, DocumentPart)> {
         match self {
             Self::Conforms { report, .. } | Self::Violates { report, .. } => {
-                Some((report, DocumentPart::ExpectedReport))
+                vec![(report, DocumentPart::ExpectedReport)]
             },
             Self::Derive { facts, .. } => {
-                Some((facts, DocumentPart::ExpectedFacts))
+                vec![(facts, DocumentPart::ExpectedFacts)]
             },
             Self::Evaluate { nodes, .. } => {
-                Some((nodes, DocumentPart::ExpectedNodes))
+                vec![(nodes, DocumentPart::ExpectedNodes)]
             },
-            _ => None,
+            Self::Query { expected, .. } |
+            Self::WriteResult { expected, .. } => {
+                let part = match expected.form {
+                    ResultForm::Graph => DocumentPart::ExpectedFacts,
+                    ResultForm::Solutions | ResultForm::Boolean => {
+                        DocumentPart::ExpectedSolutions
+                    },
+                };
+                vec![(&expected.result, part)]
+            },
+            Self::Update { result, .. } => {
+                result
+                    .iter()
+                    .map(|graph| (&graph.document, DocumentPart::ExpectedFacts))
+                    .collect()
+            },
+            _ => Vec::new(),
         }
     }
 }

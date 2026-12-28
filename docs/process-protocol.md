@@ -56,7 +56,8 @@ Unknown fields are an error, here and in answers. The first line must be the sam
 ```
 
 Every field is always there. A field that has no meaning for the task is `null` or an empty list. There are two exceptions, so that an older
-worker never sees a field that it doesn't know: `missing_imports`, and the own fields of [three tasks](#reports-new-facts-and-nodes).
+worker never sees a field that it doesn't know: `missing_imports`, the own fields of [three tasks](#reports-new-facts-and-nodes), and those of
+the tasks with a [query or an update](#queries-and-updates).
 
 | Task | The question | Fields | Answers |
 | --- | --- | --- | --- |
@@ -70,6 +71,9 @@ worker never sees a field that it doesn't know: `missing_imports`, and the own f
 | `validation` | Does the data conform to the shapes? | `data`, `shapes`, `disallowed_severities` | `report`, `failure`, `conforms`, `does-not-conform` |
 | `derivation` | Which new facts do the rules give? | `data`, `rules` | `facts`, `failure` |
 | `evaluation` | Which nodes does the expression give? | `data`, `expression`, `focus`, `scope` | `nodes`, `failure` |
+| `querying` | What does the query give? | `query`, `dataset`, `services`, `requires` | `solutions`, `boolean`, `facts`, `failure` |
+| `updating` | What is in the dataset after the update? | `update`, `dataset`, `services`, `requires` | `facts`, `failure` |
+| `result-writing` | What does the query give, written in a format? | as `querying`, and `write_as` | `result`, `failure` |
 
 Each task can also have the answers `unsupported` and `error`.
 
@@ -123,6 +127,46 @@ out. If you leave the input out, the check can still pass, but the report says t
 the exceptions of the product that mean this. Any other exception is an `error`. `conforms` and `does-not-conform` are for a product that has no
 report. A complete worker for the three tasks is in `tests/worker/result_worker.py`.
 
+### Queries and updates
+
+These tasks have fields of their own too:
+
+```json
+{"id": 11, "task": "querying", "profile": "sparql11-query", "semantics": null, "recognized_datatypes": null, "premise": null, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-11.nq", "query": {"path": "/tmp/x/document-6.rq", "media_type": "application/sparql-query", "base": "http://example.org/query", "declared_encoding": null}, "dataset": [{"graph": null, "document": {"path": "/tmp/x/document-7.ttl", "media_type": "text/turtle", "base": "http://example.org/data", "declared_encoding": null}}], "services": [{"endpoint": "http://example.org/sparql", "dataset": [{"graph": null, "document": {"path": "/tmp/x/document-8.ttl", "media_type": "text/turtle", "base": "http://example.org/other", "declared_encoding": null}}]}], "requires": []}
+{"id": 12, "task": "updating", "profile": "sparql11-update", "semantics": null, "recognized_datatypes": null, "premise": null, "goal": null, "documents": [], "write_as": null, "member_of": null, "imports": [], "facts": "/tmp/x/facts-12.nq", "update": {"path": "/tmp/x/document-9.ru", "media_type": "application/sparql-update", "base": "http://example.org/update", "declared_encoding": null}, "dataset": [{"graph": "http://example.org/g", "document": {"path": "/tmp/x/document-7.ttl", "media_type": "text/turtle", "base": "http://example.org/data", "declared_encoding": null}}], "services": [], "requires": []}
+{"id": 13, "task": "result-writing", "profile": "sparql11-results-csv-tsv", "semantics": null, "recognized_datatypes": null, "premise": null, "goal": null, "documents": [], "write_as": "text/csv", "member_of": null, "imports": [], "facts": "/tmp/x/facts-13.nq", "query": {"path": "/tmp/x/document-6.rq", "media_type": "application/sparql-query", "base": "http://example.org/query", "declared_encoding": null}, "dataset": [], "services": [], "requires": []}
+```
+
+- Name `application/sparql-query` and `application/sparql-update` in `media_types`. Otherwise no check on them is asked.
+- `dataset` is a list of documents. `graph` is the name of the graph that a document belongs to, or `null` for the default graph. A document in a format
+  with named graphs is a whole dataset, and its `graph` is `null`. More documents for one graph are merged. Blank nodes of two documents are never the same.
+- `FROM <x>` and `FROM NAMED <x>` in a query, and `USING <x>` in an update, mean the graph `x` of this dataset.
+- `services` has the endpoints of `SERVICE`, each with the dataset that it asks. An endpoint that is not there doesn't answer. Never use the network,
+  also not for `LOAD`.
+- `requires` names features that a product may leave out, each by an address. Without one of them, the answer can be `unsupported`.
+- The question doesn't say what the runner compares, such as the order of the rows.
+
+The answers:
+
+- `solutions`: the rows of `SELECT`. Write them to the path in `facts`, in the words of the W3C's tests; see below.
+- `boolean`: yes or no, for `ASK`. The field `value` is true or false. There is no file.
+- `facts` for `querying`: the graph of `CONSTRUCT`. For `updating`: **all** facts of the dataset after the update, also those that didn't change. A fact of a
+  named graph has the name of the graph at the end. `contradiction` is false.
+- `result`: the file in the format `write_as`, exactly as the product writes it. The path is the one in `facts`, although it ends with `.nq`.
+- `failure`: the product decided that the query or the update fails, for instance because an endpoint doesn't answer.
+
+Rows look like this. The words are in the namespace `http://www.w3.org/2001/sw/DataAccess/tests/result-set#`, here `rs:`.
+
+```turtle
+_:r a rs:ResultSet ; rs:resultVariable "x" , "y" ;
+    rs:solution [ rs:index 1 ; rs:binding [ rs:variable "x" ; rs:value <http://example.org/a> ] , [ rs:variable "y" ; rs:value 2 ] ] ,
+                [ rs:index 2 ; rs:binding [ rs:variable "x" ; rs:value _:b ] ] .
+```
+
+There is one `rs:resultVariable` for each column, also for one that never has a value. Every row has its number as `rs:index`, from 1 on. A
+variable without a value has no `rs:binding`. A blank node of the data has the same label in all rows. The file is in N-Triples, so write the short forms
+of the example in full. A complete worker for these tasks is in `tests/worker/statement_worker.py`.
+
 ### Recognized datatypes
 
 Under some semantics, what follows depends on the datatypes that have a meaning. If `xsd:integer` is recognized, `"01"` and `"1"` are the
@@ -162,8 +206,11 @@ One line for each question, with the same `id`:
 | `facts` | The facts are in the file; the runner finds the answer in them. | `contradiction`: true or false |
 | `report` | The report is in the file. | |
 | `nodes` | The nodes are in the file. | |
+| `solutions` | The rows are in the file. | |
+| `boolean` | The query says yes or no. | `value`: true or false |
+| `result` | The file has the result in the format that was asked for. | |
 | `conforms`, `does-not-conform` | The data conforms to the shapes, or not. There is no report. | |
-| `failure` | The product decided that the shapes, the rules or the expression can't be used. | `reason` |
+| `failure` | The product decided that the shapes, the rules or the expression can't be used, or that the query or the update fails. | `reason` |
 | `unsupported` | The product can't do this one. | `reason` |
 | `error` | It went wrong. | `error`: `syntax`, `limit` or `internal`; `reason` |
 
@@ -173,7 +220,7 @@ A document that is wrong on purpose is `refused`. The error `syntax` is for a do
 
 ### The file with facts
 
-This is about all tasks except the [three](#reports-new-facts-and-nodes) with a result of their own. Write the facts to the path in `facts`, as N-Quads or N-Triples in UTF-8, and close the file before you answer. For
+This is about all tasks except those with [a result of their own](#reports-new-facts-and-nodes) and those with a [query or an update](#queries-and-updates). Write the facts to the path in `facts`, as N-Quads or N-Triples in UTF-8, and close the file before you answer. For
 reasoning, include the given facts and everything that follows. A literal may be the subject and a blank node the
 predicate, because rules can produce such facts. For `writing`, these are the facts
 that the product read back from what it wrote in the format `write_as`. The runner deletes the file.
@@ -185,7 +232,7 @@ that the product read back from what it wrote in the format `write_as`. The runn
 | Wrong JSON, a wrong field, another `id`, a second line, a line that is too long, wrong facts | failed: `error-protocol` |
 | The process ends | failed: `crash`, with the end of stderr |
 | No answer in time | failed: `time-limit` |
-| Facts that the runner can't judge in the same time | failed: `error-limit` |
+| A result that the runner can't judge in the same time | not decided. That is no failure of the product, but the run fails |
 | The file with facts is too large | failed: `error-limit` |
 
 In each case the runner stops the worker, starts a new one for the next question and goes on. After three starts in a row that

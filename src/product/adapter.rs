@@ -67,8 +67,10 @@ pub enum Reply {
     /// An answer.
     Answer(Answer),
     /// All facts were sent to the sink. The runner makes the answer out of
-    /// them. For a derivation, these are only the new facts, and the same holds
-    /// about blank nodes as for a report.
+    /// them. For a query these are the facts of the new graph, and for an
+    /// update all facts of the dataset after it. For a derivation, these are
+    /// only the new facts, and the same holds about blank nodes as for a
+    /// report.
     Facts {
         /// Whether the product found a contradiction.
         contradiction: bool,
@@ -82,6 +84,14 @@ pub enum Reply {
     /// `urn:conformance:shapes`. Otherwise nobody can check that it is the
     /// right one, and the report of the run says so.
     Report,
+    /// The rows of a query were sent to the sink, with
+    /// [`FactSink::send_columns`] and [`FactSink::send_row`].
+    Solutions,
+    /// The query says yes or no.
+    Boolean(bool),
+    /// The result of the query was written in the format that was asked for,
+    /// and sent with [`FactSink::send_written`].
+    Written,
     /// The nodes were sent to the sink with [`FactSink::send_node`], in their
     /// order. About blank nodes the same holds as for a report.
     Nodes,

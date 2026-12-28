@@ -1,0 +1,2 @@
+PREFIX : <urn:example:>
+SELECT * WHERE { SERVICE <urn:example:nobody> { ?s ?p ?o } }

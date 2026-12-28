@@ -532,6 +532,324 @@
       ]
     },
     {
+      "id": "query-1",
+      "name": "query-1",
+      "iri": null,
+      "title": "People and their friends",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "people",
+          "path": "cases/query-1/people.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ef47b1f923bdf5552c3737707531dbcdc0489cbc15f3c58bf6a4caec1e785570",
+          "derived_from": null
+        },
+        {
+          "name": "friends",
+          "path": "cases/query-1/friends.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ab5838619145779cb635575c43d8e59098a36437c0a5d6928ef0012c54cafdcc",
+          "derived_from": null
+        },
+        {
+          "name": "rows",
+          "path": "cases/query-1/rows.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "a01c269d9a1cdaf34ce33baacc5645479e88bbd6af191116595453db25bb5a66",
+          "derived_from": null
+        },
+        {
+          "name": "ask",
+          "path": "cases/query-1/ask.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "2bc33381e6c90d74a9042cdcfb3bb5fa01f927d17be74348870275d325e05834",
+          "derived_from": null
+        },
+        {
+          "name": "graph",
+          "path": "cases/query-1/graph.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "79bb3ea5196a61553fd4b5f2938bb8cc6a064b96f0b088e556f3235e7162cf1a",
+          "derived_from": null
+        },
+        {
+          "name": "service",
+          "path": "cases/query-1/service.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "14a29d25099386a442d5530619b71488278591a10b20f9f56434bd7041dca576",
+          "derived_from": null
+        },
+        {
+          "name": "names",
+          "path": "cases/query-1/names.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "0dc540d3a30370e60e966ba9d4471c73cae3e77996c296f5115d7f9c79bb8750",
+          "derived_from": null
+        },
+        {
+          "name": "rows-result",
+          "path": "cases/query-1/rows-result.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "d89d5f87781977969fcd16399b67b23c2a3757df33bb948c1447f74d7cb27945",
+          "derived_from": {
+            "document": "rows",
+            "part": "expected-solutions",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "ask-result",
+          "path": "cases/query-1/ask-result.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "32b921a28e3eb84713f5af11f7a4611ccf5144dee55614ab3fca28ccd4045ee2",
+          "derived_from": {
+            "document": "ask",
+            "part": "expected-solutions",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "graph-result",
+          "path": "cases/query-1/graph-result.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "db05e6f720119146342078157dabc54a505632fa9d9d87f2498edc5e0ea09bc1",
+          "derived_from": {
+            "document": "graph",
+            "part": "expected-facts",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "names-result",
+          "path": "cases/query-1/names-result.csv",
+          "media_type": "text/csv",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "afcf2335f56cc8c04b10f8a4ad7f93828a4e3bb94ae08b67959e4850a859b3ca",
+          "derived_from": {
+            "document": "names",
+            "part": "expected-solutions",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "names-rows",
+          "path": "cases/query-1/names-rows.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "030910b7483366715a16cc3862a492393873195287e0b4f22b22ac5ca71ada1a",
+          "derived_from": {
+            "document": "names",
+            "part": "expected-solutions",
+            "tool": "by hand",
+            "version": "1"
+          }
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "query-1/rows",
+          "kind": "query",
+          "query": "rows",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "form": "solutions",
+          "ordered": true,
+          "reduced": false,
+          "calculated": [
+            "half"
+          ],
+          "result": "rows-result",
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "query-1/ask",
+          "kind": "query",
+          "query": "ask",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "form": "boolean",
+          "ordered": false,
+          "reduced": false,
+          "calculated": [],
+          "result": "ask-result",
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "query-1/graph",
+          "kind": "query",
+          "query": "graph",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "form": "graph",
+          "ordered": false,
+          "reduced": false,
+          "calculated": [],
+          "result": "graph-result",
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "query-1/query-fails",
+          "kind": "query-fails",
+          "query": "service",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "query-1/csv",
+          "kind": "write-result",
+          "query": "names",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "form": "solutions",
+          "ordered": false,
+          "reduced": false,
+          "calculated": [],
+          "result": "names-result",
+          "write_as": "text/csv",
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "query-1/json",
+          "kind": "write-result",
+          "query": "names",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "form": "solutions",
+          "ordered": false,
+          "reduced": false,
+          "calculated": [],
+          "result": "names-rows",
+          "write_as": "application/sparql-results+json",
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
       "id": "report-1",
       "name": "report-1",
       "iri": null,
@@ -913,6 +1231,140 @@
           "document": "bad",
           "profiles": [
             "rdf11-turtle"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "update-1",
+      "name": "update-1",
+      "iri": null,
+      "title": "Tom gets a friend",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "people",
+          "path": "cases/update-1/people.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ef47b1f923bdf5552c3737707531dbcdc0489cbc15f3c58bf6a4caec1e785570",
+          "derived_from": null
+        },
+        {
+          "name": "friends",
+          "path": "cases/update-1/friends.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ab5838619145779cb635575c43d8e59098a36437c0a5d6928ef0012c54cafdcc",
+          "derived_from": null
+        },
+        {
+          "name": "insert",
+          "path": "cases/update-1/insert.ru",
+          "media_type": "application/sparql-update",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e0cf097ba624eaee0ec40a527f885286b0aa6364039ec8b75c6f0abe96d75ee1",
+          "derived_from": null
+        },
+        {
+          "name": "create",
+          "path": "cases/update-1/create.ru",
+          "media_type": "application/sparql-update",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "d8eb8459f471496a4d00ace357feb4796c48a80b6e22eadc42a3b5efb65fab13",
+          "derived_from": null
+        },
+        {
+          "name": "new-people",
+          "path": "cases/update-1/new-people.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ef47b1f923bdf5552c3737707531dbcdc0489cbc15f3c58bf6a4caec1e785570",
+          "derived_from": {
+            "document": "insert",
+            "part": "expected-facts",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "new-friends",
+          "path": "cases/update-1/new-friends.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "0886edea061d01accb758c5a108bb3825f34a6db1c2f17d99ab27b6435ee54b9",
+          "derived_from": {
+            "document": "insert",
+            "part": "expected-facts",
+            "tool": "by hand",
+            "version": "1"
+          }
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "update-1/update",
+          "kind": "update",
+          "update": "insert",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "result": [
+            {
+              "graph": null,
+              "document": "new-people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "new-friends"
+            }
+          ],
+          "profiles": [
+            "sparql11-update"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "update-1/update-fails",
+          "kind": "update-fails",
+          "update": "create",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "people"
+            },
+            {
+              "graph": "urn:example:friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "profiles": [
+            "sparql11-update"
           ],
           "semantics": [],
           "recognized_datatypes": null,

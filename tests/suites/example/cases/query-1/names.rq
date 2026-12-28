@@ -1,0 +1,2 @@
+PREFIX : <urn:example:>
+SELECT ?name ?person WHERE { ?person :name ?name }

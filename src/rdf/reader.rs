@@ -1,7 +1,14 @@
 //! The reader of N-Triples and N-Quads.
 
 use {
-    super::{Fact, ReadError, lines::Lines, parser::Parser},
+    super::{
+        Fact,
+        ReadError,
+        ReadErrorKind,
+        Term,
+        lines::Lines,
+        parser::Parser,
+    },
     tokio::io::AsyncRead,
 };
 
@@ -108,4 +115,14 @@ impl<R: AsyncRead + Unpin> FactReader<R> {
         }
         Ok(None)
     }
+}
+
+/// Reads one term of N-Triples 1.2.
+pub(crate) fn read_term(text: &str) -> Result<Term, ReadErrorKind> {
+    let settings = Settings {
+        syntax:  FactSyntax::NTriples,
+        version: RdfVersion::Rdf12,
+        places:  TermPlaces::Generalized,
+    };
+    Parser::new(text, settings).only_term()
 }

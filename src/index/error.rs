@@ -132,13 +132,22 @@ pub enum Mistake {
     /// The document with the expected result of a check can't be that.
     #[error(
         "check {check}: {document} can't be the expected result. That must be \
-         N-Triples or N-Quads, and must hold the right part"
+         N-Triples or N-Quads, or CSV when CSV is asked for, and must hold \
+         the right part"
     )]
     ExpectedResult {
         /// The check.
         check:    CheckId,
         /// The document.
         document: DocumentName,
+    },
+    /// The parts of a query or an update don't fit together.
+    #[error("check {check}: {why}")]
+    Statement {
+        /// The check.
+        check: CheckId,
+        /// What is wrong.
+        why:   &'static str,
     },
     /// The severities or the scope of a check are not sorted, or one is there
     /// twice.

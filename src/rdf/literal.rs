@@ -48,6 +48,11 @@ impl Literal {
         Ok(Self { lexical: lexical.into(), kind })
     }
 
+    /// A value that this crate makes, with a datatype that needs no language.
+    pub(crate) const fn made(lexical: String, datatype: IriText) -> Self {
+        Self { lexical, kind: LiteralKind::Typed(datatype) }
+    }
+
     /// A text in a language.
     pub fn in_language(lexical: impl Into<String>, tag: LanguageTag) -> Self {
         let kind = LiteralKind::Language { tag, direction: None };

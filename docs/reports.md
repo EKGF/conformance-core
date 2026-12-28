@@ -2,13 +2,13 @@
 title: How results are compared
 nav_order: 7
 permalink: /reports/
-description: When a validation report, a set of new facts or a list of nodes counts as the expected one.
+description: When a validation report, a set of new facts, a list of nodes or the result of a query counts as the expected one.
 ---
 
 # How results are compared
 
-Some checks have more than yes or no as their right answer: a validation report of SHACL, the new facts that rules give, or the
-nodes that a node expression gives. A product gives its result, and the runner compares it with the expected one. A product never
+Some checks have more than yes or no as their right answer: a validation report of SHACL, the new facts that rules give, the
+nodes that a node expression gives, or the result of a query or an update in SPARQL. A product gives its result, and the runner compares it with the expected one. A product never
 compares anything itself.
 
 ## Validation reports
@@ -37,6 +37,27 @@ apart. A product without reports can answer only whether the data conforms, and 
   The graph counts: a fact in the wrong graph is one too many, and the right one is missing.
 - For a node expression, the result is a list of nodes. The check says whether their order counts. How often a node is there always counts.
 
+## Rows
+
+| Point | Rule |
+| --- | --- |
+| Columns | They go by their name. A column too few or too many is wrong, also when it has no values. The order of the columns never counts, also not in CSV and TSV. |
+| How often | A row that is there twice is two rows. If the check says `reduced`, it may be there less often, but at least once. |
+| Order | It counts only if the check says so. Rows that the query puts at the same place may change places. |
+| No value | It is not the same as an empty text. Only CSV can't tell them apart. |
+| Values | They are the same term: `1` is not `1.0`, and `"a"` is not `"a"@en`. Capitals in a language tag don't count. |
+| Calculated values | In a column that the check names as `calculated`, a value may have another spelling, such as `2.0` for `2.00`. The datatype must be the same, and the values must be identical in the sense of XML Schema 1.1. So `0` and `-0` as `xsd:double` differ, and so do two times with another time zone. The check passes, and the reports name it. |
+| Blank nodes | They can have other labels, with one mapping for the whole result. |
+
+A result that the product wrote in JSON, XML, CSV or TSV is read by the runner, and then compared in the same way. A file that breaks the rules of its format is
+a wrong answer. The runner refuses an XML file with a document type. Other members in JSON are ignored.
+
+## The dataset after an update
+
+Every graph must have exactly its facts, and no other graph may have any. A named graph without facts doesn't count, because not every product can keep one. Each
+document of the expected result has a mapping of its own for blank nodes: two documents can't say that a blank node is in both, so nobody looks
+at that.
+
 ## Which blank node is it?
 
 A shape often has no name. Then a report says that a violation comes from "a blank node", and two shapes can't be told apart. So a product
@@ -51,11 +72,15 @@ runner then looks whether the node has the same place in the input.
 
 ## When there is no result
 
-Sometimes the right answer is that the shapes, the rules or the expression can't be used. Only the answer *failure* passes such a check. It means that
+Sometimes the right answer is that the shapes, the rules or the expression can't be used, or that a query fails. Only the answer *failure* passes such a check. It means that
 the product decided this. An exception that nobody expected, a file that can't be read or a time limit is never the right answer. The other way round,
 a *failure* where a result is expected is a wrong answer.
 
 ## Limits
 
 A result is input from outside. The runner keeps at most `ComparisonLimit::facts` facts, takes at most `ComparisonLimit::steps` steps, and
-reads paths of at most 100 levels and 16 million characters together. A result beyond that fails with `error-limit`.
+reads paths of at most 100 levels and 16 million characters together. A file with a written result has at most 64 MiB. A result with more than that fails with `error-limit`.
+
+Too many steps are something else. Then a result is there, but matching its blank nodes takes too long, and nobody knows whether it is the right one. The check
+is **not decided**: neither passed nor failed. In EARL it is `earl:cantTell`, and the table counts it as not judged. The run then is not green, because a list of
+[known failures](known-failures.md) can't have such a check.

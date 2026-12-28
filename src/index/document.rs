@@ -88,6 +88,8 @@ pub enum DocumentPart {
     ExpectedFacts,
     /// The nodes that are expected.
     ExpectedNodes,
+    /// The rows that are expected, or the yes or no.
+    ExpectedSolutions,
 }
 
 /// A document that other documents of the case import by its IRI.

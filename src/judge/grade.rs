@@ -20,6 +20,10 @@ pub enum Grade {
     Failed(Failure),
     /// The product does not claim to do this. That is no failure.
     Unsupported,
+    /// There is a result, but nobody can say whether it is the right one:
+    /// matching its blank nodes takes too many steps. That is neither a pass
+    /// nor a failure.
+    NotDecided,
     /// The check itself is wrong, so it says nothing about the product.
     Erratum(ErratumAnswer),
 }
@@ -69,7 +73,12 @@ impl Check {
     #[must_use]
     pub fn grade(&self, answer: &Answer) -> Grade {
         let grade = |kind: CheckKind| kind.grade(answer);
-        if self.errata.is_empty() || matches!(answer, Answer::Unsupported(_)) {
+        if self.errata.is_empty() ||
+            matches!(
+                answer,
+                Answer::Unsupported(_) | Answer::NotDecided(_)
+            )
+        {
             return grade(self.kind());
         }
         Grade::Erratum(match self.corrected.map(grade) {
@@ -97,6 +106,7 @@ impl CheckKind {
         };
         match answer {
             A::Unsupported(_) => return Grade::Unsupported,
+            A::NotDecided(_) => return Grade::NotDecided,
             A::Crash(_) => return Failed(F::Crash),
             A::TimeLimit(_) => return Failed(F::TimeLimit),
             A::Error(error) => {
@@ -118,7 +128,13 @@ impl CheckKind {
             (Self::Refuse, A::Refused) |
             (Self::Same, A::Same) |
             (
-                Self::Closure | Self::Write | Self::Derive | Self::Evaluate,
+                Self::Closure |
+                Self::Write |
+                Self::Derive |
+                Self::Evaluate |
+                Self::Query |
+                Self::Update |
+                Self::WriteResult,
                 A::ExpectedResult,
             ) |
             (Self::Member, A::Member) |
@@ -126,7 +142,11 @@ impl CheckKind {
             (Self::Conforms, A::ExpectedReport { conforms: true }) |
             (Self::Violates, A::ExpectedReport { conforms: false }) |
             (
-                Self::ValidateFails | Self::DeriveFails | Self::EvaluateFails,
+                Self::ValidateFails |
+                Self::DeriveFails |
+                Self::EvaluateFails |
+                Self::QueryFails |
+                Self::UpdateFails,
                 A::Failure(_),
             ) => Passed,
             (Self::NotEntails, A::NotDerived) |
@@ -156,11 +176,22 @@ impl CheckKind {
                 Self::Derive |
                 Self::DeriveFails |
                 Self::Evaluate |
-                Self::EvaluateFails,
+                Self::EvaluateFails |
+                Self::Query |
+                Self::QueryFails |
+                Self::Update |
+                Self::UpdateFails |
+                Self::WriteResult,
                 A::ExpectedResult | A::OtherResult(_),
             ) |
             (
-                Self::Conforms | Self::Violates | Self::Derive | Self::Evaluate,
+                Self::Conforms |
+                Self::Violates |
+                Self::Derive |
+                Self::Evaluate |
+                Self::Query |
+                Self::Update |
+                Self::WriteResult,
                 A::Failure(_),
             ) => Failed(F::WrongAnswer),
             _ => Failed(F::AnswerToAnotherQuestion),
@@ -175,6 +206,7 @@ impl fmt::Display for Grade {
             Self::PassedNothingFound => f.write_str("passed, nothing found"),
             Self::Failed(failure) => write!(f, "failed: {failure}"),
             Self::Unsupported => f.write_str("not supported"),
+            Self::NotDecided => f.write_str("not decided"),
             Self::Erratum(ErratumAnswer::AsCorrected) => {
                 f.write_str("erratum, answer as corrected")
             },

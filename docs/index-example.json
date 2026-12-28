@@ -415,6 +415,268 @@
       ]
     },
     {
+      "id": "statement-1",
+      "name": "statement-1",
+      "iri": null,
+      "title": "A query and an update",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "bad-query",
+          "path": "cases/statement-1/bad-query.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "bad-update",
+          "path": "cases/statement-1/bad-update.ru",
+          "media_type": "application/sparql-update",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "changed",
+          "path": "cases/statement-1/changed.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "update",
+            "part": "expected-facts",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "data",
+          "path": "cases/statement-1/data.ttl",
+          "media_type": "text/turtle",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "friends",
+          "path": "cases/statement-1/friends.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "query",
+          "path": "cases/statement-1/query.rq",
+          "media_type": "application/sparql-query",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        },
+        {
+          "name": "rows",
+          "path": "cases/statement-1/rows.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "query",
+            "part": "expected-solutions",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "rows-csv",
+          "path": "cases/statement-1/rows.csv",
+          "media_type": "text/csv",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": {
+            "document": "query",
+            "part": "expected-solutions",
+            "tool": "by hand",
+            "version": "1"
+          }
+        },
+        {
+          "name": "update",
+          "path": "cases/statement-1/update.ru",
+          "media_type": "application/sparql-update",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "statement-1/query",
+          "kind": "query",
+          "query": "query",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "data"
+            },
+            {
+              "graph": "http://example.org/friends",
+              "document": "friends"
+            }
+          ],
+          "services": [
+            {
+              "endpoint": "http://example.org/sparql",
+              "dataset": [
+                {
+                  "graph": null,
+                  "document": "friends"
+                }
+              ]
+            }
+          ],
+          "requires": [
+            "http://example.org/features#regular-expressions"
+          ],
+          "form": "solutions",
+          "ordered": true,
+          "reduced": false,
+          "calculated": [
+            "average"
+          ],
+          "result": "rows",
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "statement-1/query-fails",
+          "kind": "query-fails",
+          "query": "bad-query",
+          "dataset": [],
+          "services": [],
+          "requires": [],
+          "profiles": [
+            "sparql11-query"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "statement-1/update",
+          "kind": "update",
+          "update": "update",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "data"
+            },
+            {
+              "graph": "http://example.org/friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "result": [
+            {
+              "graph": "http://example.org/friends",
+              "document": "changed"
+            }
+          ],
+          "profiles": [
+            "sparql11-update"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "statement-1/update-fails",
+          "kind": "update-fails",
+          "update": "bad-update",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "data"
+            },
+            {
+              "graph": "http://example.org/friends",
+              "document": "friends"
+            }
+          ],
+          "services": [],
+          "requires": [],
+          "profiles": [
+            "sparql11-update"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "statement-1/write-result",
+          "kind": "write-result",
+          "query": "query",
+          "dataset": [
+            {
+              "graph": null,
+              "document": "data"
+            },
+            {
+              "graph": "http://example.org/friends",
+              "document": "friends"
+            }
+          ],
+          "services": [
+            {
+              "endpoint": "http://example.org/sparql",
+              "dataset": [
+                {
+                  "graph": null,
+                  "document": "friends"
+                }
+              ]
+            }
+          ],
+          "requires": [],
+          "form": "solutions",
+          "ordered": true,
+          "reduced": false,
+          "calculated": [
+            "average"
+          ],
+          "result": "rows-csv",
+          "write_as": "text/csv",
+          "profiles": [
+            "sparql11-results-csv-tsv"
+          ],
+          "semantics": [],
+          "recognized_datatypes": null,
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
       "id": "syntax-1",
       "name": "syntax-1",
       "iri": null,

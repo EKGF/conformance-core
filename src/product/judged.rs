@@ -5,7 +5,7 @@ use {
     crate::{
         comparison::{Described, ResultComparison, ResultError, Verdict},
         judge::{Answer, ProductErrorKind, Task},
-        rdf::{Comparison, GoalResult},
+        rdf::{Comparison, ComparisonError, GoalResult},
     },
     std::fmt::{self, Display, Formatter},
 };
@@ -13,9 +13,15 @@ use {
 /// What a product says that its facts are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Sent {
-    Facts { contradiction: bool },
+    Facts {
+        contradiction: bool,
+    },
     Report,
     Nodes,
+    Solutions,
+    Boolean(bool),
+    /// A result in the format that was asked for.
+    Written,
 }
 
 /// The answer that the facts give, and a word about it for people.
@@ -26,11 +32,19 @@ pub(crate) struct Judged {
     /// The answer is right, except that nobody could look whether the blank
     /// nodes of the input are the right ones, and why.
     pub(crate) unchecked: Option<String>,
+    /// The answer is right, except that a calculated value has another
+    /// spelling.
+    pub(crate) spelled:   bool,
 }
 
 impl From<Answer> for Judged {
     fn from(answer: Answer) -> Self {
-        Self { answer, detail: None, unchecked: None }
+        Self {
+            answer,
+            detail: None,
+            unchecked: None,
+            spelled: false,
+        }
     }
 }
 
@@ -40,6 +54,9 @@ impl Display for Sent {
             Self::Facts { .. } => "facts",
             Self::Report => "the facts of a report",
             Self::Nodes => "nodes",
+            Self::Solutions => "rows",
+            Self::Boolean(_) => "yes or no",
+            Self::Written => "a file with a result",
         })
     }
 }
@@ -48,11 +65,21 @@ impl FactSink {
     /// The answer, after the last fact.
     pub(crate) fn judge(self, sent: Sent) -> Judged {
         let plain = Judged::from;
+        if self.task.is_about_a_statement() {
+            return self.judge_statement(sent);
+        }
         let contradiction = match (sent, self.task) {
             (Sent::Report, Task::Validation) |
             (Sent::Nodes, Task::Evaluation) => false,
             (Sent::Facts { .. }, Task::Validation | Task::Evaluation) |
-            (Sent::Report | Sent::Nodes, _) => {
+            (
+                Sent::Report |
+                Sent::Nodes |
+                Sent::Solutions |
+                Sent::Boolean(_) |
+                Sent::Written,
+                _,
+            ) => {
                 return plain(Answer::error(
                     ProductErrorKind::Internal,
                     format!("{sent} are no answer to this question"),
@@ -82,7 +109,8 @@ impl FactSink {
             Look::Nothing if self.task == Task::Reading => {
                 return plain(Answer::Accepted)
             },
-            Look::Nothing => {
+            // A question about a statement was judged above.
+            Look::Nothing | Look::Statement(_) => {
                 return plain(Answer::Unsupported(
                     "the suite has no N-Triples version to compare the facts \
                      with"
@@ -122,16 +150,14 @@ impl FactSink {
                 })
             },
         };
-        result.unwrap_or_else(|error| {
-            plain(Answer::error(
-                ProductErrorKind::Limit,
-                error.to_string(),
-            ))
-        })
+        result.unwrap_or_else(|error| plain(error.into()))
     }
 
     fn judge_result(comparison: &ResultComparison) -> Judged {
         let error = |error: &ResultError| {
+            if let ResultError::Limit(limit) = error {
+                return Answer::from(*limit).into();
+            }
             Judged::from(Answer::error(
                 if error.is_limit() {
                     ProductErrorKind::Limit
@@ -178,10 +204,23 @@ impl FactSink {
 impl From<Fault> for Answer {
     fn from(fault: Fault) -> Self {
         match fault {
-            Fault::Limit(limit) => {
-                Self::error(ProductErrorKind::Limit, limit.to_string())
-            },
+            Fault::Limit(limit) => limit.into(),
             Fault::Other(why) => Self::error(ProductErrorKind::Internal, why),
+        }
+    }
+}
+
+impl From<ComparisonError> for Answer {
+    /// Too many steps say nothing about the product: another order of its
+    /// facts could need fewer. Too many facts are its own doing.
+    fn from(error: ComparisonError) -> Self {
+        match error {
+            ComparisonError::Steps { .. } => {
+                Self::NotDecided(error.to_string())
+            },
+            ComparisonError::Facts { .. } | ComparisonError::Text { .. } => {
+                Self::error(ProductErrorKind::Limit, error.to_string())
+            },
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Takes the facts of a product and makes an answer out of them.
 
 use {
-    super::prepare::goal_facts,
+    super::{prepare::goal_facts, statement_look::StatementLook},
     crate::{
         comparison::{ResultComparison, ResultKind, node_fact},
         index::{Case, Check, CheckKind, CheckQuestion, Document},
@@ -18,6 +18,7 @@ use {
             Term,
             TermPlaces,
         },
+        results::{StatementAnswer, head_facts, row_facts},
         suite::{Suite, SuiteError},
     },
     tokio::io::AsyncRead,
@@ -32,7 +33,8 @@ pub struct FactSink {
     pub(super) task:  Task,
     pub(super) look:  Look,
     pub(super) fault: Option<Fault>,
-    /// The nodes that came through [`FactSink::send_node`].
+    /// The nodes that came through [`FactSink::send_node`], or the rows that
+    /// came through [`FactSink::send_row`].
     nodes:            usize,
 }
 
@@ -44,6 +46,8 @@ pub(super) enum Look {
     Compare { expected: FactSet, given: FactSet },
     /// Keeps a result that can belong to its input.
     Result(Box<ResultComparison>),
+    /// Keeps the result of a query or an update.
+    Statement(Box<StatementLook>),
     /// The suite has nothing to compare the facts with.
     Nothing,
 }
@@ -84,6 +88,9 @@ pub enum SinkError {
     /// The facts are not N-Triples or N-Quads.
     #[error("the facts can't be read: {0}")]
     Read(#[from] ReadError),
+    /// The source of a file with a result gives an error.
+    #[error("the result can't be read: {0}")]
+    Source(#[from] std::io::Error),
     /// There was an error before this one, so the answer is lost.
     #[error("{0}")]
     Before(String),
@@ -99,6 +106,12 @@ impl FactSink {
         limit: ComparisonLimit,
     ) -> Result<Self, SuiteError> {
         let task = check.kind().task();
+        if let Some(look) =
+            StatementLook::new(suite, case, &check.question, limit).await?
+        {
+            let look = Look::Statement(Box::new(look));
+            return Ok(Self { task, look, fault: None, nodes: 0 });
+        }
         if let Some(kind) = Self::result_kind(&check.question) {
             let look = Look::Result(Box::new(
                 Self::result(suite, case, check, kind, limit).await?,
@@ -155,7 +168,8 @@ impl FactSink {
     ) -> Result<ResultComparison, SuiteError> {
         let mut comparison = ResultComparison::new(kind, limit);
         let expected = check.question.expected();
-        let Some(document) = expected.and_then(|(name, _)| case.document(name))
+        let Some(document) =
+            expected.first().and_then(|(name, _)| case.document(name))
         else {
             return Ok(comparison);
         };
@@ -184,7 +198,7 @@ impl FactSink {
         SuiteError::Facts { path: document.path.clone(), why }
     }
 
-    async fn read(
+    pub(super) async fn read(
         suite: &Suite,
         document: &Document,
         limit: ComparisonLimit,
@@ -227,6 +241,7 @@ impl FactSink {
             Look::Goal(search) => search.see(&fact),
             Look::Compare { given, .. } => given.insert(fact),
             Look::Result(comparison) => comparison.see(fact),
+            Look::Statement(statement) => statement.see(fact),
             Look::Nothing => Ok(()),
         };
         result.map_err(|error| self.close(error))
@@ -253,6 +268,57 @@ impl FactSink {
     ) -> Result<(), SinkError> {
         self.nodes += 1;
         self.send(node_fact(self.nodes, node.into())).await
+    }
+
+    /// Takes the names of the columns of a result, without `?`. Call it once,
+    /// also for columns that never have a value.
+    ///
+    /// # Errors
+    /// When there are too many.
+    pub async fn send_columns(
+        &mut self,
+        columns: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Result<(), SinkError> {
+        for fact in head_facts(columns) {
+            self.send(fact).await?;
+        }
+        Ok(())
+    }
+
+    /// Takes the next row of a result: the names of the columns that have a
+    /// value, each with its value.
+    ///
+    /// # Errors
+    /// When there are too many.
+    pub async fn send_row(
+        &mut self,
+        cells: impl IntoIterator<Item = (impl Into<String>, Term)>,
+    ) -> Result<(), SinkError> {
+        self.nodes += 1;
+        for fact in row_facts(self.nodes, cells) {
+            self.send(fact).await?;
+        }
+        Ok(())
+    }
+
+    /// Takes a file with a result, in the format that was asked for.
+    ///
+    /// # Errors
+    /// When the file is too long or can't be read.
+    pub async fn send_written(
+        &mut self,
+        source: impl AsyncRead + Unpin,
+    ) -> Result<(), SinkError> {
+        self.is_open()?;
+        let text = match StatementAnswer::text(source).await {
+            Ok(text) => text.map_err(SinkError::from),
+            Err(error) => Err(error.into()),
+        };
+        let text = text.map_err(|error| self.close(error))?;
+        if let Look::Statement(statement) = &mut self.look {
+            statement.write(text);
+        }
+        Ok(())
     }
 
     /// Takes all facts of a stream of N-Quads. N-Triples is a part of N-Quads.

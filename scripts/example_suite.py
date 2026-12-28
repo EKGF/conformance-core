@@ -13,7 +13,9 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent / "tests/suites/example"
 RL, RDF, DIRECT = ["owl2-rl"], ["owl2-rdf-based-semantics"], ["owl2-direct-semantics"]
 TURTLE, TRIPLES, QUADS = "text/turtle", "application/n-triples", "application/n-quads"
+QUERY, UPDATE, CSV = "application/sparql-query", "application/sparql-update", "text/csv"
 SUB = "<http://www.w3.org/2000/01/rdf-schema#subClassOf>"
+RS = "http://www.w3.org/2001/sw/DataAccess/tests/result-set#"
 SH, XSD = "http://www.w3.org/ns/shacl#", "http://www.w3.org/2001/XMLSchema#"
 RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 TYPE = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
@@ -27,7 +29,7 @@ def term(text: str) -> str:
     if text in names or text[0] in '_"':
         return names.get(text, text)
     prefix, colon, name = text.partition(":")
-    return f"<{ {'sh': SH, 'rdf': RDF_NS}[prefix] }{name}>".replace(" ", "") if colon else f"<urn:example:{text}>"
+    return f"<{ {'sh': SH, 'rdf': RDF_NS, 'rs': RS}[prefix] }{name}>".replace(" ", "") if colon else f"<urn:example:{text}>"
 
 
 def lines(text: str) -> str:
@@ -40,7 +42,7 @@ def lines(text: str) -> str:
 
 
 def document(case: str, name: str, media_type: str, content: str, **more) -> dict:
-    ending = {TURTLE: "ttl", TRIPLES: "nt", QUADS: "nq"}[media_type]
+    ending = {TURTLE: "ttl", TRIPLES: "nt", QUADS: "nq", QUERY: "rq", UPDATE: "ru", CSV: "csv"}[media_type]
     path = f"cases/{case}/{name}.{ending}"
     files[path] = content.encode()
     return {"name": name, "path": path, "media_type": media_type, "base": more.get("base"),
@@ -133,6 +135,80 @@ def results() -> None:
         check("evaluate-fails", profiles=nodes, data="test", expression=to("bad"), focus=None, scope=[])])
 
 
+def rows(columns: str, *cells: str) -> str:
+    """The facts of a result: a text for each row, with `column value` pairs."""
+    out = ["_:result type rs:ResultSet"] + [f'_:result rs:resultVariable "{name}"' for name in columns.split()]
+    for number, row in enumerate(cells, 1):
+        out += [f"_:result rs:solution _:row{number}", f'_:row{number} rs:index "{number}"^^<{XSD}integer>']
+        for name, value in zip(row.split()[::2], row.split()[1::2]):
+            cell = f"_:row{number}{name}"
+            out += [f"_:row{number} rs:binding {cell}", f'{cell} rs:variable "{name}"', f"{cell} rs:value {value}"]
+    return lines("\n".join(out))
+
+
+def statements() -> None:
+    """The cases with a query or an update."""
+    data = "Tom type Person\nTom name \"Tom\"\n_:x type Person\n_:x name \"Ann\""
+    start = "PREFIX : <urn:example:>\n"
+    about = {"dataset": [{"graph": None, "document": "people"}, {"graph": "urn:example:friends", "document": "friends"}],
+             "services": [], "requires": []}
+    form = {"form": "solutions", "ordered": False, "reduced": False, "calculated": []}
+    half = f'half "0.5"^^<{XSD}decimal>'
+    query = start + """SELECT ?person ?name ?friend (1 / 2 AS ?half) WHERE {
+  ?person a :Person ; :name ?name .
+  OPTIONAL { GRAPH :friends { ?person :knows ?friend } }
+} ORDER BY ?name
+"""
+    case("query-1", "People and their friends", [
+        document("query-1", "people", TRIPLES, lines(data)),
+        document("query-1", "friends", TRIPLES, lines("Tom knows _:x")),
+        document("query-1", "rows", QUERY, query),
+        document("query-1", "ask", QUERY, start + "ASK { :Tom :knows ?friend }\n"),
+        document("query-1", "graph", QUERY, start + "CONSTRUCT { ?p a :Agent ; :is [] } WHERE { ?p a :Person }\n"),
+        document("query-1", "service", QUERY,
+                 start + "SELECT * WHERE { SERVICE <urn:example:nobody> { ?s ?p ?o } }\n"),
+        document("query-1", "names", QUERY, start + "SELECT ?name ?person WHERE { ?person :name ?name }\n"),
+        document("query-1", "rows-result", TRIPLES,
+                 rows("person name friend half", f'person _:p name "Ann" {half}',
+                      f'person Tom name "Tom" friend _:f {half}'),
+                 derived_from=expected("solutions", "rows")),
+        document("query-1", "ask-result", TRIPLES, lines("_:result type rs:ResultSet\n_:result rs:boolean false"),
+                 derived_from=expected("solutions", "ask")),
+        document("query-1", "graph-result", TRIPLES, lines("Tom type Agent\nTom is _:a\n_:b type Agent\n_:b is _:c"),
+                 derived_from=expected("facts", "graph")),
+        document("query-1", "names-result", CSV, "name,person\r\nTom,urn:example:Tom\r\nAnn,_:a\r\n",
+                 derived_from=expected("solutions", "names")),
+        document("query-1", "names-rows", TRIPLES, rows("name person", 'name "Tom" person Tom', 'name "Ann" person _:a'),
+                 derived_from=expected("solutions", "names")),
+    ], [
+        check("query", id="rows", profiles=["sparql11-query"], query="rows", **about,
+              **{**form, "ordered": True, "calculated": ["half"]}, result="rows-result"),
+        check("query", id="ask", profiles=["sparql11-query"], query="ask", **about, **{**form, "form": "boolean"},
+              result="ask-result"),
+        check("query", id="graph", profiles=["sparql11-query"], query="graph", **about, **{**form, "form": "graph"},
+              result="graph-result"),
+        check("query-fails", profiles=["sparql11-query"], query="service", **about),
+        check("write-result", id="csv", profiles=["sparql11-query"], query="names", **about, **form,
+              result="names-result", write_as=CSV),
+        check("write-result", id="json", profiles=["sparql11-query"], query="names", **about, **form,
+              result="names-rows", write_as="application/sparql-results+json"),
+    ])
+    case("update-1", "Tom gets a friend", [
+        document("update-1", "people", TRIPLES, lines(data)),
+        document("update-1", "friends", TRIPLES, lines("Tom knows _:x")),
+        document("update-1", "insert", UPDATE, start + "INSERT DATA { GRAPH :friends { :Tom :knows :Tim } }\n"),
+        document("update-1", "create", UPDATE, start + "CREATE GRAPH :friends\n"),
+        document("update-1", "new-people", TRIPLES, lines(data), derived_from=expected("facts", "insert")),
+        document("update-1", "new-friends", TRIPLES, lines("Tom knows _:x\nTom knows Tim"),
+                 derived_from=expected("facts", "insert")),
+    ], [
+        check("update", profiles=["sparql11-update"], update="insert", **about,
+              result=[{"graph": None, "document": "new-people"},
+                      {"graph": "urn:example:friends", "document": "new-friends"}]),
+        check("update-fails", profiles=["sparql11-update"], update="create", **about),
+    ])
+
+
 def build() -> None:
     both = DIRECT + RDF
     chain = "Cat sub Animal\nTom type Cat"
@@ -194,6 +270,7 @@ def build() -> None:
          [document("syntax-2", "bad", TURTLE, "@prefix : <urn:example:> .\n:Tom :likes .\n")],
          [check("refuse", profiles=["rdf11-turtle"], document="bad")])
     results()
+    statements()
     index = {
         "format": 1,
         "suite": {"id": "example", "title": "Example suite of conformance-core",

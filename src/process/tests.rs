@@ -63,13 +63,14 @@ fn every_answer_in_the_document_is_read() {
                 "facts" => r#","contradiction":true"#,
                 "different" | "unsupported" | "failure" => r#","reason":"why""#,
                 "error" => r#","error":"limit","reason":"why""#,
+                "boolean" => r#","value":true"#,
                 _ => "",
             };
             for field in more
                 .split('"')
                 .skip(1)
                 .step_by(2)
-                .filter(|field| field.len() > 5)
+                .filter(|field| field.len() > 4)
             {
                 assert!(cells[3].contains(field), "{field} of {name}");
             }
@@ -89,7 +90,7 @@ fn every_answer_in_the_document_is_read() {
             count += 1;
         }
     }
-    assert_eq!(count, 20);
+    assert_eq!(count, 23);
 }
 
 #[test]
@@ -177,12 +178,17 @@ async fn each_task_has_the_fields_of_the_document() {
                 Task::Validation => fields(example(r#"{"id": 8, "#)),
                 Task::Derivation => fields(example(r#"{"id": 9, "#)),
                 Task::Evaluation => fields(example(r#"{"id": 10, "#)),
+                Task::Querying => fields(example(r#"{"id": 11, "#)),
+                Task::Updating => fields(example(r#"{"id": 12, "#)),
+                Task::ResultWriting => fields(example(r#"{"id": 13, "#)),
                 _ => old.clone(),
             };
             assert_eq!(fields(&line), expected, "{}", check.id);
             // The kind is the right answer, so the question can't tell it.
             assert!(!line.contains("fails"), "{line}");
-            assert!(!line.contains("ordered"), "{line}");
+            for hint in ["ordered", "reduced", "calculated", "form\""] {
+                assert!(!line.contains(hint), "{line}");
+            }
             seen.push(question.task());
             question.missing_imports = missing;
             let request = files.request(2, &question).await.unwrap();

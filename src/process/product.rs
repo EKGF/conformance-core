@@ -165,18 +165,21 @@ impl ProcessProduct {
         // An error or a given up question drops the session here, which stops
         // the process.
         let reply = session.ask(&request, self.max_facts).await?;
-        if !matches!(reply, Reply::Answer(_)) {
-            self.read_facts(&request.facts, facts).await?;
+        if !matches!(reply, Reply::Answer(_) | Reply::Boolean(_)) {
+            let written = reply == Reply::Written;
+            self.read_result(&request.facts, facts, written).await?;
         }
         Files::remove(&request.facts).await?;
         state.session = Some(session);
         Ok(reply)
     }
 
-    async fn read_facts(
+    /// Reads facts, or a file in the format that was asked for.
+    async fn read_result(
         &self,
         path: &std::path::Path,
         facts: &mut FactSink,
+        written: bool,
     ) -> Result<(), ProcessError> {
         let unusable =
             |error: std::io::Error| ProcessError::Facts(error.to_string());
@@ -184,7 +187,13 @@ impl ProcessProduct {
         if file.metadata().await.map_err(unusable)?.len() > self.max_facts {
             return Err(ProcessError::TooManyFacts { limit: self.max_facts });
         }
-        match facts.send_all(file).await {
+        let result = if written {
+            facts.send_written(file).await
+        } else {
+            facts.send_all(file).await
+        };
+        match result {
+            Err(SinkError::Source(error)) => Err(unusable(error)),
             Err(SinkError::Read(error)) => {
                 Err(ProcessError::Facts(error.to_string()))
             },

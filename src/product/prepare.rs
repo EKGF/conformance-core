@@ -2,7 +2,16 @@
 //! can read.
 
 use {
-    super::{Asked, FactSink, ImportedInput, Input, Question},
+    super::{
+        Asked,
+        FactSink,
+        GraphInput,
+        ImportedInput,
+        Input,
+        Question,
+        ServiceInput,
+        StatementInput,
+    },
     crate::{
         index::{
             Case,
@@ -11,7 +20,9 @@ use {
             Document,
             DocumentChoice,
             DocumentName,
+            GraphDocument,
             MediaType,
+            Statement,
         },
         profile::ProfileToken,
         rdf::ComparisonLimit,
@@ -145,7 +156,50 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
                     scope:      evaluation.scope.clone(),
                 }
             },
+            Q::Query { statement, .. } | Q::QueryFails { statement } => {
+                Asked::Querying(self.statement(statement)?)
+            },
+            Q::Update { statement, .. } | Q::UpdateFails { statement } => {
+                Asked::Updating(self.statement(statement)?)
+            },
+            Q::WriteResult { statement, write_as, .. } => {
+                Asked::ResultWriting {
+                    query:    self.statement(statement)?,
+                    write_as: write_as.clone(),
+                }
+            },
         })
+    }
+
+    fn statement(
+        &self,
+        statement: &Statement,
+    ) -> Result<StatementInput, String> {
+        let services = statement.services.iter().map(|service| {
+            Ok(ServiceInput {
+                endpoint: service.endpoint.clone(),
+                dataset:  self.dataset(&service.dataset)?,
+            })
+        });
+        Ok(StatementInput {
+            text:     self.exact(&statement.text)?,
+            dataset:  self.dataset(&statement.dataset)?,
+            services: services.collect::<Result<_, String>>()?,
+            requires: statement.requires.clone(),
+        })
+    }
+
+    fn dataset(
+        &self,
+        dataset: &[GraphDocument],
+    ) -> Result<Vec<GraphInput>, String> {
+        let graph = |graph: &GraphDocument| {
+            Ok(GraphInput {
+                graph:    graph.graph.clone(),
+                document: self.version(&graph.document)?,
+            })
+        };
+        dataset.iter().map(graph).collect()
     }
 
     /// The imports of the case. When an import leads back to the premise, it is

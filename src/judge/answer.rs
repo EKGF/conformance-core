@@ -43,6 +43,12 @@ pub enum Task {
     Derivation,
     /// Which nodes does the expression give?
     Evaluation,
+    /// What does the query give?
+    Querying,
+    /// What is in the dataset after the update?
+    Updating,
+    /// Write what the query gives in one of the formats for results.
+    ResultWriting,
 }
 
 impl CheckKind {
@@ -62,6 +68,9 @@ impl CheckKind {
             },
             Self::Derive | Self::DeriveFails => Task::Derivation,
             Self::Evaluate | Self::EvaluateFails => Task::Evaluation,
+            Self::Query | Self::QueryFails => Task::Querying,
+            Self::Update | Self::UpdateFails => Task::Updating,
+            Self::WriteResult => Task::ResultWriting,
         }
     }
 }
@@ -79,6 +88,9 @@ impl fmt::Display for Task {
             Self::Validation => "validation",
             Self::Derivation => "derivation",
             Self::Evaluation => "evaluation",
+            Self::Querying => "querying",
+            Self::Updating => "updating",
+            Self::ResultWriting => "result-writing",
         })
     }
 }
@@ -109,8 +121,8 @@ pub enum Answer {
     /// Sameness: the content differs, and how.
     Different(String),
     /// What the product sent is the expected result: for closure, reading,
-    /// writing, derivation and evaluation. The runner finds this out; a
-    /// product sends its facts or nodes.
+    /// writing, derivation, evaluation, querying, updating and result writing.
+    /// The runner finds this out; a product sends its facts, nodes or rows.
     ExpectedResult,
     /// The same tasks: what the product sent is another result, and how it
     /// differs. The runner finds this out too.
@@ -133,10 +145,13 @@ pub enum Answer {
         /// What the report says.
         conforms: bool,
     },
-    /// Validation, derivation, evaluation: the product decided that these
-    /// shapes, rules or this expression can't be used, and why. Any other
-    /// trouble is an [`Answer::Error`].
+    /// The product decided that these shapes, rules or this expression can't
+    /// be used, or that the query or update fails, and why. Any other trouble
+    /// is an [`Answer::Error`].
     Failure(String),
+    /// The runner can't find out whether the result is the right one, and why.
+    /// A product never gives this answer.
+    NotDecided(String),
     /// The product does not claim to do this, and why.
     Unsupported(String),
     /// The product stopped with an error.
@@ -160,6 +175,7 @@ impl Answer {
         match self {
             Self::ExpectedResult |
             Self::OtherResult(_) |
+            Self::NotDecided(_) |
             Self::ExpectedReport { .. } => {
                 Self::error(
                     ProductErrorKind::Internal,
@@ -192,6 +208,7 @@ impl fmt::Display for Answer {
             Self::DoesNotConform => f.write_str("the data doesn't conform"),
             Self::ExpectedReport { .. } => f.write_str("the expected report"),
             Self::Failure(why) => write!(f, "it can't be used: {why}"),
+            Self::NotDecided(why) => write!(f, "not decided: {why}"),
             Self::Unsupported(why) => write!(f, "not supported: {why}"),
             Self::Error(error) => write!(f, "error: {error}"),
             Self::Crash(what) => write!(f, "crash: {what}"),

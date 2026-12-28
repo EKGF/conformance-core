@@ -46,7 +46,7 @@ impl Case {
     pub fn is_expected(&self, name: &DocumentName) -> bool {
         self.checks
             .iter()
-            .filter_map(|check| check.question.expected())
+            .flat_map(|check| check.question.expected())
             .any(|(expected, _)| expected == name)
     }
 

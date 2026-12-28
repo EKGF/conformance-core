@@ -64,7 +64,7 @@ Every field must be there. A value that may be missing is `null`.
 | `derived_from` | null, or `document`, `part`, `tool` and `version` when the file is made from another document |
 
 `part` says which part of the other document the file holds. null is the whole document, in another syntax. The parts are
-`expected-report`, `expected-facts` and `expected-nodes`: they hold the right answer to a check. A question never has such a document,
+`expected-report`, `expected-facts`, `expected-nodes` and `expected-solutions`: they hold the right answer to a check. A question never has such a document,
 and it never stands for the document that it was made from.
 
 | Import | Value |
@@ -97,6 +97,11 @@ Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one),
 | `derive-fails` | `data`, `rules` | the product says that the rules can't be used |
 | `evaluate` | `data`, `expression`, `focus`, `scope`, `ordered`, `nodes` | the expression gives exactly these nodes |
 | `evaluate-fails` | `data`, `expression`, `focus`, `scope` | the product says that the expression can't be evaluated |
+| `query` | `query`, `dataset`, `services`, `requires`, `form`, `ordered`, `reduced`, `calculated`, `result` | the query gives this result |
+| `query-fails` | `query`, `dataset`, `services`, `requires` | the product says that the query fails |
+| `update` | `update`, `dataset`, `services`, `requires`, `result` | the update gives this dataset |
+| `update-fails` | `update`, `dataset`, `services`, `requires` | the product says that the update fails |
+| `write-result` | as `query`, and `write_as` | the product writes this result in the format |
 
 What some kinds ask exactly:
 
@@ -106,7 +111,7 @@ What some kinds ask exactly:
   is judged with its own imports. The documents are never merged. The label "member" holds when each of them is in the profile;
   "not-member" holds when at least one is not. Only documents that count are named, no alternatives.
 
-The kinds with a result, from `conforms` on, are made for SHACL. Their own fields:
+The kinds from `conforms` to `evaluate-fails` are made for SHACL. Their own fields:
 
 - `data`, `shapes` and `rules` name documents. Data and shapes can be the same document.
 - `disallowed_severities` is a list of IRIs: results of these severities make the data not conform. null means what the standard says.
@@ -120,14 +125,36 @@ The kinds with a result, from `conforms` on, are made for SHACL. Their own field
   graph also holds rules, and is there only if they are a document of their own. A list of nodes is one blank node with the nodes as values of `rdf:_1`,
   `rdf:_2` and so on. [How results are compared](reports.md) says what counts.
 
+The kinds from `query` on are made for SPARQL. A wrong query that must not be read at all has the kind `refuse`, not `query-fails`. Their own fields:
+
+- `query` and `update` name the document with the text.
+- `dataset` is a list of `graph` and `document`. `graph` is the name of the graph, or null for the default graph. A document with named graphs of its own
+  is a whole dataset, and its `graph` is null. More documents for one graph are merged, and their blank nodes stay apart. `FROM <x>` means
+  the graph `x` of this dataset.
+- `services` is a list of `endpoint`, the address after `SERVICE`, and the `dataset` that it asks.
+- `requires` is a list of IRIs: features that a product may leave out. A product without one of them may say that it doesn't support the check. A test of an
+  extension names the extension here.
+- `form` is `solutions`, `boolean` or `graph`: rows, yes or no, or the graph of `CONSTRUCT`.
+- `ordered` says whether the order of the rows counts. It never counts for columns. `reduced` is for `SELECT REDUCED`: a row may be there less often, but at
+  least once. Not both can be true.
+- `calculated` is a list of the columns whose values come from a calculation, without `?`. There a value may have another spelling, such as `2.0` for `2.00`.
+- `result` of an update is the whole dataset after it, as a list like `dataset`. A graph without facts doesn't count.
+- `result` of the other kinds names a document. A graph is N-Quads or N-Triples. Rows, or yes or no, are facts in the
+  [words of the W3C's tests](http://www.w3.org/2001/sw/DataAccess/tests/result-set#): one `rs:ResultSet` with `rs:resultVariable` for each column, and
+  an `rs:solution` for each row, or with `rs:boolean`. If the order counts, each row has a number as `rs:index`, and rows with the same number may change places.
+- `write_as` is the media type of the JSON, XML, CSV or TSV of query results. For CSV, `result` is a file in CSV, because CSV
+  doesn't say what kind of term a value is.
+
+[How results are compared](reports.md) says what counts.
+
 `recognized_datatypes` says which datatypes have a meaning in this check. Some semantics, such as `rdfs11`, leave that open, and the right
 answer depends on it.
 
-- null: the semantics has no such choice, or fixes the set itself, as in OWL 2 and SHACL. It is also null for each kind without a premise.
+- null: the semantics has no such choice, or fixes the set itself, as in OWL 2, SHACL and SPARQL. It is also null for each kind without a premise.
 - A list of IRIs: exactly these are recognized, besides those that the semantics always requires. An empty list means only the required ones.
 
 `corrected` is for a check with errata. It is the kind that is right, always the opposite of `kind`, or null when nobody can say. The opposite
-of `conforms` is `violates`; the other kinds with a result have none, so there it is always null.
+of `conforms` is `violates`; the kinds after these two have none, so there it is always null.
 Without errata it is null. The result of such a check is neither passed nor failed, but the report says whether the answer was the
 corrected one, so that a change of answer is seen.
 
@@ -137,7 +164,7 @@ A product gets the document that counts if it can read it, and otherwise the fir
 The premise is taken together with all `imports` of the case. So a case has only imports that every premise in it reaches, directly or through
 another import. If two premises import different documents, make two cases. An import can lead back to the premise: that adds nothing. The index
 doesn't say which document has which import statement. For the kinds with a result, the same holds for the shapes or the rules instead of the premise; import statements
-in the data don't count. For `evaluate`, it is the data. A `goal` has no imports, and for `member` and `not-member` a product looks at the import
+in the data don't count. For `evaluate`, it is the data. Queries and updates have no imports. A `goal` has no imports, and for `member` and `not-member` a product looks at the import
 statements of each document itself. No program checks this rule here, because the import statements can be in any format.
 
 A case can have a document in N-Triples or N-Quads that is `derived_from` another document. The runner then compares the facts that a
@@ -151,13 +178,16 @@ product read with that file, so that a product does not have to judge itself.
 - Every document, import and erratum that is named exists in the case or the index. Nothing is named twice in one list.
 - `recognized_datatypes` is sorted byte by byte, without repeats. Only a kind with a premise can have a list.
 - `disallowed_severities` is sorted in the same way, and `scope` by name.
-- An expected result is N-Quads or N-Triples. If it is a `part`, it is the right one. It can also be a file of its own, with
+- An expected result is N-Quads or N-Triples, or CSV for a result written in CSV. If it is a `part`, it is the right one. It can also be a file of its own, with
   `derived_from` null. It is in no question and no import of the case, whatever it is made from.
+- In `services`, `requires` and `calculated` nothing is there twice, and in a dataset no document twice for the same graph. A document in TriG has the
+  `graph` null.
+- Only rows can be `ordered`, `reduced` or `calculated`. A written result is never a graph, and in CSV and TSV it is never yes or no.
 - `corrected` needs an erratum.
 - A conversion is made from an original, not from another conversion.
 - An import has a `document` or a `reason`, never both and never neither.
 - No check asks about a document that is a `part`, and no import names one.
-- `errata`: `id`, `class` (`wrong-label`, `wrong-file` or `limit-of-syntax`), `reason` and `reference` (an IRI).
+- `errata`: `id`, `class` (`wrong-label`, `wrong-file`, `missing-input` or `limit-of-syntax`), `reason` and `reference` (an IRI).
 
 ## Changes
 

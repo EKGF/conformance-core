@@ -28,6 +28,7 @@ mod renaming_tests;
 #[cfg(test)]
 mod term_tests;
 
+pub(crate) use {chars::is_variable_name, reader::read_term};
 pub use {
     error::{ReadError, ReadErrorKind, TermError},
     fact_set::{Comparison, FactSet},

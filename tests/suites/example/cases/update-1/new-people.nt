@@ -1,0 +1,4 @@
+<urn:example:Tom> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Person> .
+<urn:example:Tom> <urn:example:name> "Tom" .
+_:x <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Person> .
+_:x <urn:example:name> "Ann" .

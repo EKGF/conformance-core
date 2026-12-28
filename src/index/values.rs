@@ -172,6 +172,17 @@ text_type! {
 }
 
 text_type! {
+    /// The name of a column in the result of a query: a variable of SPARQL,
+    /// without its `?` or `$`.
+    ColumnName, "column name",
+    rule: "letters, digits and '_', as the name of a variable in SPARQL",
+    pattern: "^[0-9A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}][0-9A-Z_a-z\\u00B7\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u203F\\u2040\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}]*$",
+    check: |text| crate::rdf::is_variable_name(text),
+    good: ["this", "1", "_", "aB", "größe", "a\u{B7}"],
+    bad: ["", "?x", "$this", "a-b", "a b", "a.b", "\u{B7}a"],
+}
+
+text_type! {
     /// The name of a character encoding, as an XML declaration writes it.
     Encoding, "encoding",
     rule: "a letter, and then letters, digits and . _ -",
@@ -250,6 +261,7 @@ mod tests {
         MediaType::check();
         Encoding::check();
         VariableName::check();
+        ColumnName::check();
         Sha256Digest::check();
         Date::check();
     }

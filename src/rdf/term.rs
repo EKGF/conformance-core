@@ -83,6 +83,14 @@ impl Fact {
         }
     }
 
+    /// The same fact with other labels for its blank nodes.
+    pub(crate) fn relabel(
+        &self,
+        label: &impl Fn(&BlankLabel) -> BlankLabel,
+    ) -> Self {
+        self.map(|term| term.relabel(label))
+    }
+
     /// The same fact in a named graph.
     #[must_use]
     pub fn in_graph(self, graph: impl Into<Term>) -> Self {
@@ -122,6 +130,19 @@ impl Term {
             Self::Blank(_) => true,
             Self::Iri(_) | Self::Literal(_) => false,
             Self::Triple(triple) => triple.terms().any(Self::has_blank),
+        }
+    }
+
+    pub(crate) fn relabel(
+        &self,
+        label: &impl Fn(&BlankLabel) -> BlankLabel,
+    ) -> Self {
+        match self {
+            Self::Blank(old) => Self::Blank(label(old)),
+            Self::Triple(triple) => {
+                triple.map(|term| term.relabel(label)).into()
+            },
+            Self::Iri(_) | Self::Literal(_) => self.clone(),
         }
     }
 

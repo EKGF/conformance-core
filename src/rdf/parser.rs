@@ -84,6 +84,16 @@ impl<'l> Parser<'l> {
         Ok(Some(Fact { subject, predicate, object, graph }))
     }
 
+    /// The one term in this line, and nothing else.
+    pub(super) fn only_term(mut self) -> Result<Term> {
+        let term = self.term(Place::Object, 0)?;
+        if self.rest.is_empty() {
+            Ok(term)
+        } else {
+            Err(self.expected("the end of the term"))
+        }
+    }
+
     fn space(&mut self) {
         self.rest = self.rest.trim_start_matches([' ', '\t']);
     }

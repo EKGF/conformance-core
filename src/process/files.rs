@@ -3,9 +3,17 @@
 use {
     super::{
         ProcessError,
-        message::{FileMessage, ImportMessage, OwnFields, Request},
+        message::{
+            AboutStatement,
+            FileMessage,
+            GraphMessage,
+            ImportMessage,
+            OwnFields,
+            Request,
+            ServiceMessage,
+        },
     },
-    crate::product::{Asked, Input, Question},
+    crate::product::{Asked, GraphInput, Input, Question, StatementInput},
     std::{
         collections::HashMap,
         path::{Path, PathBuf},
@@ -90,6 +98,19 @@ impl Files {
                     scope,
                 });
             },
+            Asked::Querying(query) => {
+                own = Some(self.query(query).await?);
+            },
+            Asked::ResultWriting { query, write_as: format } => {
+                own = Some(self.query(query).await?);
+                write_as = Some(format);
+            },
+            Asked::Updating(update) => {
+                own = Some(OwnFields::Update {
+                    update: self.file(&update.text).await?,
+                    about:  self.about(update).await?,
+                });
+            },
         }
         let mut imports = Vec::new();
         for import in &question.imports {
@@ -112,6 +133,48 @@ impl Files {
             missing_imports: &question.missing_imports,
             own,
         })
+    }
+
+    async fn query<'q>(
+        &mut self,
+        query: &'q StatementInput,
+    ) -> Result<OwnFields<'q>, ProcessError> {
+        Ok(OwnFields::Query {
+            query: self.file(&query.text).await?,
+            about: self.about(query).await?,
+        })
+    }
+
+    async fn about<'q>(
+        &mut self,
+        statement: &'q StatementInput,
+    ) -> Result<AboutStatement<'q>, ProcessError> {
+        let mut services = Vec::new();
+        for service in &statement.services {
+            services.push(ServiceMessage {
+                endpoint: &service.endpoint,
+                dataset:  self.dataset(&service.dataset).await?,
+            });
+        }
+        Ok(AboutStatement {
+            dataset: self.dataset(&statement.dataset).await?,
+            services,
+            requires: &statement.requires,
+        })
+    }
+
+    async fn dataset<'q>(
+        &mut self,
+        dataset: &'q [GraphInput],
+    ) -> Result<Vec<GraphMessage<'q>>, ProcessError> {
+        let mut graphs = Vec::new();
+        for graph in dataset {
+            graphs.push(GraphMessage {
+                graph:    graph.graph.as_ref(),
+                document: self.file(&graph.document).await?,
+            });
+        }
+        Ok(graphs)
     }
 
     async fn file<'q>(

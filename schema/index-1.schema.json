@@ -1731,6 +1731,570 @@
             "errata",
             "corrected"
           ]
+        },
+        {
+          "description": "The query gives this result.",
+          "type": "object",
+          "properties": {
+            "calculated": {
+              "description": "The columns whose values come from a calculation. There a number may have another spelling.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ColumnName"
+              }
+            },
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dataset": {
+              "description": "The dataset.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GraphDocument"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "form": {
+              "description": "What kind of result it is.",
+              "$ref": "#/$defs/ResultForm"
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "query"
+            },
+            "ordered": {
+              "description": "Whether the order of the rows counts.",
+              "type": "boolean"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "query": {
+              "description": "The query.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reduced": {
+              "description": "Whether a row may be there less often than expected, but at least once.",
+              "type": "boolean"
+            },
+            "requires": {
+              "description": "Features that a product may leave out, named by an address.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/IriText"
+              }
+            },
+            "result": {
+              "description": "The result.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "services": {
+              "description": "The endpoints of `SERVICE`, each with its data.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ServiceData"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "query",
+            "dataset",
+            "services",
+            "requires",
+            "form",
+            "ordered",
+            "reduced",
+            "calculated",
+            "result",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The query must fail.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dataset": {
+              "description": "The dataset.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GraphDocument"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "query-fails"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "query": {
+              "description": "The query.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "requires": {
+              "description": "Features that a product may leave out, named by an address.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/IriText"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "services": {
+              "description": "The endpoints of `SERVICE`, each with its data.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ServiceData"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "query",
+            "dataset",
+            "services",
+            "requires",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The update gives this dataset.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dataset": {
+              "description": "The dataset.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GraphDocument"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "update"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "requires": {
+              "description": "Features that a product may leave out, named by an address.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/IriText"
+              }
+            },
+            "result": {
+              "description": "The whole dataset after the update.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GraphDocument"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "services": {
+              "description": "The endpoints of `SERVICE`, each with its data.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ServiceData"
+              }
+            },
+            "update": {
+              "description": "The update.",
+              "$ref": "#/$defs/DocumentName"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "update",
+            "dataset",
+            "services",
+            "requires",
+            "result",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The update must fail.",
+          "type": "object",
+          "properties": {
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dataset": {
+              "description": "The dataset.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GraphDocument"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "update-fails"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "requires": {
+              "description": "Features that a product may leave out, named by an address.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/IriText"
+              }
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "services": {
+              "description": "The endpoints of `SERVICE`, each with its data.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ServiceData"
+              }
+            },
+            "update": {
+              "description": "The update.",
+              "$ref": "#/$defs/DocumentName"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "update",
+            "dataset",
+            "services",
+            "requires",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
+        },
+        {
+          "description": "The result of the query, written in a format, is this one.",
+          "type": "object",
+          "properties": {
+            "calculated": {
+              "description": "The columns whose values come from a calculation. There a number may have another spelling.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ColumnName"
+              }
+            },
+            "corrected": {
+              "description": "For a check with errata: the kind that is right, or null when nobody can say.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CheckKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dataset": {
+              "description": "The dataset.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GraphDocument"
+              }
+            },
+            "errata": {
+              "description": "Known mistakes in this check.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ErratumId"
+              }
+            },
+            "form": {
+              "description": "What kind of result it is: rows, or yes or no.",
+              "$ref": "#/$defs/ResultForm"
+            },
+            "id": {
+              "description": "The id of the check: the id of the case, a `/` and a name.",
+              "$ref": "#/$defs/CheckId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "write-result"
+            },
+            "ordered": {
+              "description": "Whether the order of the rows counts.",
+              "type": "boolean"
+            },
+            "profiles": {
+              "description": "The profiles that this check belongs to.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "query": {
+              "description": "The query.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "recognized_datatypes": {
+              "description": "Exactly these datatypes are recognized, besides those that the semantics always requires. Sorted. Null when the semantics has no such parameter or fixes the set itself, and for all kinds without a premise.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/IriText"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reduced": {
+              "description": "Whether a row may be there less often than expected, but at least once.",
+              "type": "boolean"
+            },
+            "requires": {
+              "description": "Features that a product may leave out, named by an address.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/IriText"
+              }
+            },
+            "result": {
+              "description": "The result: rows as facts, or for CSV a file in CSV.",
+              "$ref": "#/$defs/DocumentName"
+            },
+            "semantics": {
+              "description": "The semantics that it holds for. Empty when meaning plays no part.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProfileToken"
+              }
+            },
+            "services": {
+              "description": "The endpoints of `SERVICE`, each with its data.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ServiceData"
+              }
+            },
+            "write_as": {
+              "description": "The format to write: JSON, XML, CSV or TSV.",
+              "$ref": "#/$defs/MediaType"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "query",
+            "dataset",
+            "services",
+            "requires",
+            "form",
+            "ordered",
+            "reduced",
+            "calculated",
+            "result",
+            "write_as",
+            "profiles",
+            "semantics",
+            "recognized_datatypes",
+            "errata",
+            "corrected"
+          ]
         }
       ]
     },
@@ -1831,8 +2395,38 @@
           "description": "The expression can't be evaluated.",
           "type": "string",
           "const": "evaluate-fails"
+        },
+        {
+          "description": "The query gives exactly this result.",
+          "type": "string",
+          "const": "query"
+        },
+        {
+          "description": "The query must fail.",
+          "type": "string",
+          "const": "query-fails"
+        },
+        {
+          "description": "The update gives exactly this dataset.",
+          "type": "string",
+          "const": "update"
+        },
+        {
+          "description": "The update must fail.",
+          "type": "string",
+          "const": "update-fails"
+        },
+        {
+          "description": "The result of the query can be written in a format.",
+          "type": "string",
+          "const": "write-result"
         }
       ]
+    },
+    "ColumnName": {
+      "description": "letters, digits and '_', as the name of a variable in SPARQL",
+      "type": "string",
+      "pattern": "^[0-9A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}][0-9A-Z_a-z\\u00B7\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u203F\\u2040\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}]*$"
     },
     "Conversion": {
       "description": "How a document was made from another document of the same case.",
@@ -1962,6 +2556,11 @@
           "description": "The nodes that are expected.",
           "type": "string",
           "const": "expected-nodes"
+        },
+        {
+          "description": "The rows that are expected, or the yes or no.",
+          "type": "string",
+          "const": "expected-solutions"
         }
       ]
     },
@@ -2013,6 +2612,11 @@
           "const": "wrong-file"
         },
         {
+          "description": "The question isn't complete: the source doesn't have a file that the answer depends on.",
+          "type": "string",
+          "const": "missing-input"
+        },
+        {
           "description": "The syntax can't express what the check asks for.",
           "type": "string",
           "const": "limit-of-syntax"
@@ -2032,6 +2636,32 @@
     "FormatVersion": {
       "description": "The version of this format.",
       "const": 1
+    },
+    "GraphDocument": {
+      "description": "A document that is a graph of a dataset, or a whole dataset.",
+      "type": "object",
+      "properties": {
+        "document": {
+          "description": "The document. More documents for one graph are merged, and their blank nodes stay apart.",
+          "$ref": "#/$defs/DocumentName"
+        },
+        "graph": {
+          "description": "The name of the graph. Null for the default graph, and for a document with named graphs of its own.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IriText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "graph",
+        "document"
+      ]
     },
     "Import": {
       "description": "A document that other documents of the case import by its IRI.",
@@ -2133,6 +2763,26 @@
       "type": "string",
       "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$"
     },
+    "ResultForm": {
+      "description": "What kind of result a query gives.",
+      "oneOf": [
+        {
+          "description": "Rows, from `SELECT`.",
+          "type": "string",
+          "const": "solutions"
+        },
+        {
+          "description": "Yes or no, from `ASK`.",
+          "type": "string",
+          "const": "boolean"
+        },
+        {
+          "description": "A graph, from `CONSTRUCT`.",
+          "type": "string",
+          "const": "graph"
+        }
+      ]
+    },
     "ScopeVariable": {
       "description": "A variable that has a value before the evaluation starts.",
       "type": "object",
@@ -2150,6 +2800,28 @@
       "required": [
         "name",
         "value"
+      ]
+    },
+    "ServiceData": {
+      "description": "The data that an endpoint of `SERVICE` has.",
+      "type": "object",
+      "properties": {
+        "dataset": {
+          "description": "The dataset that the endpoint asks.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphDocument"
+          }
+        },
+        "endpoint": {
+          "description": "The address in the query.",
+          "$ref": "#/$defs/IriText"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "dataset"
       ]
     },
     "Sha256Digest": {

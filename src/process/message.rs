@@ -71,7 +71,7 @@ pub(super) struct Request<'q> {
     pub(super) write_as:             Option<&'q MediaType>,
     pub(super) member_of:            Option<&'q ProfileToken>,
     pub(super) imports:              Vec<ImportMessage<'q>>,
-    /// Where the process writes facts, a report or nodes.
+    /// Where the process writes facts or another result.
     pub(super) facts:                PathBuf,
     /// Only there when the suite misses an import.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
@@ -101,6 +101,39 @@ pub(super) enum OwnFields<'q> {
         focus:      Option<&'q Pointer>,
         scope:      &'q [ScopeVariable],
     },
+    /// For a query, also when its result is written in a format.
+    Query {
+        query: FileMessage<'q>,
+        #[serde(flatten)]
+        about: AboutStatement<'q>,
+    },
+    Update {
+        update: FileMessage<'q>,
+        #[serde(flatten)]
+        about:  AboutStatement<'q>,
+    },
+}
+
+/// What a query or an update works on.
+#[derive(Debug, Serialize)]
+pub(super) struct AboutStatement<'q> {
+    pub(super) dataset:  Vec<GraphMessage<'q>>,
+    pub(super) services: Vec<ServiceMessage<'q>>,
+    pub(super) requires: &'q [IriText],
+}
+
+/// A graph of a dataset.
+#[derive(Debug, Serialize)]
+pub(super) struct GraphMessage<'q> {
+    pub(super) graph:    Option<&'q IriText>,
+    pub(super) document: FileMessage<'q>,
+}
+
+/// An endpoint with its data.
+#[derive(Debug, Serialize)]
+pub(super) struct ServiceMessage<'q> {
+    pub(super) endpoint: &'q IriText,
+    pub(super) dataset:  Vec<GraphMessage<'q>>,
 }
 
 /// A document of a question.
@@ -131,6 +164,9 @@ pub(super) struct AnswerMessage {
     reason:        Option<String>,
     #[serde(default)]
     error:         Option<ErrorName>,
+    /// Yes or no, for `boolean`.
+    #[serde(default)]
+    value:         Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -151,6 +187,9 @@ enum AnswerName {
     Facts,
     Report,
     Nodes,
+    Solutions,
+    Boolean,
+    Result,
     Conforms,
     DoesNotConform,
     Failure,
@@ -190,6 +229,9 @@ impl AnswerMessage {
 
     fn into_reply(self) -> Option<Reply> {
         use AnswerName as N;
+        if self.value.is_some() != (self.answer == N::Boolean) {
+            return None;
+        }
         let reason = self.reason.map(|reason| shorten(&reason));
         // Each answer has exactly the fields that belong to it.
         Some(Reply::Answer(
@@ -204,6 +246,13 @@ impl AnswerMessage {
                 },
                 (N::Report, None, None, None) => return Some(Reply::Report),
                 (N::Nodes, None, None, None) => return Some(Reply::Nodes),
+                (N::Solutions, None, None, None) => {
+                    return Some(Reply::Solutions);
+                },
+                (N::Boolean, None, None, None) => {
+                    return self.value.map(Reply::Boolean);
+                },
+                (N::Result, None, None, None) => return Some(Reply::Written),
                 (N::Conforms, None, None, None) => Answer::Conforms,
                 (N::DoesNotConform, None, None, None) => Answer::DoesNotConform,
                 (N::Failure, None, Some(reason), None) => {

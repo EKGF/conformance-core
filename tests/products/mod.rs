@@ -7,6 +7,11 @@
     reason = "these products have nothing to wait for"
 )]
 
+mod copy;
+mod statements;
+
+#[allow(unused_imports, reason = "only some tests damage the suite")]
+pub use copy::copy_example;
 use {
     conformance_core::{
         Arguments,
@@ -26,7 +31,7 @@ use {
         runner::Selection,
         suite::Suite,
     },
-    std::{fs, path::Path},
+    std::fs,
     tokio::io::AsyncReadExt,
 };
 
@@ -57,11 +62,18 @@ pub fn result_selections(suite: &Suite) -> [Selection; 3] {
     .map(|profile| Selection::new(suite, profile.parse().unwrap()))
 }
 
+/// The selections with a query or an update.
+pub fn statement_selections(suite: &Suite) -> [Selection; 2] {
+    ["sparql11-query", "sparql11-update"]
+        .map(|profile| Selection::new(suite, profile.parse().unwrap()))
+}
+
 /// All selections of the example suite, one after the other.
 pub fn every_selection(suite: &Suite) -> Vec<Selection> {
     selections(suite)
         .into_iter()
         .chain(result_selections(suite))
+        .chain(statement_selections(suite))
         .collect()
 }
 
@@ -91,11 +103,16 @@ impl Product for Nothing {
                 facts.send_all(CONFORMS.as_bytes()).await.unwrap();
                 Reply::Report
             },
-            Task::Derivation => Reply::Facts { contradiction: false },
             Task::Evaluation => Reply::Nodes,
-            Task::Consistency | Task::Entailment | Task::Reading => {
-                Reply::Facts { contradiction: false }
+            Task::Querying => {
+                facts.send_columns([""; 0]).await.unwrap();
+                Reply::Solutions
             },
+            Task::Consistency |
+            Task::Entailment |
+            Task::Reading |
+            Task::Derivation |
+            Task::Updating => Reply::Facts { contradiction: false },
             other => Answer::Unsupported(format!("no {other}")).into(),
         }
     }
@@ -236,10 +253,21 @@ impl Product for Table {
     fn identity(&self) -> Option<ProductIdentity> { Some(identity("table")) }
 
     fn reads(&self, media_type: &MediaType) -> bool {
-        ["text/turtle", "application/n-triples"].contains(&media_type.as_str())
+        [
+            "text/turtle",
+            "application/n-triples",
+            "application/sparql-query",
+            "application/sparql-update",
+        ]
+        .contains(&media_type.as_str())
     }
 
     async fn answer(&self, question: &Question, facts: &mut FactSink) -> Reply {
+        if let Task::Querying | Task::Updating | Task::ResultWriting =
+            question.task()
+        {
+            return statements::answer(question, facts).await;
+        }
         let (first, second) = match &question.asked {
             Asked::Consistency { premise } | Asked::Closure { premise } => {
                 (premise, None)
@@ -340,24 +368,6 @@ impl Product for Troubled {
             },
         }
     }
-}
-
-/// A copy of the example suite, to damage.
-pub fn copy_example() -> tempfile::TempDir {
-    fn copy(from: &Path, to: &Path) {
-        fs::create_dir_all(to).unwrap();
-        for entry in fs::read_dir(from).unwrap().map(Result::unwrap) {
-            let target = to.join(entry.file_name());
-            if entry.file_type().unwrap().is_dir() {
-                copy(&entry.path(), &target);
-            } else {
-                fs::copy(entry.path(), target).unwrap();
-            }
-        }
-    }
-    let folder = tempfile::tempdir().unwrap();
-    copy(Path::new("tests/suites/example"), folder.path());
-    folder
 }
 
 pub fn arguments(more: &[&str]) -> Arguments {

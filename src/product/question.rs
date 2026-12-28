@@ -1,7 +1,7 @@
 //! The question that a product gets.
 
 use {
-    super::{ImportedInput, Input},
+    super::{ImportedInput, Input, StatementInput},
     crate::{
         index::{
             Check,
@@ -121,6 +121,18 @@ pub enum Asked {
         /// The variables that have a value.
         scope:      Vec<ScopeVariable>,
     },
+    /// What does the query give?
+    Querying(StatementInput),
+    /// What is in the dataset after the update? Send all its facts, also those
+    /// that were there before.
+    Updating(StatementInput),
+    /// Ask the query and write its result in a format.
+    ResultWriting {
+        /// The query.
+        query:    StatementInput,
+        /// The format: JSON, XML, CSV or TSV.
+        write_as: MediaType,
+    },
 }
 
 impl Question {
@@ -138,6 +150,9 @@ impl Question {
             Asked::Validation { .. } => Task::Validation,
             Asked::Derivation { .. } => Task::Derivation,
             Asked::Evaluation { .. } => Task::Evaluation,
+            Asked::Querying(_) => Task::Querying,
+            Asked::Updating(_) => Task::Updating,
+            Asked::ResultWriting { .. } => Task::ResultWriting,
         }
     }
 
@@ -191,6 +206,9 @@ impl Question {
                 }
             },
             Asked::Evaluation { data, .. } => vec![data],
+            Asked::Querying(statement) |
+            Asked::Updating(statement) |
+            Asked::ResultWriting { query: statement, .. } => statement.inputs(),
         }
     }
 }

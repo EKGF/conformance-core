@@ -6,6 +6,7 @@
 
 mod case;
 mod check;
+mod check_from_record;
 mod check_record;
 mod check_writer;
 mod document;
@@ -16,6 +17,8 @@ mod file;
 mod format;
 mod kind;
 mod nullable;
+mod statement;
+mod statement_rules;
 mod suite_info;
 mod validate;
 mod values;
@@ -34,11 +37,19 @@ pub use {
     file::Index,
     format::FormatVersion,
     kind::CheckKind,
+    statement::{
+        ExpectedAnswer,
+        GraphDocument,
+        ResultForm,
+        ServiceData,
+        Statement,
+    },
     suite_info::{Archive, SuiteInfo},
     values::{
         CaseId,
         CaseName,
         CheckId,
+        ColumnName,
         Date,
         DocumentName,
         Encoding,

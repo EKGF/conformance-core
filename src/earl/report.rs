@@ -154,9 +154,9 @@ const fn outcome(record: &Record) -> &'static str {
         Some(Grade::Passed | Grade::PassedNothingFound) => "passed",
         Some(Grade::Failed(_)) => "failed",
         Some(Grade::Unsupported) => "inapplicable",
-        // The check or the suite is wrong, so nothing is known about the
-        // product.
-        Some(Grade::Erratum(_)) | None => "cantTell",
+        // The check or the suite is wrong, or the result can't be compared. So
+        // nothing is known about the product.
+        Some(Grade::Erratum(_) | Grade::NotDecided) | None => "cantTell",
     }
 }
 
@@ -172,7 +172,9 @@ fn notes(record: &Record) -> Vec<String> {
         // it.
         CheckResult::Graded { grade, answer, .. } => {
             notes.push(match answer {
-                Answer::Unsupported(why) => format!("{grade}: {why}"),
+                Answer::Unsupported(why) | Answer::NotDecided(why) => {
+                    format!("{grade}: {why}")
+                },
                 Answer::Error(error) => format!("{grade}: {}", error.message),
                 _ => grade.to_string(),
             });
@@ -191,6 +193,7 @@ fn notes(record: &Record) -> Vec<String> {
             .map(|reason| format!("known failure: {reason}")),
     );
     notes.extend(record.unchecked_note());
+    notes.extend(record.spelling_note());
     let versions = record.versions.iter();
     notes.extend(versions.map(|name| {
         format!("read from another version of the document: {name}")

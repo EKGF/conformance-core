@@ -19,17 +19,14 @@ async fn an_expected_result_is_never_in_a_question_of_any_kind() {
             let id = check.id.as_str();
             let mut hidden: Vec<DocumentName> = Vec::new();
             let (_folder, suite) = changed(case.id.as_str(), |case| {
-                let checks = case.checks.iter();
-                hidden = checks
-                    .filter_map(|check| {
-                        match &check.question {
-                            CheckQuestion::Closure { goal, .. } => {
-                                Some(goal.normative.clone())
-                            },
-                            other => other.expected().map(|(n, _)| n.clone()),
-                        }
-                    })
-                    .collect();
+                for check in &case.checks {
+                    let expected = check.question.expected().into_iter();
+                    hidden.extend(expected.map(|(name, _)| name.clone()));
+                    if let CheckQuestion::Closure { goal, .. } = &check.question
+                    {
+                        hidden.push(goal.normative.clone());
+                    }
+                }
                 let checks = case.checks.iter();
                 let asked = checks
                     .filter(|check| check.id.as_str() == id)
@@ -47,7 +44,10 @@ async fn an_expected_result_is_never_in_a_question_of_any_kind() {
                             tool:     "x".to_owned(),
                             version:  "1".to_owned(),
                         });
-                        document.media_type = QUADS.parse().unwrap();
+                        // A result in CSV has no other syntax.
+                        if document.media_type.as_str() != "text/csv" {
+                            document.media_type = QUADS.parse().unwrap();
+                        }
                     } else {
                         document.derived_from = None;
                     }
@@ -57,7 +57,13 @@ async fn an_expected_result_is_never_in_a_question_of_any_kind() {
             let limit = ComparisonLimit::default();
             let blind = prepared_from(&suite, id, &[QUADS], limit).await;
             assert!(matches!(blind, Prepared::Unreadable(_)), "{id}");
-            let all = [QUADS, TRIPLES, "text/turtle"];
+            let all = [
+                QUADS,
+                TRIPLES,
+                "text/turtle",
+                "application/sparql-query",
+                "application/sparql-update",
+            ];
             let prepared = prepared_from(&suite, id, &all, limit).await;
             let Prepared::Ask(question, _) = prepared else {
                 panic!("{id} has no question")

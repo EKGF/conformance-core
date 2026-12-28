@@ -34,6 +34,7 @@ struct Row {
     unsupported:   usize,
     as_corrected:  usize,
     other_erratum: usize,
+    /// The suite is damaged, or the result can't be compared.
     not_judged:    usize,
 }
 
@@ -60,6 +61,7 @@ impl<'r> Summary<'r> {
                         },
                         Grade::Failed(_) => &mut row.failed,
                         Grade::Unsupported => &mut row.unsupported,
+                        Grade::NotDecided => &mut row.not_judged,
                         Grade::Erratum(ErratumAnswer::AsCorrected) => {
                             &mut row.as_corrected
                         },
@@ -142,6 +144,14 @@ impl Display for Summary<'_> {
                 row.not_judged
             )?;
         }
+        self.notes(f, conformance)
+    }
+}
+
+impl Summary<'_> {
+    /// What the columns mean, and what a person must know besides them.
+    fn notes(&self, f: &mut Formatter<'_>, conformance: bool) -> fmt::Result {
+        let records = &self.result.records;
         writeln!(
             f,
             "nothing found: passed, but a product that does nothing passes \
@@ -154,8 +164,7 @@ impl Display for Summary<'_> {
                  right, but not the report"
             )?;
         }
-        let unchecked = result
-            .records
+        let unchecked = records
             .iter()
             .filter(|record| record.unchecked.is_some())
             .count();
@@ -165,6 +174,26 @@ impl Display for Summary<'_> {
                 "identity of the blank nodes not checked: {unchecked} of the \
                  passed checks, because the product did not give the input \
                  back as it is in the suite"
+            )?;
+        }
+        let spelled = records.iter().filter(|r| r.other_spelling).count();
+        if spelled > 0 {
+            writeln!(
+                f,
+                "another spelling: {spelled} of the passed checks have a \
+                 calculated value with another spelling than expected"
+            )?;
+        }
+        let undecided = records
+            .iter()
+            .filter(|r| r.result.grade() == Some(Grade::NotDecided))
+            .count();
+        if undecided > 0 {
+            writeln!(
+                f,
+                "not decided: {undecided} of the checks that are not judged. \
+                 Nobody can say whether the result is right, because matching \
+                 its blank nodes takes too many steps"
             )?;
         }
         writeln!(

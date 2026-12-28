@@ -2,7 +2,14 @@
 //! gives.
 
 use {
-    super::{Check, CheckQuestion, DocumentChoice, Evaluation},
+    super::{
+        Check,
+        CheckQuestion,
+        DocumentChoice,
+        Evaluation,
+        ExpectedAnswer,
+        Statement,
+    },
     serde::{Serialize, Serializer, ser::SerializeMap},
 };
 
@@ -64,7 +71,7 @@ impl CheckQuestion {
                     "disallowed_severities",
                     disallowed_severities,
                 )?;
-                self.expected().map_or(Ok(()), |(report, _)| {
+                self.expected().into_iter().try_for_each(|(report, _)| {
                     out.serialize_entry("report", report)
                 })
             },
@@ -72,7 +79,7 @@ impl CheckQuestion {
             Self::DeriveFails { data, rules } => {
                 out.serialize_entry("data", data)?;
                 out.serialize_entry("rules", rules)?;
-                self.expected().map_or(Ok(()), |(facts, _)| {
+                self.expected().into_iter().try_for_each(|(facts, _)| {
                     out.serialize_entry("facts", facts)
                 })
             },
@@ -82,6 +89,21 @@ impl CheckQuestion {
                 out.serialize_entry("nodes", nodes)
             },
             Self::EvaluateFails { evaluation } => evaluation.write(out),
+            Self::Query { statement, expected } => {
+                statement.write("query", out)?;
+                expected.write(out)
+            },
+            Self::QueryFails { statement } => statement.write("query", out),
+            Self::Update { statement, result } => {
+                statement.write("update", out)?;
+                out.serialize_entry("result", result)
+            },
+            Self::UpdateFails { statement } => statement.write("update", out),
+            Self::WriteResult { statement, expected, write_as } => {
+                statement.write("query", out)?;
+                expected.write(out)?;
+                out.serialize_entry("write_as", write_as)
+            },
         }
     }
 }
@@ -106,5 +128,28 @@ impl Evaluation {
         out.serialize_entry("expression", &self.expression)?;
         out.serialize_entry("focus", &self.focus)?;
         out.serialize_entry("scope", &self.scope)
+    }
+}
+
+impl Statement {
+    fn write<M: SerializeMap>(
+        &self,
+        name: &str,
+        out: &mut M,
+    ) -> Result<(), M::Error> {
+        out.serialize_entry(name, &self.text)?;
+        out.serialize_entry("dataset", &self.dataset)?;
+        out.serialize_entry("services", &self.services)?;
+        out.serialize_entry("requires", &self.requires)
+    }
+}
+
+impl ExpectedAnswer {
+    fn write<M: SerializeMap>(&self, out: &mut M) -> Result<(), M::Error> {
+        out.serialize_entry("form", &self.form)?;
+        out.serialize_entry("ordered", &self.ordered)?;
+        out.serialize_entry("reduced", &self.reduced)?;
+        out.serialize_entry("calculated", &self.calculated)?;
+        out.serialize_entry("result", &self.result)
     }
 }

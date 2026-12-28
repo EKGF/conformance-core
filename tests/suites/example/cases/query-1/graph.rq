@@ -1,0 +1,2 @@
+PREFIX : <urn:example:>
+CONSTRUCT { ?p a :Agent ; :is [] } WHERE { ?p a :Person }

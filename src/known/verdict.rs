@@ -21,7 +21,10 @@ impl Verdict {
                 Grade::Unsupported | Grade::Erratum(_) => {
                     Self::Noted(grade.to_string())
                 },
-                Grade::Failed(_) => Self::Bad(grade.to_string()),
+                // Nobody chose this, so it must not go by unseen.
+                Grade::Failed(_) | Grade::NotDecided => {
+                    Self::Bad(grade.to_string())
+                },
             };
         };
         match grade {

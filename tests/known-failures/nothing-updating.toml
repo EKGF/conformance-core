@@ -1,0 +1,9 @@
+[[failure]]
+check = "update-1/update"
+result = "wrong-answer"
+reason = "It keeps no facts."
+
+[[failure]]
+check = "update-1/update-fails"
+result = "wrong-answer"
+reason = "It accepts all updates."

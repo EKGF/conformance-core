@@ -10,7 +10,10 @@ use {
             DocumentChoice,
             DocumentName,
             Evaluation,
+            ExpectedAnswer,
             Pointer,
+            ResultForm,
+            Statement,
         },
         profile::ProfileToken,
     },
@@ -20,70 +23,78 @@ use {
 /// Each answer with a letter for each kind, in the order of `CheckKind::ALL`:
 /// consistent, inconsistent, entails, not-entails, closure, read, refuse, same,
 /// write, member, not-member, conforms, violates, validate-fails, derive,
-/// derive-fails, evaluate, evaluate-fails.
+/// derive-fails, evaluate, evaluate-fails, query, query-fails, update,
+/// update-fails, write-result.
 ///
 /// P passed, n passed with nothing found, W wrong answer, N nothing found, -
 /// answer to another question, C conformance only.
 fn table() -> Vec<(Answer, &'static str)> {
     vec![
-        (Answer::Consistent, "PW----------------"),
-        (Answer::Inconsistent, "WP----------------"),
-        (Answer::NoneFound, "nN----------------"),
-        (Answer::Proved, "--PW--------------"),
-        (Answer::Refuted, "--WP--------------"),
-        (Answer::NotDerived, "--Nn--------------"),
-        (Answer::Accepted, "-----PW-----------"),
-        (Answer::Refused, "-----WP-----------"),
-        (Answer::Same, "-------P----------"),
+        (Answer::Consistent, "PW---------------------"),
+        (Answer::Inconsistent, "WP---------------------"),
+        (Answer::NoneFound, "nN---------------------"),
+        (Answer::Proved, "--PW-------------------"),
+        (Answer::Refuted, "--WP-------------------"),
+        (Answer::NotDerived, "--Nn-------------------"),
+        (Answer::Accepted, "-----PW----------------"),
+        (Answer::Refused, "-----WP----------------"),
+        (Answer::Same, "-------P---------------"),
         (
             Answer::Different(String::new()),
-            "-------W----------",
+            "-------W---------------",
         ),
-        (Answer::ExpectedResult, "----PPW-P-----PWPW"),
+        (Answer::ExpectedResult, "----PPW-P-----PWPWPWPWP"),
         (
             Answer::OtherResult(String::new()),
-            "----WWW-W-----WWWW",
+            "----WWW-W-----WWWWWWWWW",
         ),
-        (Answer::Member, "---------PW-------"),
-        (Answer::NotMember, "---------WP-------"),
-        (Answer::Conforms, "-----------CWW----"),
-        (Answer::DoesNotConform, "-----------WCW----"),
+        (Answer::Member, "---------PW------------"),
+        (Answer::NotMember, "---------WP------------"),
+        (Answer::Conforms, "-----------CWW---------"),
+        (Answer::DoesNotConform, "-----------WCW---------"),
         (
             Answer::ExpectedReport { conforms: true },
-            "-----------PWW----",
+            "-----------PWW---------",
         ),
         (
             Answer::ExpectedReport { conforms: false },
-            "-----------WPW----",
+            "-----------WPW---------",
         ),
         (
             Answer::Failure(String::new()),
-            "-----------WWPWPWP",
+            "-----------WWPWPWPWPWPW",
         ),
         (
             Answer::Unsupported(String::new()),
-            "uuuuuuuuuuuuuuuuuu",
+            "uuuuuuuuuuuuuuuuuuuuuuu",
+        ),
+        (
+            Answer::NotDecided(String::new()),
+            "~~~~~~~~~~~~~~~~~~~~~~~",
         ),
         (
             Answer::error(ProductErrorKind::Syntax, ""),
-            "ssssssssssssssssss",
+            "sssssssssssssssssssssss",
         ),
         (
             Answer::error(ProductErrorKind::Limit, ""),
-            "llllllllllllllllll",
+            "lllllllllllllllllllllll",
         ),
         (
             Answer::error(ProductErrorKind::Internal, ""),
-            "iiiiiiiiiiiiiiiiii",
+            "iiiiiiiiiiiiiiiiiiiiiii",
         ),
         (
             Answer::error(ProductErrorKind::Protocol, ""),
-            "pppppppppppppppppp",
+            "ppppppppppppppppppppppp",
         ),
-        (Answer::Crash(String::new()), "cccccccccccccccccc"),
+        (
+            Answer::Crash(String::new()),
+            "ccccccccccccccccccccccc",
+        ),
         (
             Answer::TimeLimit(Duration::ZERO),
-            "tttttttttttttttttt",
+            "ttttttttttttttttttttttt",
         ),
     ]
 }
@@ -93,6 +104,7 @@ const fn letter(grade: Grade) -> char {
         Grade::Passed => 'P',
         Grade::PassedNothingFound => 'n',
         Grade::Unsupported => 'u',
+        Grade::NotDecided => '~',
         Grade::Failed(Failure::WrongAnswer) => 'W',
         Grade::Failed(Failure::NothingFound) => 'N',
         Grade::Failed(Failure::ConformanceOnly) => 'C',
@@ -215,6 +227,39 @@ fn result_question(kind: CheckKind) -> CheckQuestion {
             }
         },
         CheckKind::EvaluateFails => CheckQuestion::EvaluateFails { evaluation },
+        _ => statement_question(kind),
+    }
+}
+
+/// The question of a kind that is about a query or an update.
+fn statement_question(kind: CheckKind) -> CheckQuestion {
+    let statement = Statement {
+        text:     document(),
+        dataset:  Vec::new(),
+        services: Vec::new(),
+        requires: Vec::new(),
+    };
+    let expected = ExpectedAnswer {
+        form:       ResultForm::Solutions,
+        ordered:    false,
+        reduced:    false,
+        calculated: Vec::new(),
+        result:     document(),
+    };
+    match kind {
+        CheckKind::Query => CheckQuestion::Query { statement, expected },
+        CheckKind::QueryFails => CheckQuestion::QueryFails { statement },
+        CheckKind::Update => {
+            CheckQuestion::Update { statement, result: Vec::new() }
+        },
+        CheckKind::UpdateFails => CheckQuestion::UpdateFails { statement },
+        CheckKind::WriteResult => {
+            CheckQuestion::WriteResult {
+                statement,
+                expected,
+                write_as: "text/csv".parse().unwrap(),
+            }
+        },
         other => panic!("no question for {other}"),
     }
 }
@@ -251,10 +296,10 @@ fn an_erratum_without_a_correction_never_passes_or_fails() {
     for (answer, _) in table() {
         for kind in CheckKind::ALL {
             let grade = letter(check(kind, true, None).grade(&answer));
-            let expected = if matches!(answer, Answer::Unsupported(_)) {
-                'u'
-            } else {
-                '?'
+            let expected = match answer {
+                Answer::Unsupported(_) => 'u',
+                Answer::NotDecided(_) => '~',
+                _ => '?',
             };
             assert_eq!(grade, expected, "{kind} {answer:?}");
         }
@@ -275,6 +320,7 @@ fn an_erratum_with_a_correction_says_whether_the_answer_is_as_corrected() {
             let expected = match row.as_bytes()[column] {
                 b'P' | b'n' | b'C' => 'A',
                 b'u' => 'u',
+                b'~' => '~',
                 _ => 'O',
             };
             let grade = letter(check(kind, true, Some(right)).grade(&answer));

@@ -1,0 +1,2 @@
+<urn:example:Tom> <urn:example:knows> _:x .
+<urn:example:Tom> <urn:example:knows> <urn:example:Tim> .

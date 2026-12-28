@@ -1,0 +1,19 @@
+[[failure]]
+check = "query-1/rows"
+result = "wrong-answer"
+reason = "It finds no rows."
+
+[[failure]]
+check = "query-1/ask"
+result = "wrong-answer"
+reason = "It never says yes or no."
+
+[[failure]]
+check = "query-1/graph"
+result = "wrong-answer"
+reason = "It makes no graph."
+
+[[failure]]
+check = "query-1/query-fails"
+result = "wrong-answer"
+reason = "It accepts all queries."
