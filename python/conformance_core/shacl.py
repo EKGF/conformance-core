@@ -6,14 +6,14 @@ product brings RDFLib; nothing else in this package needs it.
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
-from typing import ClassVar, TypeAlias
+from typing import ClassVar
 
-import rdflib
-from rdflib import BNode, Dataset, Graph, Literal, URIRef
+from rdflib import BNode, Graph, URIRef
 from rdflib.namespace import RDF
 from rdflib.term import Node
 
-from .answers import Answer, AnyAnswer, ErrorKind, Facts, Failure, Nodes, ProductError, Report
+from .answers import Answer, AnyAnswer, Facts, Nodes, Report
+from .graphs import TermWriter, Triple, failure, read_into, triples
 from .messages import Task
 from .questions import (
     DerivationQuestion,
@@ -26,8 +26,6 @@ from .questions import (
     ValidationQuestion,
 )
 from .worker import Worker
-
-Triple: TypeAlias = tuple[Node, Node, Node]
 
 DATA = URIRef("urn:conformance:data")
 """The graph with the data that was read."""
@@ -91,16 +89,9 @@ class ShaclWorker(Worker):
 
     def read(self, document: Document) -> Graph:
         """Read a document. Literals stay as they are written: `"01"` does not become `"1"`."""
-        before = rdflib.NORMALIZE_LITERALS
-        rdflib.NORMALIZE_LITERALS = False
-        try:
-            return Graph().parse(
-                document.path, format=document.media_type, publicID=document.base
-            )
-        except Exception as error:
-            raise ProductError(ErrorKind.SYNTAX, f"{type(error).__name__}: {error}") from error
-        finally:
-            rdflib.NORMALIZE_LITERALS = before
+        graph = Graph()
+        read_into(graph, document)
+        return graph
 
     def validation(self, question: ValidationQuestion) -> AnyAnswer:
         """Read, validate, and write the report with the input."""
@@ -110,10 +101,10 @@ class ShaclWorker(Worker):
             if isinstance(result, Exception):
                 raise result
         except self.failures as error:
-            return _failure(error)
+            return failure(error)
         if isinstance(result, bool):
             return Answer.CONFORMS if result else Answer.DOES_NOT_CONFORM
-        return Report(given.with_result(_triples(result)))
+        return Report(given.with_result(triples(result)))
 
     def derivation(self, question: DerivationQuestion) -> AnyAnswer:
         """Read, apply the rules, and write what is new with the input."""
@@ -121,9 +112,9 @@ class ShaclWorker(Worker):
         try:
             result = self.infer(given.data, given.second, question)
         except self.failures as error:
-            return _failure(error)
+            return failure(error)
         known = set(given.own_data)
-        return Facts(given.with_result(fact for fact in _triples(result) if fact not in known))
+        return Facts(given.with_result(fact for fact in triples(result) if fact not in known))
 
     def evaluation(self, question: EvaluationQuestion) -> AnyAnswer:
         """Read, find the expression, and write its nodes with the input."""
@@ -135,7 +126,7 @@ class ShaclWorker(Worker):
         try:
             nodes = list(self.evaluate(data, expression, focus, scope, question))
         except self.failures as error:
-            return _failure(error)
+            return failure(error)
         found = BNode()
         return Nodes(given.with_result(
             (found, RDF[f"_{place}"], node) for place, node in enumerate(nodes, 1)
@@ -159,11 +150,11 @@ class _Input:
         self, worker: ShaclWorker, question: Question, data: Document, second: Document
     ) -> None:
         self.data = worker.read(data)
-        self.own_data = list(_triples(self.data))
+        self.own_data = list(triples(self.data))
         # One document is read once, so that its blank nodes stay the same.
         self.is_one = (data.path, data.base) == (second.path, second.base)
         self.second = self.data if self.is_one else worker.read(second)
-        self._own_second = [] if self.is_one else list(_triples(self.second))
+        self._own_second = [] if self.is_one else list(triples(self.second))
         if question.imports:
             self._add_imports(worker, question, second)
 
@@ -181,66 +172,18 @@ class _Input:
 
     def with_result(self, result: Iterable[Triple]) -> Iterator[str]:
         """The lines for the runner."""
-        writer = _Writer()
+        writer = TermWriter()
         yield from (writer.line(fact) for fact in result)
         yield from (writer.line(fact, DATA) for fact in self.own_data)
         yield from (writer.line(fact, SHAPES) for fact in self._own_second)
-
-
-class _Writer:
-    """Writes N-Quads. Each blank node has one label in the whole file, and none is lost or shared.
-
-    RDFLib 7 has no terms of RDF 1.2. A library that adds them says so with the attribute `direction`
-    of a literal, and with `subject`, `predicate` and `object` of a triple term.
-    """
-
-    _ESCAPES: ClassVar[dict[int, str]] = {
-        ord("\\"): "\\\\", ord('"'): '\\"', ord("\n"): "\\n", ord("\r"): "\\r", ord("\t"): "\\t",
-    }
-    _IRI_ESCAPES: ClassVar[dict[int, str]] = {
-        code: f"\\u{code:04X}" for code in (*range(0x21), *map(ord, '<>"{}|^`\\'))
-    }
-
-    def __init__(self) -> None:
-        self._labels: dict[BNode, str] = {}
-
-    def line(self, fact: Triple, graph: URIRef | None = None) -> str:
-        terms = (*fact, graph) if graph is not None else fact
-        return " ".join((*map(self._term, terms), "."))
-
-    def _term(self, term: Node) -> str:
-        match term:
-            case BNode():
-                return self._labels.setdefault(term, f"_:b{len(self._labels)}")
-            case URIRef():
-                return f"<{term.translate(self._IRI_ESCAPES)}>"
-            case Literal():
-                text = f'"{term.translate(self._ESCAPES)}"'
-                if term.language:
-                    direction = getattr(term, "direction", None)
-                    return f"{text}@{term.language}" + (f"--{direction}" if direction else "")
-                return text if term.datatype is None else f"{text}^^{self._term(term.datatype)}"
-        names = ("subject", "predicate", "object")
-        parts = [part for name in names if isinstance(part := getattr(term, name, None), Node)]
-        if len(parts) == len(names):
-            return f"<<( {' '.join(self._term(part) for part in parts)} )>>"
-        raise TypeError(f"{term!r} can't be written as N-Quads")
 
 
 def _add_graph(together: Graph, more: Graph) -> None:
     """Add the facts, and the prefixes too: some products use them in SPARQL."""
     for prefix, namespace in more.namespaces():
         together.bind(prefix, namespace, override=False)
-    for fact in _triples(more):
+    for fact in triples(more):
         together.add(fact)
-
-
-def _triples(graph: Graph) -> Iterator[Triple]:
-    """The facts of a graph, or of all graphs of a dataset."""
-    if isinstance(graph, Dataset):
-        yield from dict.fromkeys(fact[:3] for fact in graph.quads((None, None, None, None)))
-    else:
-        yield from graph.triples((None, None, None))
 
 
 def _follow(data: Graph, pointer: Pointer) -> Node:
@@ -255,7 +198,3 @@ def _only(data: Graph, node: Node, predicate: Iri) -> Node:
     if len(values) != 1:
         raise LookupError(f"{node} has {len(values)} values of {predicate}, not 1")
     return values[0]
-
-
-def _failure(error: Exception) -> Failure:
-    return Failure(f"{type(error).__name__}: {error}")

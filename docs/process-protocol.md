@@ -165,7 +165,8 @@ _:r a rs:ResultSet ; rs:resultVariable "x" , "y" ;
 
 There is one `rs:resultVariable` for each column, also for one that never has a value. Every row has its number as `rs:index`, from 1 on. A
 variable without a value has no `rs:binding`. A blank node of the data has the same label in all rows. The file is in N-Triples, so write the short forms
-of the example in full. A complete worker for these tasks is in `tests/worker/statement_worker.py`.
+of the example in full. A complete worker for these tasks, without any package, is in
+`tests/worker/statement_worker.py`. In Python, [the package](python.md#query-and-update-datasets-of-rdflib) writes all this for you.
 
 ### Recognized datatypes
 

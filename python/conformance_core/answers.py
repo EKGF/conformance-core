@@ -1,10 +1,15 @@
 """The answers that a worker can give."""
 from __future__ import annotations
 
-from collections.abc import Iterable
+import json
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from typing import TypeAlias
+
+_RS = "http://www.w3.org/2001/sw/DataAccess/tests/result-set#"
+_RDF_TYPE = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+_INTEGER = "<http://www.w3.org/2001/XMLSchema#integer>"
 
 
 class Answer(Enum):
@@ -76,8 +81,47 @@ class Nodes:
 
 
 @dataclass(frozen=True, slots=True)
+class Solutions:
+    """The rows of a query, in the order of the product.
+
+    Each row has the terms of the columns that have a value, as N-Triples writes them. The same label
+    of a blank node means the same node in all rows. The rows are written one by one.
+    """
+
+    columns: Iterable[str]
+    """All columns, also one that never has a value. Without `?`."""
+    rows: Iterable[Mapping[str, str]]
+
+    @property
+    def statements(self) -> Iterator[str]:
+        """The rows in the words of the W3C's tests, as lines of N-Triples."""
+        # Nobody else uses these labels, so they are never those of a blank node in a row.
+        table = "_:conformance-table"
+        yield f"{table} {_RDF_TYPE} <{_RS}ResultSet> ."
+        for column in self.columns:
+            yield f"{table} <{_RS}resultVariable> {_string(column)} ."
+        for number, values in enumerate(self.rows, 1):
+            row = f"_:conformance-row-{number}"
+            yield f"{table} <{_RS}solution> {row} ."
+            yield f'{row} <{_RS}index> "{number}"^^{_INTEGER} .'
+            for place, (column, value) in enumerate(values.items(), 1):
+                cell = f"{row}-{place}"
+                yield f"{row} <{_RS}binding> {cell} ."
+                yield f"{cell} <{_RS}variable> {_string(column)} ."
+                yield f"{cell} <{_RS}value> {value} ."
+
+
+@dataclass(frozen=True, slots=True)
+class Written:
+    """A result in the format that the question asks for, exactly as the product writes it."""
+
+    content: bytes
+
+
+@dataclass(frozen=True, slots=True)
 class Failure:
-    """The product decided that the shapes, the rules or the expression can't be used.
+    """The product decided that the shapes, the rules or the expression can't be used, or that the
+    query or the update fails.
 
     Never use this for an exception that nobody expected.
     """
@@ -85,8 +129,10 @@ class Failure:
     reason: str
 
 
-AnyAnswer: TypeAlias = Answer | Different | Facts | Report | Nodes | Failure
-"""What a method of a worker returns."""
+AnyAnswer: TypeAlias = (
+    Answer | bool | Different | Facts | Report | Nodes | Solutions | Written | Failure
+)
+"""What a method of a worker returns. True and False are the answers to `ASK`."""
 
 
 class Unsupported(Exception):
@@ -110,3 +156,8 @@ class ProductError(Exception):
     def __init__(self, kind: ErrorKind, reason: str) -> None:
         super().__init__(reason)
         self.kind = kind
+
+
+def _string(text: str) -> str:
+    # The escapes of JSON are also those of N-Triples, but not its two halves of one character.
+    return json.dumps(text, ensure_ascii=False)

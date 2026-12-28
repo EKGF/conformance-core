@@ -12,7 +12,17 @@ from pathlib import Path
 from queue import SimpleQueue
 from typing import ClassVar, Protocol, TextIO
 
-from .answers import AnyAnswer, ErrorKind, Facts, Nodes, ProductError, Report, Unsupported
+from .answers import (
+    AnyAnswer,
+    ErrorKind,
+    Facts,
+    Nodes,
+    ProductError,
+    Report,
+    Solutions,
+    Unsupported,
+    Written,
+)
 from .messages import PROTOCOL, Request, Task
 from .questions import (
     ClosureQuestion,
@@ -24,8 +34,11 @@ from .questions import (
     MediaType,
     MembershipQuestion,
     ProfileToken,
+    QueryingQuestion,
     ReadingQuestion,
+    ResultWritingQuestion,
     SamenessQuestion,
+    UpdatingQuestion,
     ValidationQuestion,
     WritingQuestion,
 )
@@ -119,6 +132,18 @@ class Worker:
         """Which nodes does the expression give?"""
         raise NotImplementedError
 
+    def querying(self, question: QueryingQuestion) -> AnyAnswer:
+        """What does the query give?"""
+        raise NotImplementedError
+
+    def updating(self, question: UpdatingQuestion) -> AnyAnswer:
+        """What is in the dataset after the update?"""
+        raise NotImplementedError
+
+    def result_writing(self, question: ResultWritingQuestion) -> AnyAnswer:
+        """What does the query give, written in a format?"""
+        raise NotImplementedError
+
     @classmethod
     def main(cls) -> None:
         """Answer the questions of the runner until there are no more."""
@@ -141,7 +166,7 @@ class Worker:
 
     @classmethod
     def _can(cls, task: Task) -> bool:
-        return getattr(cls, task.value) is not getattr(Worker, task.value)
+        return getattr(cls, task.method) is not getattr(Worker, task.method)
 
     def _hello(self) -> str:
         tasks = [task.value for task in Task if self._can(task)]
@@ -161,9 +186,12 @@ class Worker:
 
     def _answer(self, request: Request) -> tuple[str, Exception | None]:
         try:
-            answer = getattr(self, request.task.value)(request.question)
-            if isinstance(answer, Facts | Report | Nodes):
-                _write_facts(request.facts, answer.statements)
+            answer = getattr(self, request.task.method)(request.question)
+            match answer:
+                case Facts() | Report() | Nodes() | Solutions():
+                    _write_facts(request.facts, answer.statements)
+                case Written(content):
+                    request.facts.write_bytes(content)
             return request.reply(answer), None
         except Unsupported as error:
             return request.unsupported(str(error) or "no reason given"), None

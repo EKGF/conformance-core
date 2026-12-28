@@ -13,8 +13,8 @@ The package asks, judges the answers, and shows each question as a test in pytes
 
 - **One judge.** The command `conformance`, written in Rust, judges every answer. Products in Rust get the same judge.
 - **Your product runs as a process of its own.** A crash or an endless loop is one failed check, and the run goes on.
-- **No other packages.** It needs only Python 3.11 or newer. The plug-in needs pytest, and the class for SHACL needs the RDFLib that your
-  product brings.
+- **No other packages.** It needs only Python 3.11 or newer. The plug-in needs pytest, and the classes for SHACL and SPARQL need the
+  RDFLib that your product brings.
 
 ## Write the class
 
@@ -58,11 +58,19 @@ There is one method for each task. A task without a method counts as *unsupporte
 | `validation` | Does the data conform to the shapes? | `Report`, `Failure`, `Answer.CONFORMS`, `DOES_NOT_CONFORM` |
 | `derivation` | Which new facts do the rules give? | `Facts`, `Failure` |
 | `evaluation` | Which nodes does the expression give? | `Nodes`, `Failure` |
+| `querying` | What does the query give? | `Solutions`, `True`, `False`, `Facts`, `Failure` |
+| `updating` | What is in the dataset after the update? | `Facts`, `Failure` |
+| `result_writing` | What does the query give, written in a format? | `Written`, `Failure` |
 
-For the last three, [the next section](#validate-with-graphs-of-rdflib) has a class that does more of the work.
+If your product works with graphs of RDFLib, there are classes that do more of the work, for [SHACL](#validate-with-graphs-of-rdflib) and for
+[SPARQL](#query-and-update-datasets-of-rdflib).
 
 - `Facts` has everything that is given and derived, as lines of N-Triples or N-Quads. The judge finds the answer in them. It
   can look for a goal only if the suite has the goal in N-Triples or N-Quads. Otherwise read `question.goal` yourself.
+- `Solutions` has the names of the columns, and for each row the terms as N-Triples writes them:
+  `Solutions(["x", "y"], [{"x": "<http://example.org/a>", "y": '"1"'}, {"x": "_:b"}])`. Leave out what has no value. The package writes the rest.
+- `Facts` for `updating` has the whole dataset after the update, as N-Quads. For a query it has the graph of `CONSTRUCT`.
+- `Written` has the bytes of the result, exactly as the product writes them.
 - Say honestly whether something is proven. `NOT_DERIVED` and `NONE_FOUND` mean that the product found nothing.
 - Raise `Unsupported("why")` for a question that your product does not claim to answer.
 - Raise `ProductError(ErrorKind.SYNTAX, "why")` when the product refuses a document that should be right. Any other
@@ -122,6 +130,50 @@ if __name__ == "__main__":
 - `shapes` and `rules` have the imports in them, and `question.missing_imports` names what the suite does not have.
 - RDFLib reads the documents. For another reader, or for formats that RDFLib does not know, write your own method `read` and list
   the formats in `media_types`.
+
+## Query and update datasets of RDFLib
+
+If your SPARQL product works with datasets of RDFLib, take `SparqlWorker`. It reads the documents, and gives back the rows, the graph or the
+whole dataset. Rows keep their order, and a row without any value is not lost.
+
+```python
+# my_worker.py
+from conformance_core.sparql import SparqlWorker
+
+
+class MySparql(SparqlWorker):
+    product = "my-sparql"
+
+    def __init__(self) -> None:
+        import my_sparql
+
+        self.sparql = my_sparql
+        self.version = my_sparql.__version__
+        self.failures = (my_sparql.SparqlError,)
+
+    def query(self, dataset, text, question):
+        return self.sparql.query(dataset, text, base=question.query.base)
+
+    def update(self, dataset, text, question):
+        self.sparql.update(dataset, text)
+
+
+if __name__ == "__main__":
+    MySparql.main()
+```
+
+| Method | Gives |
+| --- | --- |
+| `query(dataset, text, question)` | A `Result` of RDFLib. It is also used for the questions about written results |
+| `update(dataset, text, question)` | Nothing. It changes the dataset |
+| `connect(endpoints)` | Nothing. It lets `SERVICE` ask these datasets. Without this method, questions with endpoints are not supported |
+
+- `failures` has the exceptions that mean *this query or update fails*. Some tests ask for exactly that. Any other exception is an error of the
+  product, also when a failure is right.
+- **Your product must not use the network.** `FROM <x>` means the graph `x` of the dataset. For a product that uses the SPARQL of RDFLib, set
+  `rdflib.plugins.sparql.SPARQL_LOAD_GRAPHS = False` in the constructor. An endpoint that `connect` did not get does not answer.
+- `question.requires` names features that a product may leave out. Raise `Unsupported` if yours has not all of them.
+- If a part of the suite needs an extension of RDF that RDFLib can't read, write your own method `read`, and raise `Unsupported` there.
 
 ## Run it with pytest
 

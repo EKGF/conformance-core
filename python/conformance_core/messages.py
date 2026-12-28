@@ -7,7 +7,18 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, TypeAlias
 
-from .answers import Answer, AnyAnswer, Different, ErrorKind, Facts, Failure, Nodes, Report
+from .answers import (
+    Answer,
+    AnyAnswer,
+    Different,
+    ErrorKind,
+    Facts,
+    Failure,
+    Nodes,
+    Report,
+    Solutions,
+    Written,
+)
 from .questions import (
     ClosureQuestion,
     ConsistencyQuestion,
@@ -15,12 +26,17 @@ from .questions import (
     Document,
     EntailmentQuestion,
     EvaluationQuestion,
+    GraphDocument,
     Import,
     MembershipQuestion,
     Pointer,
+    QueryingQuestion,
     Question,
     ReadingQuestion,
+    ResultWritingQuestion,
     SamenessQuestion,
+    Service,
+    UpdatingQuestion,
     ValidationQuestion,
     WritingQuestion,
 )
@@ -33,7 +49,7 @@ Fields: TypeAlias = dict[str, Any]
 
 
 class Task(Enum):
-    """A task. The value is also the name of the method of a worker."""
+    """A task, with its name in the protocol."""
 
     CONSISTENCY = "consistency"
     ENTAILMENT = "entailment"
@@ -45,6 +61,14 @@ class Task(Enum):
     VALIDATION = "validation"
     DERIVATION = "derivation"
     EVALUATION = "evaluation"
+    QUERYING = "querying"
+    UPDATING = "updating"
+    RESULT_WRITING = "result-writing"
+
+    @property
+    def method(self) -> str:
+        """The name of the method of a worker."""
+        return self.value.replace("-", "_")
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +93,8 @@ class Request:
         match answer:
             case Answer():
                 fields = {"answer": answer.value}
+            case bool():
+                fields = {"answer": "boolean", "value": answer}
             case Different(reason):
                 fields = {"answer": "different", "reason": reason}
             case Facts(_, contradiction):
@@ -77,10 +103,14 @@ class Request:
                 fields = {"answer": "report"}
             case Nodes():
                 fields = {"answer": "nodes"}
+            case Solutions():
+                fields = {"answer": "solutions"}
+            case Written():
+                fields = {"answer": "result"}
             case Failure(reason):
                 fields = {"answer": "failure", "reason": reason}
             case _:
-                raise TypeError(f"{self.task.value} must return an answer, not {answer!r}")
+                raise TypeError(f"{self.task.method} must return an answer, not {answer!r}")
         return self._line(fields)
 
     def unsupported(self, reason: str) -> str:
@@ -106,6 +136,21 @@ def _document(fields: Fields) -> Document:
 
 def _pointer(fields: Fields) -> Pointer:
     return Pointer(fields["start"], tuple(fields["path"]))
+
+
+def _dataset(items: list[Fields]) -> tuple[GraphDocument, ...]:
+    return tuple(GraphDocument(item["graph"], _document(item["document"])) for item in items)
+
+
+def _statement(fields: Fields) -> Fields:
+    """What questions about a query and about an update have."""
+    return {
+        "dataset": _dataset(fields["dataset"]),
+        "services": tuple(
+            Service(item["endpoint"], _dataset(item["dataset"])) for item in fields["services"]
+        ),
+        "requires": tuple(fields["requires"]),
+    }
 
 
 def _question(task: Task, fields: Fields) -> Question:
@@ -166,4 +211,17 @@ def _question(task: Task, fields: Fields) -> Question:
                 focus=None if focus is None else _pointer(focus),
                 scope=tuple((item["name"], _pointer(item["value"])) for item in fields["scope"]),
                 **common,
+            )
+        case Task.QUERYING:
+            return QueryingQuestion(
+                query=_document(fields["query"]), **_statement(fields), **common
+            )
+        case Task.RESULT_WRITING:
+            return ResultWritingQuestion(
+                query=_document(fields["query"]), write_as=fields["write_as"],
+                **_statement(fields), **common,
+            )
+        case Task.UPDATING:
+            return UpdatingQuestion(
+                update=_document(fields["update"]), **_statement(fields), **common
             )

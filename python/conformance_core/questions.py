@@ -146,3 +146,55 @@ class EvaluationQuestion(Question):
     focus: Pointer | None
     scope: tuple[tuple[str, Pointer], ...]
     """The variables with their values."""
+
+
+@dataclass(frozen=True, slots=True)
+class GraphDocument:
+    """A document of a dataset. More documents can belong to one graph: then they are merged."""
+
+    graph: Iri | None
+    """The name of the graph. None for the default graph, and for a document that is a whole dataset."""
+    document: Document
+
+
+@dataclass(frozen=True, slots=True)
+class Service:
+    """An endpoint for `SERVICE`."""
+
+    endpoint: Iri
+    dataset: tuple[GraphDocument, ...]
+    """What the endpoint asks."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StatementQuestion(Question):
+    """What questions about a query and about an update have. Never use the network."""
+
+    dataset: tuple[GraphDocument, ...]
+    """`FROM <x>` in a query and `USING <x>` in an update mean the graph `x` of this dataset."""
+    services: tuple[Service, ...]
+    """An endpoint that is not here does not answer."""
+    requires: tuple[Iri, ...]
+    """Features that a product may leave out. Raise `Unsupported` if it has not all of them."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class QueryingQuestion(StatementQuestion):
+    """What does the query give?"""
+
+    query: Document
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ResultWritingQuestion(StatementQuestion):
+    """What does the query give, written as `write_as`?"""
+
+    query: Document
+    write_as: MediaType
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UpdatingQuestion(StatementQuestion):
+    """What is in the dataset after the update?"""
+
+    update: Document
