@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
-import signal
 import subprocess
 import sys
 import threading
@@ -174,8 +172,12 @@ def test_whatever_the_product_prints_goes_to_stderr(folder: Folder) -> None:
         assert process.stdin and process.stdout and process.stderr
         timer = threading.Timer(20, process.kill)
         timer.start()
-        process.stdin.write(request("entailment", premise=DOCUMENT) + "\n")
-        process.stdin.flush()
+        # A long question can arrive in pieces.
+        question = request("entailment", premise=DOCUMENT) + "\n"
+        for piece in (question[:40], question[40:]):
+            process.stdin.write(piece)
+            process.stdin.flush()
+            time.sleep(0.3)
         lines = [process.stdout.readline(), process.stdout.readline()]
         process.stdin.close()
         rest, errors = process.stdout.read(), process.stderr.read()
@@ -187,33 +189,27 @@ def test_whatever_the_product_prints_goes_to_stderr(folder: Folder) -> None:
         assert text in errors.splitlines()
 
 
-@pytest.mark.skipif(os.name != "posix", reason="only there a process knows that its parent ended")
+RUNNER = """
+import subprocess, sys
+worker = subprocess.Popen([sys.executable, 'example_class.py'], stdin=subprocess.PIPE,
+                          stdout=subprocess.DEVNULL)
+worker.stdin.write(sys.argv[1].encode())
+worker.stdin.flush()
+worker.wait()
+"""
+
+
 def test_a_worker_that_hangs_ends_with_its_runner(folder: Folder) -> None:
-    folder.worker(
-        "open('id', 'w', encoding='utf-8').write(str(os.getpid())); os.rename('id', 'worker-id'); time.sleep(600)"
-    )
+    folder.worker("print('computing'); time.sleep(60)")
+    question = request("entailment", premise=DOCUMENT) + "\n"
+    # The worker has the same stderr as the runner, so that ends when both are gone.
     with subprocess.Popen(
-        [sys.executable, "-c",
-         "import subprocess, sys; subprocess.run([sys.executable, 'example_class.py'])"],
-        cwd=folder.path, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, encoding="utf-8",
+        [sys.executable, "-c", RUNNER, question],
+        cwd=folder.path, stderr=subprocess.PIPE, encoding="utf-8",
     ) as runner:
-        assert runner.stdin is not None
-        runner.stdin.write(request("entailment", premise=DOCUMENT) + "\n")
-        runner.stdin.flush()
-        worker = int(_wait_for(folder.path / "worker-id"))
-        runner.send_signal(signal.SIGKILL)
-    for _ in range(100):
-        try:
-            os.kill(worker, 0)
-        except ProcessLookupError:
-            return
-        time.sleep(0.1)
-    pytest.fail(f"process {worker} is still there")
-
-
-def _wait_for(path: Path) -> str:
-    for _ in range(100):
-        if path.exists():
-            return path.read_text("utf-8")
-        time.sleep(0.1)
-    raise TimeoutError(path)
+        assert runner.stderr is not None
+        assert runner.stderr.readline() == "computing\n"
+        started = time.monotonic()
+        runner.kill()
+        runner.stderr.read()
+    assert time.monotonic() - started < 30

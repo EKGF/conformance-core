@@ -2,12 +2,9 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
-
-from conformance_core.command import find_command
 
 pytest_plugins = ["pytester"]
 TESTS = Path(__file__).resolve().parent.parent
@@ -74,13 +71,6 @@ if __name__ == "__main__":
     def pytest(self, *arguments: str) -> pytest.RunResult:
         """Run pytest here, as a user does."""
         return self._pytester.runpytest_subprocess("-p", "no:cacheprovider", *arguments)
-
-    def command(self, *arguments: str) -> subprocess.CompletedProcess[str]:
-        """Run the command here."""
-        return subprocess.run(
-            [find_command(), *arguments],
-            cwd=self.path, capture_output=True, encoding="utf-8", check=False, timeout=60,
-        )
 
 
 @pytest.fixture

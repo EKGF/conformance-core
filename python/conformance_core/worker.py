@@ -9,6 +9,7 @@ import time
 import traceback
 from collections.abc import Iterable
 from pathlib import Path
+from queue import SimpleQueue
 from typing import ClassVar, Protocol, TextIO
 
 from .answers import AnyAnswer, ErrorKind, Facts, ProductError, Unsupported
@@ -26,7 +27,9 @@ from .questions import (
     WritingQuestion,
 )
 
-PARENT_CHECK_SECONDS = 1.0
+# The time that the protocol gives a worker to end by itself.
+END_SECONDS = 2.0
+CHUNK_BYTES = 65536
 
 
 class Channel(Protocol):
@@ -105,7 +108,6 @@ class Worker:
     def main(cls) -> None:
         """Answer the questions of the runner until there are no more."""
         channel = _StandardChannel()
-        _end_with_parent()
         cls().serve(channel)
 
     def serve(self, channel: Channel, *, reraise: bool = False) -> None:
@@ -175,7 +177,7 @@ class _StandardChannel:
 
     def __init__(self) -> None:
         # The copies are not passed on to processes that the product starts.
-        self._input: TextIO = os.fdopen(os.dup(0), encoding="utf-8", newline="\n")
+        questions = os.dup(0)
         self._output: TextIO = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
         nothing = os.open(os.devnull, os.O_RDONLY)
         os.dup2(nothing, 0)
@@ -183,27 +185,29 @@ class _StandardChannel:
         os.dup2(2, 1)
         # Python would keep back what the product prints, and a crash would lose it.
         sys.stdout = sys.stderr
+        self._lines: SimpleQueue[bytes | None] = SimpleQueue()
+        threading.Thread(target=self._read, args=(questions,), daemon=True).start()
+
+    def _read(self, questions: int) -> None:
+        """Read in a thread of its own, and so see the end also while the product is computing.
+
+        stdin ends when the runner is ready, or gone. Without this, a product that never stops
+        would go on after somebody interrupts the runner. It works the same on every system.
+        """
+        rest = b""
+        # No file object: at the end of Python it could wait for this thread.
+        while chunk := os.read(questions, CHUNK_BYTES):
+            *lines, rest = (rest + chunk).split(b"\n")
+            for line in lines:
+                self._lines.put(line)
+        self._lines.put(None)
+        time.sleep(END_SECONDS)
+        os._exit(1)
 
     def receive(self) -> str | None:
-        return self._input.readline() or None
+        line = self._lines.get()
+        return None if line is None else line.decode()
 
     def send(self, line: str) -> None:
         self._output.write(line + "\n")
         self._output.flush()
-
-
-def _end_with_parent() -> None:
-    """End when the runner is gone, also when the product is computing.
-
-    Without this, a product that never stops would go on after somebody interrupts the runner.
-    """
-    if os.name != "posix":
-        return
-    parent = os.getppid()
-
-    def watch() -> None:
-        while os.getppid() == parent:
-            time.sleep(PARENT_CHECK_SECONDS)
-        os._exit(1)
-
-    threading.Thread(target=watch, name="conformance-parent", daemon=True).start()

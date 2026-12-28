@@ -15,8 +15,6 @@ TOOLS = ("mypy>=1.15,<3", "pytest-xdist>=3.6,<4", "ruff>=0.12")
 # The oldest one that we promise, and the newest one that is out.
 PYTHONS = ("3.11", "3.15")
 SOURCES = ("python", "tests/python", "tests/worker/example_class.py")
-
-
 # An error for each file that is read or written without an encoding: Windows does not take UTF-8.
 STRICT = {"PYTHONWARNDEFAULTENCODING": "1", "PYTHONWARNINGS": "error::EncodingWarning"}
 
@@ -26,9 +24,10 @@ def run(*arguments: str | Path, **variables: str) -> None:
 
 
 def check_content(wheel: Path) -> None:
-    names = zipfile.ZipFile(wheel).namelist()
+    with zipfile.ZipFile(wheel) as archive:
+        names = archive.namelist()
     expected = {
-        str(path.relative_to(ROOT / "python"))
+        path.relative_to(ROOT / "python").as_posix()
         for path in (ROOT / "python").rglob("*")
         if path.is_file() and "__pycache__" not in path.parts
     }
@@ -40,8 +39,9 @@ def check_content(wheel: Path) -> None:
 
 def test_wheel(wheel: Path, version: str, environment: Path) -> None:
     run("uv", "venv", "--python", version, environment)
-    programs = environment / ("Scripts" if os.name == "nt" else "bin")
-    python = programs / "python"
+    windows = os.name == "nt"
+    programs = environment / ("Scripts" if windows else "bin")
+    python = programs / ("python.exe" if windows else "python")
     run("uv", "pip", "install", "--python", python, f"conformance-core[pytest] @ {wheel.as_uri()}",
         *TOOLS)
     run(programs / "ruff", "check", *SOURCES)

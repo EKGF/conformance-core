@@ -54,14 +54,14 @@ def ask_in_process(
         try:
             judge.request(check)
             judge.no_more()
-            with _accept(server, judge, token) as connection:
-                worker().serve(_SocketChannel(connection), reraise=True)
+            with _accept(server, judge, token) as channel:
+                worker().serve(channel, reraise=True)
             return judge.result()
         finally:
             judge.close()
 
 
-def _accept(server: socket.socket, judge: Judge, token: str) -> socket.socket:
+def _accept(server: socket.socket, judge: Judge, token: str) -> _SocketChannel:
     server.settimeout(LOOK_SECONDS)
     while True:
         try:
@@ -72,17 +72,28 @@ def _accept(server: socket.socket, judge: Judge, token: str) -> socket.socket:
                 judge.result()
             continue
         connection.settimeout(None)
+        channel = _SocketChannel(connection)
         # Another program of this computer could connect too.
-        sent = connection.recv(len(token), socket.MSG_WAITALL)
-        if hmac.compare_digest(sent, token.encode()):
-            return connection
-        connection.close()
+        if hmac.compare_digest((channel.receive() or "").strip().encode(), token.encode()):
+            return channel
+        channel.close()
 
 
 class _SocketChannel:
     def __init__(self, connection: socket.socket) -> None:
         self._connection = connection
         self._lines = connection.makefile(encoding="utf-8", newline="\n")
+
+    def __enter__(self) -> _SocketChannel:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Both must close. Otherwise the relay waits, because the connection stays open."""
+        self._lines.close()
+        self._connection.close()
 
     def receive(self) -> str | None:
         return self._lines.readline() or None
@@ -94,7 +105,7 @@ class _SocketChannel:
 def relay(port: int, token: str) -> None:
     """Pass lines between the runner and the process that has the product."""
     with socket.create_connection((HOST, port)) as connection:
-        connection.sendall(token.encode())
+        connection.sendall(token.encode() + b"\n")
 
         def pass_answers() -> None:
             with connection.makefile("rb") as answers:

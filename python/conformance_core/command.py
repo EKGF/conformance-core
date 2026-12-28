@@ -97,7 +97,7 @@ class Judge:
         try:
             self._input.write(check + "\n")
             self._input.flush()
-        except BrokenPipeError:
+        except OSError:  # Windows has no BrokenPipeError for this.
             raise self._ended() from None
 
     def no_more(self) -> None:
@@ -119,7 +119,7 @@ class Judge:
         """Let the command and the worker end by themselves, or else stop the command."""
         try:
             self._input.close()
-        except BrokenPipeError:
+        except OSError:
             pass  # It has ended already.
         try:
             self._process.wait(END_SECONDS)
