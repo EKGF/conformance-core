@@ -1,0 +1,159 @@
+//! What an answer is worth. All of this is a pure function of check and answer.
+
+use super::{Answer, ProductErrorKind};
+use crate::index::{Check, CheckKind};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// The result of a check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Grade {
+    /// The right answer.
+    Passed,
+    /// The product found nothing, and there is nothing to find. A product
+    /// that does nothing gets this too, so it is always shown apart.
+    PassedNothingFound,
+    /// Not the right answer.
+    Failed(Failure),
+    /// The product does not claim to do this. That is no failure.
+    Unsupported,
+    /// The check itself is wrong, so it says nothing about the product.
+    Erratum(ErratumAnswer),
+}
+
+/// The way in which a check failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Failure {
+    /// The opposite of the right answer.
+    WrongAnswer,
+    /// The product found nothing, but there is something to find.
+    NothingFound,
+    /// An answer to another question. This is a mistake in the plug-in.
+    AnswerToAnotherQuestion,
+    /// The product says that a document is wrong.
+    ErrorSyntax,
+    /// The product met a limit of its own.
+    ErrorLimit,
+    /// Another error of the product.
+    ErrorInternal,
+    /// The process did not follow the protocol.
+    ErrorProtocol,
+    /// A panic, or the end of the process.
+    Crash,
+    /// No answer in time.
+    TimeLimit,
+}
+
+/// The answer to a check that is wrong itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ErratumAnswer {
+    /// The answer that is right according to the erratum.
+    AsCorrected,
+    /// Another answer.
+    Other,
+    /// Nobody can say what is right.
+    NoRightAnswer,
+}
+
+impl Check {
+    /// What this answer is worth.
+    #[must_use]
+    pub fn grade(&self, answer: &Answer) -> Grade {
+        let grade = |kind: CheckKind| kind.grade(answer);
+        if self.errata.is_empty() || matches!(answer, Answer::Unsupported(_)) {
+            return grade(self.kind());
+        }
+        Grade::Erratum(match self.corrected.map(grade) {
+            None => ErratumAnswer::NoRightAnswer,
+            Some(Grade::Passed | Grade::PassedNothingFound) => ErratumAnswer::AsCorrected,
+            Some(_) => ErratumAnswer::Other,
+        })
+    }
+}
+
+impl CheckKind {
+    /// What this answer is worth, when nothing is wrong with the check.
+    #[must_use]
+    pub const fn grade(self, answer: &Answer) -> Grade {
+        use Answer as A;
+        use Failure as F;
+        use Grade::{Failed, Passed, PassedNothingFound};
+        match answer {
+            A::Unsupported(_) => return Grade::Unsupported,
+            A::Crash(_) => return Failed(F::Crash),
+            A::TimeLimit(_) => return Failed(F::TimeLimit),
+            A::Error(error) => {
+                return Failed(match error.kind {
+                    ProductErrorKind::Syntax => F::ErrorSyntax,
+                    ProductErrorKind::Limit => F::ErrorLimit,
+                    ProductErrorKind::Internal => F::ErrorInternal,
+                    ProductErrorKind::Protocol => F::ErrorProtocol,
+                });
+            }
+            _ => {}
+        }
+        match (self, answer) {
+            (Self::Entails, A::Proved)
+            | (Self::NotEntails, A::Refuted)
+            | (Self::Consistent, A::Consistent)
+            | (Self::Inconsistent, A::Inconsistent)
+            | (Self::Read, A::Accepted | A::Same)
+            | (Self::Refuse, A::Refused)
+            | (Self::Closure | Self::Same | Self::Write, A::Same)
+            | (Self::Member, A::Member)
+            | (Self::NotMember, A::NotMember) => Passed,
+            (Self::NotEntails, A::NotDerived) | (Self::Consistent, A::NoneFound) => {
+                PassedNothingFound
+            }
+            (Self::Entails, A::NotDerived) | (Self::Inconsistent, A::NoneFound) => {
+                Failed(F::NothingFound)
+            }
+            (Self::Entails, A::Refuted)
+            | (Self::NotEntails, A::Proved)
+            | (Self::Consistent, A::Inconsistent)
+            | (Self::Inconsistent, A::Consistent)
+            | (Self::Read, A::Refused | A::Different(_))
+            | (Self::Refuse, A::Accepted | A::Same | A::Different(_))
+            | (Self::Closure | Self::Same | Self::Write, A::Different(_))
+            | (Self::Member, A::NotMember)
+            | (Self::NotMember, A::Member) => Failed(F::WrongAnswer),
+            _ => Failed(F::AnswerToAnotherQuestion),
+        }
+    }
+}
+
+impl fmt::Display for Grade {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Passed => f.write_str("passed"),
+            Self::PassedNothingFound => f.write_str("passed, nothing found"),
+            Self::Failed(failure) => write!(f, "failed: {failure}"),
+            Self::Unsupported => f.write_str("not supported"),
+            Self::Erratum(ErratumAnswer::AsCorrected) => {
+                f.write_str("erratum, answer as corrected")
+            }
+            Self::Erratum(ErratumAnswer::Other) => f.write_str("erratum, other answer"),
+            Self::Erratum(ErratumAnswer::NoRightAnswer) => {
+                f.write_str("erratum, no answer is known to be right")
+            }
+        }
+    }
+}
+
+/// The name that the file of known failures uses.
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::WrongAnswer => "wrong-answer",
+            Self::NothingFound => "nothing-found",
+            Self::AnswerToAnotherQuestion => "answer-to-another-question",
+            Self::ErrorSyntax => "error-syntax",
+            Self::ErrorLimit => "error-limit",
+            Self::ErrorInternal => "error-internal",
+            Self::ErrorProtocol => "error-protocol",
+            Self::Crash => "crash",
+            Self::TimeLimit => "time-limit",
+        })
+    }
+}

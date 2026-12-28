@@ -1,0 +1,2 @@
+<urn:example:Tom> <urn:example:likes> <urn:example:Fish> .
+<urn:example:Fish> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Food> .

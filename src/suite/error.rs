@@ -44,6 +44,14 @@ pub enum SuiteError {
     /// The path names something else than a file.
     #[error("{0} is not a regular file")]
     NotAFile(SuitePath),
+    /// The expected facts can't be used.
+    #[error("the expected facts in {path} can't be used: {why}")]
+    Facts {
+        /// The path in the suite.
+        path: SuitePath,
+        /// What is wrong.
+        why: String,
+    },
     /// The content is not what the index says.
     #[error("the file {path} has the checksum {found}, but the index says {expected}")]
     Checksum {

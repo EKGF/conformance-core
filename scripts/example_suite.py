@@ -1,0 +1,140 @@
+"""Write the example suite of the tests, or compare it with this script.
+
+    python3 scripts/example_suite.py           write it
+    python3 scripts/example_suite.py --check   fail when a file differs
+
+The documents are written here, so that their checksums are always right.
+"""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent / "tests/suites/example"
+RL, RDF, DIRECT = ["owl2-rl"], ["owl2-rdf-based-semantics"], ["owl2-direct-semantics"]
+TURTLE, TRIPLES, QUADS = "text/turtle", "application/n-triples", "application/n-quads"
+SUB = "<http://www.w3.org/2000/01/rdf-schema#subClassOf>"
+TYPE = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+files: dict[str, bytes] = {}
+cases: list[dict] = []
+
+
+def lines(text: str) -> str:
+    """`a type B` on each line, with short names for IRIs."""
+    out = []
+    for line in filter(None, map(str.strip, text.splitlines())):
+        terms = [{"type": TYPE, "sub": SUB}.get(t, t if t[0] in '_"' else f"<urn:example:{t}>")
+                 for t in line.split()]
+        out.append(" ".join(terms) + " .\n")
+    return "".join(out)
+
+
+def document(case: str, name: str, media_type: str, content: str, **more) -> dict:
+    ending = {TURTLE: "ttl", TRIPLES: "nt", QUADS: "nq"}[media_type]
+    path = f"cases/{case}/{name}.{ending}"
+    files[path] = content.encode()
+    return {"name": name, "path": path, "media_type": media_type, "base": more.get("base"),
+            "declared_encoding": None, "sha256": hashlib.sha256(files[path]).hexdigest(),
+            "derived_from": more.get("derived_from")}
+
+
+def case(id: str, title: str, documents: list[dict], checks: list[dict], imports=(), name=None) -> None:
+    for check in checks:
+        check["id"] = f"{id}/{check['id']}"
+    cases.append({"id": id, "name": name or id, "iri": f"http://example.org/cases#{id}" if id < "m" else None,
+                  "title": title, "origin": "own", "documents": documents,
+                  "imports": list(imports), "checks": checks})
+
+
+def check(kind: str, id=None, profiles=RL, semantics=(), errata=(), corrected=None, **own) -> dict:
+    for part in ("premise", "goal"):
+        if part in own:
+            own = {k: v for key, value in own.items() for k, v in
+                   ([(key, value), (f"{part}_alternatives", own.get(f"{part}_alternatives", []))]
+                    if key == part else [(key, value)])}
+    return {"id": id or kind, "kind": kind, **own, "profiles": profiles,
+            "semantics": list(semantics), "errata": list(errata), "corrected": corrected}
+
+
+def build() -> None:
+    both = DIRECT + RDF
+    chain = "Cat sub Animal\nTom type Cat"
+    case("chain-1", "A cat is an animal", [
+        document("chain-1", "premise", TURTLE, "# written by hand\n" + lines(chain)),
+        document("chain-1", "premise-nt", TRIPLES, lines(chain)),
+        document("chain-1", "conclusion", TRIPLES, lines("Tom type Animal")),
+        document("chain-1", "non-conclusion", TRIPLES, lines("Tom type Dog")),
+    ], [
+        check("consistent", semantics=both, premise="premise", premise_alternatives=["premise-nt"]),
+        check("entails", semantics=both, premise="premise", premise_alternatives=["premise-nt"], goal="conclusion"),
+        check("not-entails", semantics=both, premise="premise", premise_alternatives=["premise-nt"], goal="non-conclusion"),
+    ])
+    clash = "Cat <disjoint> Dog\nTom type Cat\nTom type Dog".replace("<disjoint>", "disjointWith")
+    case("clash-1", "Nothing is a cat and a dog", [document("clash-1", "premise", TRIPLES, lines(clash))],
+         [check("inconsistent", semantics=both, premise="premise")])
+    case("closure-1", "The exact facts, with blank nodes", [
+        document("closure-1", "premise", TRIPLES, lines("Cat sub Animal\n_:x type Cat")),
+        document("closure-1", "result", QUADS, lines("Cat sub Animal\n_:a type Cat\n_:a type Animal")),
+    ], [check("closure", semantics=RDF, premise="premise", goal="result")])
+    case("erratum-1", "An official label that is wrong", [
+        document("erratum-1", "premise", TRIPLES, lines("Tom likes Fish")),
+        document("erratum-1", "conclusion", TRIPLES, lines("Fish likes Tom")),
+    ], [check("entails", semantics=both, premise="premise", goal="conclusion",
+              errata=["not-symmetric"], corrected="not-entails")])
+    case("import-1", "A part of the facts is imported", [
+        document("import-1", "premise", TRIPLES, lines("Tom type Cat"), base="http://example.org/tom"),
+        document("import-1", "cats", TRIPLES, lines("Cat sub Animal"), base="http://example.org/cats"),
+        document("import-1", "conclusion", TRIPLES, lines("Tom type Animal")),
+    ], [check("entails", semantics=both, premise="premise", goal="conclusion")],
+         [{"iri": "http://example.org/cats", "document": "cats"}], name="Import 1: cats")
+    case("profile-1", "In a profile, or not", [
+        document("profile-1", "plain", TRIPLES, lines("Cat sub Animal")),
+        document("profile-1", "odd", TRIPLES, lines("type type type")),
+    ], [check("member", profiles=["owl2-dl"], documents=["plain"], profile="owl2-dl"),
+        check("not-member", profiles=["owl2-dl"], documents=["plain", "odd"], profile="owl2-dl")])
+    case("something-1", "A blank node in the goal means that there is something", [
+        document("something-1", "premise", TRIPLES, lines("Tom likes Fish\nFish type Food")),
+        document("something-1", "conclusion", TRIPLES, lines("Tom likes _:x\n_:x type Food")),
+        document("something-1", "non-conclusion", TRIPLES, lines("Tom likes _:x\n_:x type Animal\nCat sub _:y")),
+    ], [check("entails", semantics=both, premise="premise", goal="conclusion"),
+        check("not-entails", semantics=RDF, premise="premise", goal="non-conclusion")])
+    good = "@prefix : <urn:example:> .\n:Tom :likes :Fish , :Milk .\n"
+    case("syntax-1", "Turtle that is right", [
+        document("syntax-1", "good", TURTLE, good),
+        document("syntax-1", "good-nt", TRIPLES, lines("Tom likes Fish\nTom likes Milk"),
+                 derived_from={"document": "good", "tool": "by hand", "version": "1"}),
+    ], [check("read", profiles=["rdf11-turtle"], document="good"),
+        check("same", profiles=["rdf11-turtle"], documents=["good", "good-nt"]),
+        check("write", profiles=["rdf11-turtle"], document="good", write_as=TRIPLES)])
+    case("syntax-2", "Turtle that is wrong",
+         [document("syntax-2", "bad", TURTLE, "@prefix : <urn:example:> .\n:Tom :likes .\n")],
+         [check("refuse", profiles=["rdf11-turtle"], document="bad")])
+    index = {
+        "format": 1,
+        "suite": {"id": "example", "title": "Example suite of conformance-core",
+                  "source": "https://github.com/legra-ai/conformance-core", "retrieved": None,
+                  "licence": "https://www.apache.org/licenses/LICENSE-2.0", "archive": None},
+        "cases": sorted(cases, key=lambda c: c["id"]),
+        "errata": [{"id": "not-symmetric", "class": "wrong-label",
+                    "reason": "Nothing says that likes is symmetric.",
+                    "reference": "https://www.w3.org/TR/rdf11-mt/"}],
+    }
+    files["index.json"] = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def main() -> int:
+    build()
+    if "--check" not in sys.argv:
+        for path, content in files.items():
+            (ROOT / path).parent.mkdir(parents=True, exist_ok=True)
+            (ROOT / path).write_bytes(content)
+    there = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in ROOT.rglob("*") if p.is_file()}
+    differ = sorted(p for p in files.keys() | there.keys() if files.get(p) != there.get(p))
+    for path in differ:
+        print(f"differs from the script: {path}", file=sys.stderr)
+    print(f"{len(files)} files, {len(cases)} cases, {len(differ)} differences")
+    return 1 if differ else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

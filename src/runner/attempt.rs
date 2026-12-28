@@ -1,0 +1,159 @@
+//! Asks a product one question, with a time limit, and survives what goes wrong.
+//!
+//! Each question runs on a thread of its own. A product that never gives
+//! control back can't be stopped from inside its process; its thread is left
+//! behind then, and the run goes on. The end of the process ends the thread.
+
+use super::selection::{Selected, Selection};
+use super::settings::Settings;
+use crate::index::DocumentName;
+use crate::judge::Answer;
+use crate::product::{FactSink, Judged, Prepared, Product, Reply, prepare};
+use std::any::Any;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::{Builder, JoinHandle};
+use std::time::Duration;
+use tokio::runtime::Handle;
+
+/// The stack of the thread of a question. Products can use much of it.
+const STACK: usize = 16 * 1024 * 1024;
+/// How long a product may take to stop after its time is over.
+const GRACE: Duration = Duration::from_secs(1);
+
+pub(super) struct Asker<P> {
+    pub(super) product: Arc<P>,
+    pub(super) runtime: Handle,
+    pub(super) settings: Settings,
+    /// Held during a question when the product takes only one at a time.
+    pub(super) turn: Mutex<()>,
+}
+
+/// What came out of a question.
+pub(super) struct Attempt {
+    /// The answer, or what is wrong with the suite.
+    pub(super) judged: Result<Judged, String>,
+    /// The versions that were used instead of the documents that count.
+    pub(super) versions: Vec<DocumentName>,
+}
+
+/// What the thread of a question tells.
+enum Step {
+    /// The product has the question now.
+    Asked(Vec<DocumentName>),
+    Answered(Answer),
+    Facts {
+        sink: Box<FactSink>,
+        contradiction: bool,
+    },
+    /// Something is wrong with the suite.
+    Damaged(String),
+}
+
+impl<P: Product> Asker<P> {
+    pub(super) fn ask(&self, selection: &Arc<Selection>, at: Selected) -> Attempt {
+        let turn = self.product.one_at_a_time().then(|| {
+            // A panic of another check has nothing to do with this one.
+            self.turn.lock().unwrap_or_else(PoisonError::into_inner)
+        });
+        let (steps, received) = channel();
+        let (product, selection) = (Arc::clone(&self.product), Arc::clone(selection));
+        let settings = self.settings;
+        let runtime = self.runtime.clone();
+        let thread = Builder::new()
+            .name("question".to_owned())
+            .stack_size(STACK)
+            .spawn(move || {
+                // The future starts here, because it may be tied to its thread.
+                runtime.block_on(Self::work(product, selection, at, settings, steps));
+            });
+        let attempt = match thread {
+            Ok(thread) => self.follow(thread, &received),
+            Err(error) => Attempt {
+                judged: Err(format!("no thread for the question: {error}")),
+                versions: Vec::new(),
+            },
+        };
+        drop(turn);
+        attempt
+    }
+
+    async fn work(
+        product: Arc<P>,
+        selection: Arc<Selection>,
+        at: Selected,
+        settings: Settings,
+        steps: Sender<Step>,
+    ) {
+        // Nobody listens any more when the time was over. That is no error here.
+        let tell = |step| drop(steps.send(step));
+        if let Err(answer) = product.prepare().await {
+            return tell(Step::Answered(answer));
+        }
+        let (case, check) = selection.get(at);
+        let prepared = prepare(
+            &selection.suite,
+            case,
+            check,
+            (&selection.profile, selection.semantics.as_ref()),
+            |media_type| product.reads(media_type),
+            settings.comparison,
+        );
+        let (question, mut sink) = match prepared.await {
+            Ok(Prepared::Ask(question, sink)) => (question, Box::new(sink)),
+            Ok(Prepared::Unreadable(why)) => return tell(Step::Answered(Answer::Unsupported(why))),
+            Err(error) => return tell(Step::Damaged(error.to_string())),
+        };
+        tell(Step::Asked(question.versions(check)));
+        let reply = tokio::time::timeout(settings.time, product.answer(&question, &mut sink));
+        tell(match reply.await {
+            Ok(Reply::Answer(answer)) => Step::Answered(answer),
+            Ok(Reply::Facts { contradiction }) => Step::Facts {
+                sink,
+                contradiction,
+            },
+            Err(_) => Step::Answered(Answer::TimeLimit(settings.time)),
+        });
+    }
+
+    fn follow(&self, thread: JoinHandle<()>, steps: &Receiver<Step>) -> Attempt {
+        let mut versions = Vec::new();
+        let mut limit = self.settings.start;
+        let mut wait = limit;
+        let judged = loop {
+            let answer = match steps.recv_timeout(wait) {
+                Ok(Step::Asked(used)) => {
+                    versions = used;
+                    limit = self.settings.time;
+                    wait = limit.saturating_add(GRACE);
+                    continue;
+                }
+                Ok(Step::Damaged(why)) => break Err(why),
+                // The comparison has its own limit, and does not count as time of the product.
+                Ok(Step::Facts {
+                    sink,
+                    contradiction,
+                }) => break Ok(sink.judge(contradiction)),
+                Ok(Step::Answered(answer)) => answer,
+                Err(RecvTimeoutError::Timeout) => Answer::TimeLimit(limit),
+                Err(RecvTimeoutError::Disconnected) => Answer::Crash(match thread.join() {
+                    Ok(()) => "the question ended without an answer".to_owned(),
+                    Err(panic) => format!("panic: {}", panic_message(&*panic)),
+                }),
+            };
+            break Ok(Judged {
+                answer,
+                detail: None,
+            });
+        };
+        Attempt { judged, versions }
+    }
+}
+
+fn panic_message(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or("no message")
+}

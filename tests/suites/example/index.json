@@ -1,0 +1,550 @@
+{
+  "format": 1,
+  "suite": {
+    "id": "example",
+    "title": "Example suite of conformance-core",
+    "source": "https://github.com/legra-ai/conformance-core",
+    "retrieved": null,
+    "licence": "https://www.apache.org/licenses/LICENSE-2.0",
+    "archive": null
+  },
+  "cases": [
+    {
+      "id": "chain-1",
+      "name": "chain-1",
+      "iri": "http://example.org/cases#chain-1",
+      "title": "A cat is an animal",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/chain-1/premise.ttl",
+          "media_type": "text/turtle",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ce546633fdb24616bb223a792a75e98fbefcb00895fad720a630de8d4f62dcbe",
+          "derived_from": null
+        },
+        {
+          "name": "premise-nt",
+          "path": "cases/chain-1/premise-nt.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "2fc84cf34be85bf501103536aa7947c2d3c4ee7c2e4c109182ac2758df90de60",
+          "derived_from": null
+        },
+        {
+          "name": "conclusion",
+          "path": "cases/chain-1/conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "9fd9b206b7b92aef538431ba7077f732b0a21188f03eb13f4c353ddc4c78c858",
+          "derived_from": null
+        },
+        {
+          "name": "non-conclusion",
+          "path": "cases/chain-1/non-conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "ae9904e8e37fb4fc0230a5fbf15dce1c27703d19680e282b5137fa7eaa1cdfca",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "chain-1/consistent",
+          "kind": "consistent",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "chain-1/entails",
+          "kind": "entails",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "chain-1/not-entails",
+          "kind": "not-entails",
+          "premise": "premise",
+          "premise_alternatives": [
+            "premise-nt"
+          ],
+          "goal": "non-conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "clash-1",
+      "name": "clash-1",
+      "iri": "http://example.org/cases#clash-1",
+      "title": "Nothing is a cat and a dog",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/clash-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "f394a21ddd476475970d1bc9349dd1dd606addfb181f16accd12590bf3c105fa",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "clash-1/inconsistent",
+          "kind": "inconsistent",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "closure-1",
+      "name": "closure-1",
+      "iri": "http://example.org/cases#closure-1",
+      "title": "The exact facts, with blank nodes",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/closure-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "2c5ca3343c5536e267fe84e675f78834bfccaa21561ac9460be7df5dfc864501",
+          "derived_from": null
+        },
+        {
+          "name": "result",
+          "path": "cases/closure-1/result.nq",
+          "media_type": "application/n-quads",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "abbddee6d01875fa0b0ee410ef35b3e035d48c571c7a2b578ad6b35066b513fe",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "closure-1/closure",
+          "kind": "closure",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "result",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "erratum-1",
+      "name": "erratum-1",
+      "iri": "http://example.org/cases#erratum-1",
+      "title": "An official label that is wrong",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/erratum-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "c235fdaaf430dd6cbc5a4655725b8d4ccc7cb75bb8472c3eebd804167fd387ba",
+          "derived_from": null
+        },
+        {
+          "name": "conclusion",
+          "path": "cases/erratum-1/conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "a178e9a5a6bc256b2478c5fa53cebbd28e484636c5e4f9132802194997afc144",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "erratum-1/entails",
+          "kind": "entails",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [
+            "not-symmetric"
+          ],
+          "corrected": "not-entails"
+        }
+      ]
+    },
+    {
+      "id": "import-1",
+      "name": "Import 1: cats",
+      "iri": "http://example.org/cases#import-1",
+      "title": "A part of the facts is imported",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/import-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": "http://example.org/tom",
+          "declared_encoding": null,
+          "sha256": "354bf14d71926e3e71cca5d42f521b0ea4814a8fdaf39e46784575687da24139",
+          "derived_from": null
+        },
+        {
+          "name": "cats",
+          "path": "cases/import-1/cats.nt",
+          "media_type": "application/n-triples",
+          "base": "http://example.org/cats",
+          "declared_encoding": null,
+          "sha256": "d87959f8c1db8f36a962ec7d400c4a07ed600f05c14abf5c56aaf0fabd2b1bba",
+          "derived_from": null
+        },
+        {
+          "name": "conclusion",
+          "path": "cases/import-1/conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "9fd9b206b7b92aef538431ba7077f732b0a21188f03eb13f4c353ddc4c78c858",
+          "derived_from": null
+        }
+      ],
+      "imports": [
+        {
+          "iri": "http://example.org/cats",
+          "document": "cats"
+        }
+      ],
+      "checks": [
+        {
+          "id": "import-1/entails",
+          "kind": "entails",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "profile-1",
+      "name": "profile-1",
+      "iri": null,
+      "title": "In a profile, or not",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "plain",
+          "path": "cases/profile-1/plain.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "d87959f8c1db8f36a962ec7d400c4a07ed600f05c14abf5c56aaf0fabd2b1bba",
+          "derived_from": null
+        },
+        {
+          "name": "odd",
+          "path": "cases/profile-1/odd.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "0670dfe5da57e1e25bfe24e2a2dc68c68948d447491e4e4c7f5559f0d228e5f8",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "profile-1/member",
+          "kind": "member",
+          "documents": [
+            "plain"
+          ],
+          "profile": "owl2-dl",
+          "profiles": [
+            "owl2-dl"
+          ],
+          "semantics": [],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "profile-1/not-member",
+          "kind": "not-member",
+          "documents": [
+            "plain",
+            "odd"
+          ],
+          "profile": "owl2-dl",
+          "profiles": [
+            "owl2-dl"
+          ],
+          "semantics": [],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "something-1",
+      "name": "something-1",
+      "iri": null,
+      "title": "A blank node in the goal means that there is something",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "premise",
+          "path": "cases/something-1/premise.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "9c01433a4874208aeb09f101cfa397bf36463017ed5d405ce686fd1a59dee429",
+          "derived_from": null
+        },
+        {
+          "name": "conclusion",
+          "path": "cases/something-1/conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "160ce549b0c8342ab1c12ee8dc7cf7565cbe183f01d9792833f27da08fdbece9",
+          "derived_from": null
+        },
+        {
+          "name": "non-conclusion",
+          "path": "cases/something-1/non-conclusion.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "badac517ff13342f191ff2c1f61a297a599dfc3217e5f389a89489c4c64978c3",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "something-1/entails",
+          "kind": "entails",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-direct-semantics",
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "something-1/not-entails",
+          "kind": "not-entails",
+          "premise": "premise",
+          "premise_alternatives": [],
+          "goal": "non-conclusion",
+          "goal_alternatives": [],
+          "profiles": [
+            "owl2-rl"
+          ],
+          "semantics": [
+            "owl2-rdf-based-semantics"
+          ],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "syntax-1",
+      "name": "syntax-1",
+      "iri": null,
+      "title": "Turtle that is right",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "good",
+          "path": "cases/syntax-1/good.ttl",
+          "media_type": "text/turtle",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "017d5d9129dd9501f7a446700dd90f976f3b7dc41fbf3ba6109afc39853caae8",
+          "derived_from": null
+        },
+        {
+          "name": "good-nt",
+          "path": "cases/syntax-1/good-nt.nt",
+          "media_type": "application/n-triples",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "b6ab3086f0502be3600a7bd91746dd1f600b1513bcb5eeb15e04133ec67c8e74",
+          "derived_from": {
+            "document": "good",
+            "tool": "by hand",
+            "version": "1"
+          }
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "syntax-1/read",
+          "kind": "read",
+          "document": "good",
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "syntax-1/same",
+          "kind": "same",
+          "documents": [
+            "good",
+            "good-nt"
+          ],
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": [],
+          "corrected": null
+        },
+        {
+          "id": "syntax-1/write",
+          "kind": "write",
+          "document": "good",
+          "write_as": "application/n-triples",
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    },
+    {
+      "id": "syntax-2",
+      "name": "syntax-2",
+      "iri": null,
+      "title": "Turtle that is wrong",
+      "origin": "own",
+      "documents": [
+        {
+          "name": "bad",
+          "path": "cases/syntax-2/bad.ttl",
+          "media_type": "text/turtle",
+          "base": null,
+          "declared_encoding": null,
+          "sha256": "a039cc29d8ee22246f22d07191c7b73952ab87e7e476e18c7dfad3f44beedcdf",
+          "derived_from": null
+        }
+      ],
+      "imports": [],
+      "checks": [
+        {
+          "id": "syntax-2/refuse",
+          "kind": "refuse",
+          "document": "bad",
+          "profiles": [
+            "rdf11-turtle"
+          ],
+          "semantics": [],
+          "errata": [],
+          "corrected": null
+        }
+      ]
+    }
+  ],
+  "errata": [
+    {
+      "id": "not-symmetric",
+      "class": "wrong-label",
+      "reason": "Nothing says that likes is symmetric.",
+      "reference": "https://www.w3.org/TR/rdf11-mt/"
+    }
+  ]
+}

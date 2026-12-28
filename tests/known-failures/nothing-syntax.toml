@@ -1,0 +1,10 @@
+[[failure]]
+check = "syntax-1/read"
+result = "wrong-answer"
+reason = "It reads no facts."
+
+[[failure]]
+check = "syntax-2/refuse"
+result = "wrong-answer"
+reason = "It accepts everything."
+link = "https://example.org/issues/1"

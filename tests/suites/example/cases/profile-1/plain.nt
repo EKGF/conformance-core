@@ -1,0 +1,1 @@
+<urn:example:Cat> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <urn:example:Animal> .

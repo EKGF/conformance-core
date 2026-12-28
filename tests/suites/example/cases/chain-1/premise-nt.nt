@@ -1,0 +1,2 @@
+<urn:example:Cat> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <urn:example:Animal> .
+<urn:example:Tom> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Cat> .

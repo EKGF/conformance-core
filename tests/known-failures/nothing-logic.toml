@@ -1,0 +1,19 @@
+[[failure]]
+check = "chain-1/entails"
+result = "nothing-found"
+reason = "It has no rules."
+
+[[failure]]
+check = "clash-1/inconsistent"
+result = "nothing-found"
+reason = "It has no rules."
+
+[[failure]]
+check = "import-1/entails"
+result = "nothing-found"
+reason = "It has no rules."
+
+[[failure]]
+check = "something-1/entails"
+result = "nothing-found"
+reason = "It has no rules."

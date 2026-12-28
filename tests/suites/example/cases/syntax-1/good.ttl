@@ -1,0 +1,2 @@
+@prefix : <urn:example:> .
+:Tom :likes :Fish , :Milk .

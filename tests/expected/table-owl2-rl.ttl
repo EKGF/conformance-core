@@ -1,0 +1,124 @@
+@prefix conf: <https://w3id.org/conformance-profiles/terms#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+
+_:runner a earl:Assertor, earl:Software ;
+    dct:title "conformance-core" ;
+    doap:revision "VERSION" .
+
+_:product a doap:Project, earl:Software, earl:TestSubject ;
+    dct:title "table" ;
+    doap:name "table" ;
+    doap:release [ a doap:Version ; doap:revision "1.0.0" ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#chain-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "chain-1/consistent" ;
+    conf:kind "consistent" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#chain-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "chain-1/entails" ;
+    conf:kind "entails" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#chain-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "chain-1/not-entails" ;
+    conf:kind "not-entails" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#clash-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "clash-1/inconsistent" ;
+    conf:kind "inconsistent" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#closure-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "closure-1/closure" ;
+    conf:kind "closure" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#erratum-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "erratum-1/entails" ;
+    conf:kind "entails" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:cantTell ;
+        earl:info "erratum, answer as corrected"@en ;
+        earl:info "erratum: Nothing says that likes is symmetric."@en ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test <http://example.org/cases#import-1> ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "import-1/entails" ;
+    conf:kind "entails" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test [ a earl:TestCase ; dct:identifier "something-1/entails" ] ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "something-1/entails" ;
+    conf:kind "entails" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ] .
+
+[] a earl:Assertion ;
+    earl:assertedBy _:runner ;
+    earl:subject _:product ;
+    earl:test [ a earl:TestCase ; dct:identifier "something-1/not-entails" ] ;
+    earl:mode earl:automatic ;
+    conf:suite "example" ;
+    conf:check "something-1/not-entails" ;
+    conf:kind "not-entails" ;
+    conf:profile <https://w3id.org/conformance-profiles/owl2-rl> ;
+    conf:semantics <https://w3id.org/conformance-profiles/owl2-rdf-based-semantics> ;
+    earl:result [ a earl:TestResult ; earl:outcome earl:passed ;
+        earl:info "passed, nothing found"@en ] .
