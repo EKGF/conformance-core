@@ -73,6 +73,16 @@ impl Fact {
         }
     }
 
+    /// The same fact with each of its terms changed.
+    pub(super) fn map(&self, change: impl Fn(&Term) -> Term) -> Self {
+        Self {
+            subject:   change(&self.subject),
+            predicate: change(&self.predicate),
+            object:    change(&self.object),
+            graph:     self.graph.as_ref().map(change),
+        }
+    }
+
     /// The same fact in a named graph.
     #[must_use]
     pub fn in_graph(self, graph: impl Into<Term>) -> Self {

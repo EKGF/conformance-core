@@ -14,6 +14,7 @@ mod lines;
 mod literal;
 mod parser;
 mod reader;
+mod renaming;
 mod term;
 mod write;
 
@@ -21,6 +22,8 @@ mod write;
 mod compare_tests;
 #[cfg(test)]
 mod reader_tests;
+#[cfg(test)]
+mod renaming_tests;
 #[cfg(test)]
 mod term_tests;
 

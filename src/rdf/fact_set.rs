@@ -5,8 +5,8 @@ use {
         ComparisonError,
         ComparisonLimit,
         Fact,
-        colours::Colours,
         limit::Steps,
+        renaming::Renaming,
     },
     std::collections::HashSet,
 };
@@ -70,24 +70,20 @@ impl FactSet {
     /// # Errors
     /// When matching the blank nodes takes too many steps.
     pub fn compare(&self, given: &Self) -> Result<Comparison, ComparisonError> {
-        let split = |set: &Self, other: &Self| {
-            let (blank, ground): (Vec<_>, Vec<_>) =
-                set.facts.iter().cloned().partition(Fact::has_blank);
-            let only: Vec<_> = ground
-                .into_iter()
-                .filter(|fact| !other.facts.contains(fact))
-                .collect();
-            (blank, only)
-        };
-        let (expected_blank, mut missing) = split(self, given);
-        let (given_blank, mut extra) = split(given, self);
+        let (expected_blank, mut missing) = self.split(given);
+        let (given_blank, mut extra) = given.split(self);
         let mut steps = Steps::new(self.limit);
-        if let Some((only_expected, only_given)) =
-            Colours::new(&expected_blank, &given_blank)
-                .difference(&mut steps)?
+        if let Some([only_expected, only_given]) =
+            Renaming::difference(&expected_blank, &given_blank, &mut steps)?
         {
-            missing.extend(only_expected);
-            extra.extend(only_given);
+            let pick = |facts: &[&Fact], numbers: Vec<usize>| {
+                numbers
+                    .into_iter()
+                    .map(|n| facts[n].clone())
+                    .collect::<Vec<_>>()
+            };
+            missing.extend(pick(&expected_blank, only_expected));
+            extra.extend(pick(&given_blank, only_given));
         }
         if missing.is_empty() && extra.is_empty() {
             return Ok(Comparison::Same);
@@ -95,6 +91,19 @@ impl FactSet {
         missing.sort_unstable();
         extra.sort_unstable();
         Ok(Comparison::Different { missing, extra })
+    }
+
+    /// The facts with a blank node, and those without one that `other` doesn't
+    /// have.
+    fn split(&self, other: &Self) -> (Vec<&Fact>, Vec<Fact>) {
+        let (blank, ground): (Vec<_>, Vec<_>) =
+            self.facts.iter().partition(|fact| fact.has_blank());
+        let only = ground
+            .into_iter()
+            .filter(|fact| !other.facts.contains(*fact))
+            .cloned()
+            .collect();
+        (blank, only)
     }
 }
 

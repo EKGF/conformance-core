@@ -50,7 +50,11 @@ impl Steps {
                 self.left = left;
                 Ok(())
             },
-            None => Err(ComparisonError::Steps { limit: self.limit }),
+            None => Err(self.exhausted()),
         }
+    }
+
+    pub(super) const fn exhausted(&self) -> ComparisonError {
+        ComparisonError::Steps { limit: self.limit }
     }
 }

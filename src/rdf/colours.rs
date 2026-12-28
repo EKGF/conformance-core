@@ -1,102 +1,118 @@
-//! Finds a one-to-one renaming of blank nodes between two sets of facts.
+//! Colours for the blank nodes of two sets of facts.
 //!
-//! Every blank node gets a colour: a number that depends on the facts around
-//! it, then on the colours around it, and so on. Nodes that correspond always
-//! have the same colour. Where several nodes share a colour, one is tried
-//! after the other. A colour is a hash, so two different nodes can share one
-//! by accident. That costs time and never a wrong answer, because a renaming
-//! is compared fact by fact before it counts.
+//! Every blank node gets a colour that depends on the facts around it, then on
+//! the colours around it, and so on, until no colour splits any more. Both sets
+//! are coloured together, so nodes that correspond always have the same colour.
+//!
+//! After the first round only the facts around a node with a new colour are
+//! looked at again. So long lists and large reports take a time that grows
+//! with their size, and not with its square.
 
 use {
     super::{BlankLabel, ComparisonError, Fact, Term, limit::Steps},
     std::{
-        collections::{HashMap, HashSet},
+        collections::HashMap,
         hash::{DefaultHasher, Hash, Hasher},
     },
 };
 
-/// The facts of the left and of the right set that don't fit.
-type Unmatched = (Vec<Fact>, Vec<Fact>);
-
-/// A fact, prepared for many rounds.
-struct Numbered<'f> {
-    fact:   &'f Fact,
-    /// A hash of everything except which blank nodes are in it.
-    shape:  u64,
+/// Which blank nodes are in a fact, and a hash of everything else.
+struct Shape {
+    hash:   u64,
     /// The node at each place where a blank node is.
     places: Vec<usize>,
+}
+
+/// How many nodes of each side have a colour.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Count {
+    left:  usize,
+    right: usize,
+}
+
+impl Count {
+    const fn is_even(self) -> bool { self.left == self.right }
+
+    /// One node of each side: they correspond.
+    const fn is_pair(self) -> bool { self.left == 1 && self.right == 1 }
 }
 
 /// The blank nodes of both sets, numbered together: first those of the left
 /// set.
 pub(super) struct Colours<'f> {
-    left:       &'f [Fact],
-    right:      &'f [Fact],
-    /// The nodes of each fact, first the facts of the left set.
-    facts:      Vec<Numbered<'f>>,
+    facts:      Vec<Shape>,
+    left_facts: usize,
+    /// The facts around each node, without repeats.
+    around:     Vec<Vec<usize>>,
     labels:     Vec<&'f BlankLabel>,
     left_nodes: usize,
-    /// Nodes that never share a fact with another blank node. Those with the
-    /// same colour can be exchanged, so any order is right.
-    alone:      Vec<bool>,
+    current:    Vec<usize>,
+    counts:     Vec<Count>,
+    /// Nodes that changed, with the colour that they had before.
+    trail:      Vec<(usize, usize)>,
 }
 
-/// A choice between nodes that look the same.
-struct Attempt {
-    colours:  Vec<u64>,
-    node:     usize,
-    partners: Vec<usize>,
-}
-
-/// What the colours say.
-enum State {
-    /// Some colour has more nodes on one side.
-    Unequal,
-    /// A node and the nodes that it can correspond to.
-    Open(usize, Vec<usize>),
-    /// Every node has one partner. Pairs of a left and a right node.
-    Settled(Vec<(usize, usize)>),
+/// A state to go back to.
+#[derive(Clone, Copy)]
+pub(super) struct Mark {
+    trail:   usize,
+    colours: usize,
 }
 
 impl<'f> Colours<'f> {
-    pub(super) fn new(left: &'f [Fact], right: &'f [Fact]) -> Self {
+    /// Colours the nodes until no colour splits any more.
+    pub(super) fn new(
+        left: impl IntoIterator<Item = &'f Fact>,
+        right: impl IntoIterator<Item = &'f Fact>,
+        steps: &mut Steps,
+    ) -> Result<Self, ComparisonError> {
         let mut all = Self {
-            left,
-            right,
-            facts: Vec::new(),
-            labels: Vec::new(),
+            facts:      Vec::new(),
+            left_facts: 0,
+            around:     Vec::new(),
+            labels:     Vec::new(),
             left_nodes: 0,
-            alone: Vec::new(),
+            current:    Vec::new(),
+            counts:     Vec::new(),
+            trail:      Vec::new(),
         };
         all.add(left);
-        all.left_nodes = all.labels.len();
+        (all.left_facts, all.left_nodes) = (all.facts.len(), all.labels.len());
         all.add(right);
-        all
+        let nodes = all.labels.len();
+        all.current = vec![0; nodes];
+        all.counts = vec![Count {
+            left:  all.left_nodes,
+            right: nodes - all.left_nodes,
+        }];
+        all.refine((0..nodes).collect(), steps)?;
+        // Nobody goes back to before this.
+        all.trail.clear();
+        Ok(all)
     }
 
-    fn add(&mut self, facts: &'f [Fact]) {
+    fn add(&mut self, facts: impl IntoIterator<Item = &'f Fact>) {
         let mut numbers: HashMap<&'f BlankLabel, usize> = HashMap::new();
         for fact in facts {
             let mut places = Vec::new();
-            let mut shape = DefaultHasher::new();
-            fact.graph.is_some().hash(&mut shape);
+            let mut hash = DefaultHasher::new();
+            fact.graph.is_some().hash(&mut hash);
             for term in fact.terms() {
-                Self::hash_shape(term, &mut shape);
+                Self::hash_shape(term, &mut hash);
                 term.for_each_blank(&mut |label| {
                     places.push(*numbers.entry(label).or_insert_with(|| {
                         self.labels.push(label);
-                        self.alone.push(true);
+                        self.around.push(Vec::new());
                         self.labels.len() - 1
                     }));
                 });
             }
-            if places.iter().any(|node| *node != places[0]) {
-                for &node in &places {
-                    self.alone[node] = false;
+            for &node in &places {
+                if self.around[node].last() != Some(&self.facts.len()) {
+                    self.around[node].push(self.facts.len());
                 }
             }
-            self.facts
-                .push(Numbered { fact, shape: shape.finish(), places });
+            self.facts.push(Shape { hash: hash.finish(), places });
         }
     }
 
@@ -113,204 +129,209 @@ impl<'f> Colours<'f> {
         }
     }
 
-    /// None if a renaming exists. Otherwise the facts of each side that don't
-    /// fit.
-    pub(super) fn difference(
-        &self,
-        steps: &mut Steps,
-    ) -> Result<Option<Unmatched>, ComparisonError> {
-        let first = self.refine(vec![0; self.labels.len()], steps)?;
-        if self.left.len() != self.right.len() {
-            return Ok(Some(self.unequal(&first)));
-        }
-        let mut attempts: Vec<Attempt> = Vec::new();
-        let mut colours = first.clone();
-        loop {
-            match self.state(&colours) {
-                State::Settled(pairs) => {
-                    steps.take(self.left.len())?;
-                    if self.is_renaming(&pairs) {
-                        return Ok(None);
-                    }
-                },
-                State::Open(node, partners) => {
-                    attempts.push(Attempt { colours, node, partners });
-                },
-                State::Unequal => {},
-            }
-            // Try the next partner of the last open choice.
-            let mark = attempts.len() as u64;
-            let Some((attempt, partner)) = Self::next_partner(&mut attempts)
-            else {
-                return Ok(Some(self.unequal(&first)));
-            };
-            let mut next = attempt.colours.clone();
-            let colour = mix(mix(next[partner], mark), 1);
-            next[attempt.node] = colour;
-            next[partner] = colour;
-            colours = self.refine(next, steps)?;
-        }
-    }
-
-    fn next_partner(attempts: &mut Vec<Attempt>) -> Option<(&Attempt, usize)> {
-        while attempts
-            .last()
-            .is_some_and(|attempt| attempt.partners.is_empty())
-        {
-            attempts.pop();
-        }
-        let attempt = attempts.last_mut()?;
-        let partner = attempt.partners.pop()?;
-        Some((attempt, partner))
-    }
-
-    /// Mixes the colours around each node into its own, until no colour splits
-    /// any more.
+    /// Splits colours, starting around the nodes that just got a new one. False
+    /// as soon as a split leaves more nodes on one side; the rest is still
+    /// split, so that a difference can be shown.
     fn refine(
-        &self,
-        mut colours: Vec<u64>,
+        &mut self,
+        mut changed: Vec<usize>,
         steps: &mut Steps,
-    ) -> Result<Vec<u64>, ComparisonError> {
-        let mut different = Self::count(&colours);
-        loop {
-            steps.take(self.facts.len())?;
-            let mut around = vec![0_u64; colours.len()];
-            for fact in &self.facts {
+    ) -> Result<bool, ComparisonError> {
+        let mut even = true;
+        while !changed.is_empty() {
+            let mut facts: Vec<usize> = changed
+                .iter()
+                .flat_map(|&node| self.around[node].iter().copied())
+                .collect();
+            facts.sort_unstable();
+            facts.dedup();
+            let mut looks: HashMap<usize, u64> = HashMap::new();
+            for fact in facts {
+                let fact = &self.facts[fact];
+                steps.take(fact.places.len())?;
                 for &node in &fact.places {
                     let look =
-                        fact.places.iter().fold(fact.shape, |hash, &other| {
-                            mix(
-                                mix(hash, colours[other]),
-                                u64::from(other == node),
-                            )
+                        fact.places.iter().fold(fact.hash, |hash, &other| {
+                            let colour = self.current[other] as u64;
+                            mix(mix(hash, colour), u64::from(other == node))
                         });
                     // A sum, because the facts have no order.
-                    around[node] = around[node].wrapping_add(mix(look, 0));
+                    let sum = looks.entry(node).or_default();
+                    *sum = sum.wrapping_add(mix(look, 0));
                 }
             }
-            for (colour, around) in colours.iter_mut().zip(around) {
-                *colour = mix(*colour, around);
+            let mut looks: Vec<(usize, u64, usize)> = looks
+                .into_iter()
+                .map(|(node, look)| (self.current[node], look, node))
+                .collect();
+            looks.sort_unstable();
+            changed.clear();
+            for class in looks.chunk_by(|a, b| a.0 == b.0) {
+                even &= self.split(class, &mut changed);
             }
-            let now = Self::count(&colours);
-            if now == different {
-                return Ok(colours);
+        }
+        Ok(even)
+    }
+
+    /// Splits one colour by what its nodes see. The nodes that saw nothing new
+    /// keep it, or else the largest part.
+    fn split(
+        &mut self,
+        class: &[(usize, u64, usize)],
+        changed: &mut Vec<usize>,
+    ) -> bool {
+        let colour = class[0].0;
+        let count = self.counts[colour];
+        let parts: Vec<_> = class.chunk_by(|a, b| a.1 == b.1).collect();
+        let keeps = if class.len() < count.left + count.right {
+            None
+        } else {
+            (0..parts.len()).max_by_key(|&part| parts[part].len())
+        };
+        let mut even = true;
+        for (number, part) in parts.into_iter().enumerate() {
+            if Some(number) == keeps {
+                continue;
             }
-            different = now;
+            let new = self.new_colour();
+            for &(_, _, node) in part {
+                self.paint(node, new);
+                changed.push(node);
+            }
+            even &= self.counts[new].is_even();
+        }
+        even && self.counts[colour].is_even()
+    }
+
+    fn new_colour(&mut self) -> usize {
+        self.counts.push(Count::default());
+        self.counts.len() - 1
+    }
+
+    fn paint(&mut self, node: usize, colour: usize) {
+        let old = std::mem::replace(&mut self.current[node], colour);
+        self.trail.push((node, old));
+        self.recount(node, old, colour);
+    }
+
+    fn recount(&mut self, node: usize, from: usize, to: usize) {
+        if node < self.left_nodes {
+            self.counts[from].left -= 1;
+            self.counts[to].left += 1;
+        } else {
+            self.counts[from].right -= 1;
+            self.counts[to].right += 1;
         }
     }
 
-    fn count(colours: &[u64]) -> usize {
-        let mut sorted = colours.to_vec();
-        sorted.sort_unstable();
-        sorted.dedup();
-        sorted.len()
+    pub(super) const fn mark(&self) -> Mark {
+        Mark {
+            trail:   self.trail.len(),
+            colours: self.counts.len(),
+        }
     }
 
-    /// The left and right nodes of each colour.
-    fn classes(
+    pub(super) fn go_back(&mut self, mark: Mark) {
+        for (node, old) in self.trail.split_off(mark.trail).into_iter().rev() {
+            let new = std::mem::replace(&mut self.current[node], old);
+            self.recount(node, new, old);
+        }
+        self.counts.truncate(mark.colours);
+    }
+
+    /// Lets two nodes correspond. False if that can't be.
+    pub(super) fn pair(
+        &mut self,
+        left: usize,
+        right: usize,
+        steps: &mut Steps,
+    ) -> Result<bool, ComparisonError> {
+        let colour = self.new_colour();
+        self.paint(left, colour);
+        self.paint(right, colour);
+        self.refine(vec![left, right], steps)
+    }
+
+    /// Whether both sides have the same number of nodes of each colour.
+    pub(super) fn is_even(&self) -> bool {
+        self.counts.iter().all(|count| count.is_even())
+    }
+
+    pub(super) fn is_left(&self, node: usize) -> bool { node < self.left_nodes }
+
+    pub(super) const fn nodes(&self) -> usize { self.labels.len() }
+
+    pub(super) fn colour(&self, node: usize) -> usize { self.current[node] }
+
+    /// The label and colour of each node: first of the left side, then of the
+    /// right.
+    pub(super) fn sides(
         &self,
-        colours: &[u64],
-    ) -> HashMap<u64, (Vec<usize>, Vec<usize>)> {
-        let mut classes: HashMap<u64, (Vec<usize>, Vec<usize>)> =
-            HashMap::new();
-        for (node, &colour) in colours.iter().enumerate() {
-            let class = classes.entry(colour).or_default();
-            if node < self.left_nodes {
-                class.0.push(node);
-            } else {
-                class.1.push(node);
-            }
-        }
-        classes
+    ) -> [impl Iterator<Item = (&'f BlankLabel, usize)>; 2] {
+        let side = |nodes: std::ops::Range<usize>| {
+            nodes.map(|node| (self.labels[node], self.current[node]))
+        };
+        [
+            side(0..self.left_nodes),
+            side(self.left_nodes..self.labels.len()),
+        ]
     }
 
-    fn state(&self, colours: &[u64]) -> State {
-        let mut pairs = Vec::new();
-        let mut open: Option<(usize, Vec<usize>)> = None;
-        for (left, right) in self.classes(colours).into_values() {
-            if left.len() != right.len() {
-                return State::Unequal;
-            }
-            if left.len() == 1 ||
-                left.iter().chain(&right).all(|&node| self.alone[node])
-            {
-                pairs.extend(left.into_iter().zip(right));
-            } else {
-                // The smallest class, and of those the first, so that runs are
-                // alike.
-                let key = (right.len(), left[0]);
-                if open
-                    .as_ref()
-                    .is_none_or(|(node, others)| key < (others.len(), *node))
-                {
-                    open = Some((left[0], right));
-                }
-            }
-        }
-        open.map_or(State::Settled(pairs), |(node, partners)| {
-            State::Open(node, partners)
-        })
+    /// Whether it is clear by now what the node corresponds to: it is the only
+    /// one of its colour, or it touches only such nodes. Nodes of the second
+    /// kind can be exchanged when they have the same colour.
+    pub(super) fn is_settled(&self, node: usize) -> bool {
+        self.is_pair(node) ||
+            self.neighbours(node).all(|other| self.is_pair(other))
     }
 
-    /// Whether the left facts, renamed, are the right facts. Both have the same
-    /// number.
-    fn is_renaming(&self, pairs: &[(usize, usize)]) -> bool {
-        let names: HashMap<_, _> = pairs
+    fn is_pair(&self, node: usize) -> bool {
+        self.counts[self.current[node]].is_pair()
+    }
+
+    /// The other nodes in the facts around a node, with repeats.
+    pub(super) fn neighbours(
+        &self,
+        node: usize,
+    ) -> impl Iterator<Item = usize> {
+        self.around[node]
             .iter()
-            .map(|&(left, right)| (self.labels[left], self.labels[right]))
-            .collect();
-        let right: HashSet<&Fact> = self.right.iter().collect();
-        self.left.iter().all(|fact| {
-            let renamed = Fact {
-                subject:   Self::rename(&fact.subject, &names),
-                predicate: Self::rename(&fact.predicate, &names),
-                object:    Self::rename(&fact.object, &names),
-                graph:     fact
-                    .graph
-                    .as_ref()
-                    .map(|graph| Self::rename(graph, &names)),
-            };
-            right.contains(&renamed)
-        })
+            .flat_map(|&fact| self.facts[fact].places.iter().copied())
+            .filter(move |&other| other != node)
     }
 
-    fn rename(term: &Term, names: &HashMap<&BlankLabel, &BlankLabel>) -> Term {
-        match term {
-            Term::Blank(label) => {
-                Term::Blank((*names.get(label).unwrap_or(&label)).clone())
-            },
-            Term::Triple(triple) => {
-                triple.map(|term| Self::rename(term, names)).into()
-            },
-            Term::Iri(_) | Term::Literal(_) => term.clone(),
-        }
-    }
-
-    /// The facts whose nodes have a colour that the other side has less or more
-    /// often, or all facts when the colours alone show no difference.
-    fn unequal(&self, colours: &[u64]) -> Unmatched {
-        let classes = self.classes(colours);
-        let odd = |fact: &&Numbered<'_>| {
-            fact.places.iter().any(|&node| {
-                classes
-                    .get(&colours[node])
-                    .is_some_and(|(left, right)| left.len() != right.len())
+    /// The facts of each side around the nodes that are too many: of each
+    /// colour as many as the other side has less. Numbers in the order in
+    /// which the facts came.
+    pub(super) fn odd_facts(&self) -> [Vec<usize>; 2] {
+        let mut surplus: Vec<Count> = self
+            .counts
+            .iter()
+            .map(|count| {
+                Count {
+                    left:  count.left.saturating_sub(count.right),
+                    right: count.right.saturating_sub(count.left),
+                }
             })
-        };
-        let (left, right) = self.facts.split_at(self.left.len());
-        let pick = |facts: &[Numbered<'_>]| -> Vec<Fact> {
-            facts
-                .iter()
-                .filter(odd)
-                .map(|numbered| numbered.fact.clone())
-                .collect()
-        };
-        match (pick(left), pick(right)) {
-            (left, right) if left.is_empty() && right.is_empty() => {
-                (self.left.to_vec(), self.right.to_vec())
-            },
-            found => found,
+            .collect();
+        let mut odd = [Vec::new(), Vec::new()];
+        for (node, &colour) in self.current.iter().enumerate() {
+            let (side, left_over, first) = if self.is_left(node) {
+                (0, &mut surplus[colour].left, 0)
+            } else {
+                (1, &mut surplus[colour].right, self.left_facts)
+            };
+            if *left_over > 0 {
+                *left_over -= 1;
+                odd[side]
+                    .extend(self.around[node].iter().map(|fact| fact - first));
+            }
         }
+        for side in &mut odd {
+            side.sort_unstable();
+            side.dedup();
+        }
+        odd
     }
 }
 
