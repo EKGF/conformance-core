@@ -1,26 +1,31 @@
 //! Which checks to run.
 
-use super::RunnerError;
-use crate::index::{Case, Check, CheckKind};
-use crate::known::KnownFailures;
-use crate::profile::ProfileToken;
-use crate::suite::Suite;
-use std::fmt;
+use {
+    super::RunnerError,
+    crate::{
+        index::{Case, Check, CheckKind},
+        known::KnownFailures,
+        profile::ProfileToken,
+        suite::Suite,
+    },
+    std::fmt,
+};
 
-/// The checks of a suite for one profile. Each selection gets its own summary and report.
+/// The checks of a suite for one profile. Each selection gets its own summary
+/// and report.
 #[derive(Debug, Clone)]
 pub struct Selection {
-    pub(super) suite: Suite,
-    pub(super) profile: ProfileToken,
+    pub(super) suite:     Suite,
+    pub(super) profile:   ProfileToken,
     pub(super) semantics: Option<ProfileToken>,
-    kinds: Vec<CheckKind>,
-    pub(super) known: KnownFailures,
+    kinds:                Vec<CheckKind>,
+    pub(super) known:     KnownFailures,
 }
 
 /// A selected check, by its place in the index.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Selected {
-    case: usize,
+    case:  usize,
     check: usize,
 }
 
@@ -60,11 +65,12 @@ impl Selection {
     }
 
     fn takes(&self, check: &Check) -> bool {
-        check.profiles.contains(&self.profile)
-            && self.semantics.as_ref().is_none_or(|semantics| {
-                check.semantics.is_empty() || check.semantics.contains(semantics)
-            })
-            && (self.kinds.is_empty() || self.kinds.contains(&check.kind()))
+        check.profiles.contains(&self.profile) &&
+            self.semantics.as_ref().is_none_or(|semantics| {
+                check.semantics.is_empty() ||
+                    check.semantics.contains(semantics)
+            }) &&
+            (self.kinds.is_empty() || self.kinds.contains(&check.kind()))
     }
 
     pub(super) fn selected(&self) -> Vec<Selected> {
@@ -102,14 +108,14 @@ impl Selection {
                 None => return Err(RunnerError::UnknownCheck(id)),
                 Some(check) if !self.takes(check) => {
                     return Err(RunnerError::NotSelected {
-                        check: id,
+                        check:     id,
                         selection: self.to_string(),
                     });
-                }
+                },
                 Some(check) if !check.errata.is_empty() => {
                     return Err(RunnerError::KnownErratum(id));
-                }
-                Some(_) => {}
+                },
+                Some(_) => {},
             }
         }
         Ok(())
@@ -119,7 +125,12 @@ impl Selection {
 /// The start of the names of the tests: suite, profile and semantics.
 impl fmt::Display for Selection {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}::{}", self.suite.index().suite.id, self.profile)?;
+        write!(
+            f,
+            "{}::{}",
+            self.suite.index().suite.id,
+            self.profile
+        )?;
         self.semantics
             .as_ref()
             .map_or(Ok(()), |semantics| write!(f, "::{semantics}"))

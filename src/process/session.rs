@@ -1,14 +1,18 @@
 //! One running process.
 
-use super::ProcessError;
-use super::channel::{ErrorOutput, Lines};
-use super::message::{AnswerMessage, Hello, Request, wrong};
-use crate::product::Reply;
-use std::path::Path;
-use std::process::Stdio;
-use std::time::Duration;
-use tokio::io::AsyncWriteExt;
-use tokio::process::{Child, ChildStdin, Command};
+use {
+    super::{
+        ProcessError,
+        channel::{ErrorOutput, Lines},
+        message::{AnswerMessage, Hello, Request, wrong},
+    },
+    crate::product::Reply,
+    std::{path::Path, process::Stdio, time::Duration},
+    tokio::{
+        io::AsyncWriteExt,
+        process::{Child, ChildStdin, Command},
+    },
+};
 
 /// How long a process may take to end after its channel is closed.
 const END: Duration = Duration::from_secs(2);
@@ -19,10 +23,10 @@ const LOOK: Duration = Duration::from_millis(100);
 /// the processes that it started itself. No other process is ever touched.
 #[derive(Debug)]
 pub(super) struct Session {
-    child: Child,
+    child:  Child,
     /// None after the channel was closed.
-    stdin: Option<ChildStdin>,
-    lines: Lines,
+    stdin:  Option<ChildStdin>,
+    lines:  Lines,
     errors: ErrorOutput,
 }
 
@@ -41,29 +45,27 @@ impl Session {
         #[cfg(unix)]
         command.process_group(0);
         let mut child = command.spawn().map_err(ProcessError::Start)?;
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
+        let (Some(stdin), Some(stdout), Some(stderr)) = (
+            child.stdin.take(),
+            child.stdout.take(),
+            child.stderr.take(),
+        ) else {
             return Err(ProcessError::Start(std::io::Error::other(
                 "a channel is missing",
             )));
         };
         let (lines, errors) = (Lines::new(stdout), ErrorOutput::new(stderr));
-        let mut session = Self {
-            child,
-            stdin: Some(stdin),
-            lines,
-            errors,
-        };
-        match tokio::time::timeout(limit, session.lines.next()).await {
-            Ok(line) => match line? {
+        let mut session = Self { child, stdin: Some(stdin), lines, errors };
+        if let Ok(line) =
+            tokio::time::timeout(limit, session.lines.next()).await
+        {
+            match line? {
                 Some(line) => Ok((session, Hello::parse(&line)?)),
                 None => Err(session.ended().await),
-            },
-            Err(_) => {
-                let stderr = session.errors.last_words().await;
-                Err(ProcessError::SilentStart { limit, stderr })
             }
+        } else {
+            let stderr = session.errors.last_words().await;
+            Err(ProcessError::SilentStart { limit, stderr })
         }
     }
 
@@ -78,11 +80,13 @@ impl Session {
         request: &Request<'_>,
         max_facts: u64,
     ) -> Result<Reply, ProcessError> {
-        let mut line = serde_json::to_vec(request).map_err(std::io::Error::other)?;
+        let mut line =
+            serde_json::to_vec(request).map_err(std::io::Error::other)?;
         line.push(b'\n');
         let stdin = &mut self.stdin;
         let sent = async {
-            let stdin = stdin.as_mut().ok_or(std::io::ErrorKind::NotConnected)?;
+            let stdin =
+                stdin.as_mut().ok_or(std::io::ErrorKind::NotConnected)?;
             stdin.write_all(&line).await?;
             stdin.flush().await
         };
@@ -128,10 +132,7 @@ impl Session {
             Ok(Err(error)) => error.to_string(),
             Err(_) => "it closed its channel but runs on".to_owned(),
         };
-        ProcessError::Ended {
-            status,
-            stderr: self.errors.last_words().await,
-        }
+        ProcessError::Ended { status, stderr: self.errors.last_words().await }
     }
 
     /// Closes the channel and gives the process a moment to end by itself.
@@ -154,9 +155,13 @@ impl Drop for Session {
             .and_then(rustix::process::Pid::from_raw)
         {
             // It fails when the whole group is gone already.
-            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+            let _ = rustix::process::kill_process_group(
+                group,
+                rustix::process::Signal::KILL,
+            );
         }
-        // For systems without groups. It fails when the process is gone already.
+        // For systems without groups. It fails when the process is gone
+        // already.
         let _ = self.child.start_kill();
     }
 }

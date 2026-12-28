@@ -1,11 +1,12 @@
 //! Tests of suites in a folder and in a crate.
 
-use super::{Suite, SuiteError};
-use crate::index::Document;
-use std::borrow::Cow;
-use std::fs;
-use tempfile::TempDir;
-use tokio::io::AsyncReadExt;
+use {
+    super::{Suite, SuiteError},
+    crate::index::Document,
+    std::{borrow::Cow, fs},
+    tempfile::TempDir,
+    tokio::io::AsyncReadExt,
+};
 
 const INDEX: &str = r#"{
   "format": 1,
@@ -49,10 +50,12 @@ async fn content(suite: &Suite) -> Result<String, SuiteError> {
 async fn a_folder_and_a_crate_give_the_same() {
     let folder = folder(CONTENT);
     let in_folder = Suite::open_folder(folder.path()).await.unwrap();
-    let in_crate = Suite::open_embedded(|path| match path {
-        "index.json" => Some(Cow::Borrowed(INDEX.as_bytes())),
-        "cases/d.nt" => Some(Cow::Owned(CONTENT.as_bytes().to_vec())),
-        _ => None,
+    let in_crate = Suite::open_embedded(|path| {
+        match path {
+            "index.json" => Some(Cow::Borrowed(INDEX.as_bytes())),
+            "cases/d.nt" => Some(Cow::Owned(CONTENT.as_bytes().to_vec())),
+            _ => None,
+        }
     })
     .unwrap();
     assert_eq!(in_folder.index(), in_crate.index());
@@ -114,7 +117,10 @@ async fn a_link_out_of_the_folder_is_refused() {
     fs::remove_file(&path).unwrap();
     std::os::unix::fs::symlink(outside.path().join("d.nt"), &path).unwrap();
     let suite = Suite::open_folder(folder.path()).await.unwrap();
-    assert!(matches!(content(&suite).await, Err(SuiteError::Outside(_))));
+    assert!(matches!(
+        content(&suite).await,
+        Err(SuiteError::Outside(_))
+    ));
 }
 
 #[tokio::test]

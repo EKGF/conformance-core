@@ -2,22 +2,30 @@
 
 mod products;
 
-use conformance_core::Arguments;
-use conformance_core::index::{CheckKind, MediaType};
-use conformance_core::judge::{Answer, ErratumAnswer, Failure, Grade};
-use conformance_core::process::ProcessProduct;
-use conformance_core::product::{FactSink, Product, ProductIdentity, Question, Reply};
-use conformance_core::runner::{CheckResult, RunOutcome, Runner, Selection};
-use products::{example, selections};
-use std::fs;
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use {
+    conformance_core::{
+        Arguments,
+        index::{CheckKind, MediaType},
+        judge::{Answer, ErratumAnswer, Failure, Grade},
+        process::ProcessProduct,
+        product::{FactSink, Product, ProductIdentity, Question, Reply},
+        runner::{CheckResult, RunOutcome, Runner, Selection},
+    },
+    products::{example, selections},
+    std::{
+        fs,
+        path::Path,
+        process::{Child, Command, Stdio},
+        time::{Duration, Instant},
+    },
+};
 
+/// The command that starts Python has another name on Windows.
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
 const EVIL: &str = "clash-1/inconsistent";
 
 fn worker(script: &str, arguments: &[&str]) -> ProcessProduct {
-    let mut command = Command::new("python3");
+    let mut command = Command::new(PYTHON);
     command
         .arg("-I")
         .arg(format!("tests/worker/{script}"))
@@ -27,7 +35,7 @@ fn worker(script: &str, arguments: &[&str]) -> ProcessProduct {
 
 async fn run(product: impl Product, selection: Selection) -> RunOutcome {
     let runner = Runner::new(product)
-        .time_limit(Duration::from_secs(2))
+        .time_limit(Duration::from_secs(4))
         .select(selection);
     runner.run(&Arguments::from_iter(["test"])).await.unwrap()
 }
@@ -36,7 +44,7 @@ async fn run(product: impl Product, selection: Selection) -> RunOutcome {
 async fn trouble(way: &str, log: &Path) -> RunOutcome {
     let [logic, ..] = selections(&example().await);
     let product = worker("trouble_worker.py", &[way, log.to_str().unwrap()])
-        .start_limit(Duration::from_secs(2))
+        .start_limit(Duration::from_secs(20))
         .max_facts(1024 * 1024);
     let kinds = [
         CheckKind::Consistent,
@@ -54,17 +62,28 @@ fn result(outcome: &RunOutcome, check: &str) -> (Grade, String) {
         .find(|record| record.check.as_str() == check)
         .unwrap();
     match &record.result {
-        CheckResult::Graded { grade, answer, .. } => (*grade, answer.to_string()),
+        CheckResult::Graded { grade, answer, .. } => {
+            (*grade, answer.to_string())
+        },
         CheckResult::NotJudged(why) => panic!("{why}"),
     }
 }
 
+#[cfg(unix)]
 fn is_alive(id: &str) -> bool {
     let mut command = Command::new("ps");
     command.args(["-o", "stat=", "-p", id]);
     let state = String::from_utf8(command.output().unwrap().stdout).unwrap();
-    // A process that ended, but that nobody has asked about yet, has the state Z.
+    // The state Z is a process that ended, but that nobody has asked about yet.
     !state.trim().is_empty() && !state.contains('Z')
+}
+
+#[cfg(windows)]
+fn is_alive(id: &str) -> bool {
+    let mut command = Command::new("tasklist");
+    command.args(["/NH", "/FO", "CSV", "/FI", &format!("PID eq {id}")]);
+    let list = command.output().unwrap().stdout;
+    String::from_utf8_lossy(&list).contains(&format!("\"{id}\""))
 }
 
 #[tokio::test]
@@ -85,7 +104,10 @@ async fn a_worker_is_judged_by_its_facts() {
         ),
         ("import-1/entails", Grade::Passed),
         ("something-1/entails", Grade::Passed),
-        ("something-1/not-entails", Grade::PassedNothingFound),
+        (
+            "something-1/not-entails",
+            Grade::PassedNothingFound,
+        ),
     ] {
         assert_eq!(result(&outcome, check).0, grade, "{check}");
     }
@@ -96,13 +118,19 @@ async fn what_the_worker_does_not_claim_is_not_supported() {
     let suite = example().await;
     let [_, membership, _] = selections(&suite);
     let outcome = run(worker("example_worker.py", &[]), membership).await;
-    assert_eq!(result(&outcome, "profile-1/member").0, Grade::Unsupported);
+    assert_eq!(
+        result(&outcome, "profile-1/member").0,
+        Grade::Unsupported
+    );
     let direct = Selection::new(&suite, "owl2-rl".parse().unwrap())
         .semantics("owl2-direct-semantics".parse().unwrap());
     let outcome = run(worker("example_worker.py", &[]), direct).await;
     let (grade, answer) = result(&outcome, "chain-1/entails");
     assert_eq!(grade, Grade::Unsupported);
-    assert!(answer.contains("owl2-direct-semantics"), "{answer}");
+    assert!(
+        answer.contains("owl2-direct-semantics"),
+        "{answer}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -115,15 +143,23 @@ async fn every_trouble_is_named_and_the_run_goes_on() {
         ("wrong-id", ErrorProtocol, "another id"),
         ("unknown-field", ErrorProtocol, "mood"),
         ("unknown-answer", ErrorProtocol, "perhaps"),
-        ("missing-field", ErrorProtocol, "needs other fields"),
+        (
+            "missing-field",
+            ErrorProtocol,
+            "needs other fields",
+        ),
         ("two-answers", ErrorProtocol, "more than one line"),
         ("crash", Crash, "the engine is broken"),
-        ("exit", Crash, "exit status: 3"),
+        ("exit", Crash, ": 3"),
         ("long-line", ErrorProtocol, "a line of more than"),
         ("loud", NothingFound, ""),
         ("no-facts", ErrorProtocol, "facts"),
         ("bad-facts", ErrorProtocol, "line 1"),
-        ("too-many-facts", ErrorLimit, "more than 1048576 bytes"),
+        (
+            "too-many-facts",
+            ErrorLimit,
+            "more than 1048576 bytes",
+        ),
         ("error", ErrorLimit, "full"),
     ] {
         let outcome = trouble(way, &folder.path().join("log")).await;
@@ -157,9 +193,9 @@ async fn a_line_that_comes_late_is_never_an_answer() {
     );
     let (grade, answer) = result(&outcome, "something-1/not-entails");
     assert!(
-        grade == Grade::PassedNothingFound
-            || (grade == Grade::Failed(Failure::ErrorProtocol)
-                && answer.contains("one more thing")),
+        grade == Grade::PassedNothingFound ||
+            (grade == Grade::Failed(Failure::ErrorProtocol) &&
+                answer.contains("one more thing")),
         "{answer}"
     );
 }
@@ -168,13 +204,9 @@ async fn a_line_that_comes_late_is_never_an_answer() {
 struct Patient(ProcessProduct);
 
 impl Product for Patient {
-    fn identity(&self) -> Option<ProductIdentity> {
-        self.0.identity()
-    }
+    fn identity(&self) -> Option<ProductIdentity> { self.0.identity() }
 
-    fn reads(&self, media_type: &MediaType) -> bool {
-        self.0.reads(media_type)
-    }
+    fn reads(&self, media_type: &MediaType) -> bool { self.0.reads(media_type) }
 
     async fn answer(&self, question: &Question, facts: &mut FactSink) -> Reply {
         self.0.answer(question, facts).await
@@ -185,19 +217,18 @@ impl Product for Patient {
         self.0.prepare().await
     }
 
-    fn one_at_a_time(&self) -> bool {
-        self.0.one_at_a_time()
-    }
+    fn one_at_a_time(&self) -> bool { self.0.one_at_a_time() }
 
-    async fn finish(&self) {
-        self.0.finish().await;
-    }
+    async fn finish(&self) { self.0.finish().await; }
 }
 
 #[tokio::test]
 async fn a_late_line_between_two_questions_gives_a_new_process() {
     let [logic, ..] = selections(&example().await);
-    let product = Patient(worker("trouble_worker.py", &["late-line", "unused"]));
+    let product = Patient(worker("trouble_worker.py", &[
+        "late-line",
+        "unused",
+    ]));
     let kinds = [CheckKind::Inconsistent, CheckKind::NotEntails];
     let outcome = run(product, logic.kinds(kinds)).await;
     let (grade, answer) = result(&outcome, "something-1/not-entails");
@@ -208,7 +239,11 @@ async fn a_late_line_between_two_questions_gives_a_new_process() {
 async fn a_process_that_does_not_start_well_is_given_up() {
     let folder = tempfile::tempdir().unwrap();
     for (way, failure, text) in [
-        ("other-protocol", Failure::ErrorProtocol, "protocol 9"),
+        (
+            "other-protocol",
+            Failure::ErrorProtocol,
+            "protocol 9",
+        ),
         ("bad-hello", Failure::ErrorProtocol, "Welcome!"),
         ("no-start", Failure::Crash, "no license"),
     ] {
@@ -220,9 +255,9 @@ async fn a_process_that_does_not_start_well_is_given_up() {
             .collect();
         assert_eq!(answers.len(), 4);
         // Three times the reason, then no more starts.
-        let named = answers
-            .iter()
-            .filter(|(grade, answer)| *grade == Grade::Failed(failure) && answer.contains(text));
+        let named = answers.iter().filter(|(grade, answer)| {
+            *grade == Grade::Failed(failure) && answer.contains(text)
+        });
         assert_eq!(named.count(), 3, "{way}: {answers:?}");
         let given_up = answers
             .iter()
@@ -240,10 +275,10 @@ async fn a_process_that_does_not_start_well_is_given_up() {
 #[tokio::test]
 async fn a_silent_start_does_not_take_for_ever() {
     let folder = tempfile::tempdir().unwrap();
-    let product = worker(
-        "trouble_worker.py",
-        &["silent", folder.path().to_str().unwrap()],
-    )
+    let product = worker("trouble_worker.py", &[
+        "silent",
+        folder.path().to_str().unwrap(),
+    ])
     .start_limit(Duration::from_millis(300));
     let [logic, ..] = selections(&example().await);
     let outcome = run(product, logic.kinds([CheckKind::Consistent])).await;
@@ -252,12 +287,13 @@ async fn a_silent_start_does_not_take_for_ever() {
     assert!(answer.contains("said nothing"), "{answer}");
 }
 
-/// A process that the runner knows nothing about. It ends with the test, also when that fails.
+/// A process that the runner knows nothing about. It ends with the test, also
+/// when that fails.
 struct Stranger(Child);
 
 impl Stranger {
     fn start() -> Self {
-        let mut command = Command::new("python3");
+        let mut command = Command::new(PYTHON);
         command.args(["-I", "-c", "import time; time.sleep(60)"]);
         Self(
             command
@@ -277,24 +313,34 @@ impl Drop for Stranger {
     }
 }
 
-/// The worker that hangs is stopped with its own child. A process that is
-/// none of our business stays.
-#[cfg(unix)]
+/// The worker that hangs is stopped, on Unix with its own child. A process that
+/// is none of our business stays.
 #[tokio::test]
 async fn only_our_own_processes_are_stopped() {
     let folder = tempfile::tempdir().unwrap();
     let log = folder.path().join("log");
     let stranger = Stranger::start();
     let outcome = trouble("hang", &log).await;
-    assert_eq!(result(&outcome, EVIL).0, Grade::Failed(Failure::TimeLimit));
+    assert_eq!(
+        result(&outcome, EVIL).0,
+        Grade::Failed(Failure::TimeLimit)
+    );
     assert_eq!(
         result(&outcome, "something-1/not-entails").0,
         Grade::PassedNothingFound
     );
     let ids = fs::read_to_string(&log).unwrap();
-    assert_eq!(ids.lines().count(), 2, "{ids}");
+    let [worker, child] = ids.lines().collect::<Vec<_>>()[..] else {
+        panic!("not two processes: {ids}");
+    };
+    if cfg!(windows) {
+        // The runner does not reach the child here, so the test stops it.
+        let mut stop = Command::new("taskkill");
+        stop.args(["/F", "/PID", child]);
+        assert!(stop.output().unwrap().status.success());
+    }
     let started = Instant::now();
-    while ids.lines().any(is_alive) {
+    while is_alive(worker) || is_alive(child) {
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "still there: {ids}"

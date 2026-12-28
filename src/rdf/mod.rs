@@ -21,9 +21,20 @@ mod compare_tests;
 #[cfg(test)]
 mod reader_tests;
 
-pub use error::{ReadError, ReadErrorKind};
-pub use fact_set::{Comparison, FactSet};
-pub use goal::{GoalResult, GoalSearch};
-pub use limit::{ComparisonError, ComparisonLimit};
-pub use reader::{FactReader, FactSyntax, RdfVersion, TermPlaces};
-pub use term::{BlankLabel, Direction, Fact, LanguageTag, Literal, LiteralKind, Term, TripleTerm};
+pub use {
+    error::{ReadError, ReadErrorKind},
+    fact_set::{Comparison, FactSet},
+    goal::{GoalResult, GoalSearch},
+    limit::{ComparisonError, ComparisonLimit},
+    reader::{FactReader, FactSyntax, RdfVersion, TermPlaces},
+    term::{
+        BlankLabel,
+        Direction,
+        Fact,
+        LanguageTag,
+        Literal,
+        LiteralKind,
+        Term,
+        TripleTerm,
+    },
+};

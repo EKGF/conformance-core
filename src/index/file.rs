@@ -1,13 +1,23 @@
 //! The whole index file.
 
-use super::format::FormatProbe;
-use super::validate::Validator;
-use super::{
-    Case, CaseId, CheckQuestion, Erratum, ErratumId, FormatVersion, IndexError, Mistake, SuiteInfo,
+use {
+    super::{
+        Case,
+        CaseId,
+        CheckQuestion,
+        Erratum,
+        ErratumId,
+        FormatVersion,
+        IndexError,
+        Mistake,
+        SuiteInfo,
+        format::FormatProbe,
+        validate::Validator,
+    },
+    crate::profile::UnlistedProfile,
+    serde::{Deserialize, Serialize},
+    std::collections::BTreeSet,
 };
-use crate::profile::UnlistedProfile;
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
 /// The content of `index.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,9 +27,9 @@ pub struct Index {
     /// The version of the format.
     pub format: FormatVersion,
     /// Where the suite comes from.
-    pub suite: SuiteInfo,
+    pub suite:  SuiteInfo,
     /// The cases, sorted by id.
-    pub cases: Vec<Case>,
+    pub cases:  Vec<Case>,
     /// The mistakes that checks refer to.
     pub errata: Vec<Erratum>,
 }
@@ -33,20 +43,19 @@ impl Index {
     /// # Errors
     /// When the file is not valid, has another format, or contradicts itself.
     pub fn from_json(json: &[u8]) -> Result<Self, IndexError> {
-        let index: Self =
-            serde_json::from_slice(json).map_err(|error| Self::explain(json, error))?;
+        let index: Self = serde_json::from_slice(json)
+            .map_err(|error| Self::explain(json, error))?;
         index.validate()?;
         Ok(index)
     }
 
-    /// A file of a newer format fails in many ways. The format is the one to tell.
+    /// A file of a newer format fails in many ways. The format is the one to
+    /// tell.
     fn explain(json: &[u8], error: serde_json::Error) -> IndexError {
         match serde_json::from_slice::<FormatProbe>(json) {
             Ok(probe) if probe.format != FormatVersion::SUPPORTED => {
-                IndexError::UnsupportedFormat {
-                    found: probe.format,
-                }
-            }
+                IndexError::UnsupportedFormat { found: probe.format }
+            },
             _ => IndexError::Invalid(error),
         }
     }
@@ -55,9 +64,7 @@ impl Index {
     ///
     /// # Errors
     /// The first mistake.
-    pub fn validate(&self) -> Result<(), Mistake> {
-        Validator::new(self).run()
-    }
+    pub fn validate(&self) -> Result<(), Mistake> { Validator::new(self).run() }
 
     /// Writes the index the one way it must be written: the keys in order,
     /// two spaces of indentation, and a line end after the last line.
@@ -70,7 +77,8 @@ impl Index {
         Ok(json)
     }
 
-    /// The profiles and semantics in this index that the list of profiles does not have.
+    /// The profiles and semantics in this index that the list of profiles does
+    /// not have.
     ///
     /// Their checks still run and count. But each of them can be a spelling
     /// mistake, so a suite should look at this list.
@@ -79,8 +87,8 @@ impl Index {
         let mut unlisted = BTreeSet::new();
         for check in self.cases.iter().flat_map(|case| &case.checks) {
             let member_of = match &check.question {
-                CheckQuestion::Member { profile, .. }
-                | CheckQuestion::NotMember { profile, .. } => Some(profile),
+                CheckQuestion::Member { profile, .. } |
+                CheckQuestion::NotMember { profile, .. } => Some(profile),
                 _ => None,
             };
             let names = check

@@ -11,13 +11,9 @@ pub struct ComparisonLimit {
 }
 
 impl Default for ComparisonLimit {
-    /// 20 million steps, which take seconds in an optimized build, and one million facts.
-    fn default() -> Self {
-        Self {
-            steps: 20_000_000,
-            facts: 1_000_000,
-        }
-    }
+    /// 20 million steps, which take seconds in an optimized build, and one
+    /// million facts.
+    fn default() -> Self { Self { steps: 20_000_000, facts: 1_000_000 } }
 }
 
 /// A comparison met its limit. Nothing is known about the answer.
@@ -39,16 +35,13 @@ pub enum ComparisonError {
 
 /// Counts steps up to a limit.
 pub(super) struct Steps {
-    left: u64,
+    left:  u64,
     limit: u64,
 }
 
 impl Steps {
     pub(super) const fn new(limit: ComparisonLimit) -> Self {
-        Self {
-            left: limit.steps,
-            limit: limit.steps,
-        }
+        Self { left: limit.steps, limit: limit.steps }
     }
 
     pub(super) fn take(&mut self, count: usize) -> Result<(), ComparisonError> {
@@ -56,7 +49,7 @@ impl Steps {
             Some(left) => {
                 self.left = left;
                 Ok(())
-            }
+            },
             None => Err(ComparisonError::Steps { limit: self.limit }),
         }
     }

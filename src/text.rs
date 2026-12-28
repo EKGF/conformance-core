@@ -4,21 +4,23 @@
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{value:?} is not a valid {kind}: {rule}")]
 pub struct ValueError {
-    kind: &'static str,
+    kind:  &'static str,
     value: String,
-    rule: &'static str,
+    rule:  &'static str,
 }
 
 impl ValueError {
-    pub(crate) fn new(kind: &'static str, value: String, rule: &'static str) -> Self {
+    pub(crate) fn new(
+        kind: &'static str,
+        value: String,
+        rule: &'static str,
+    ) -> Self {
         Self { kind, value, rule }
     }
 
     /// The refused text.
     #[must_use]
-    pub fn value(&self) -> &str {
-        &self.value
-    }
+    pub fn value(&self) -> &str { &self.value }
 }
 
 /// Declares a type that holds a text for which `$check` is true.
@@ -120,15 +122,27 @@ pub(crate) trait Examples: std::str::FromStr {
     const BAD: &'static [&'static str];
 
     fn check() {
-        let pattern =
-            regex::Regex::new(Self::PATTERN).expect("the pattern is a regular expression");
+        let pattern = regex::Regex::new(Self::PATTERN)
+            .expect("the pattern is a regular expression");
         for good in Self::GOOD {
-            assert!(good.parse::<Self>().is_ok(), "the rule refuses {good:?}");
-            assert!(pattern.is_match(good), "the pattern refuses {good:?}");
+            assert!(
+                good.parse::<Self>().is_ok(),
+                "the rule refuses {good:?}"
+            );
+            assert!(
+                pattern.is_match(good),
+                "the pattern refuses {good:?}"
+            );
         }
         for bad in Self::BAD {
-            assert!(bad.parse::<Self>().is_err(), "the rule accepts {bad:?}");
-            assert!(!pattern.is_match(bad), "the pattern accepts {bad:?}");
+            assert!(
+                bad.parse::<Self>().is_err(),
+                "the rule accepts {bad:?}"
+            );
+            assert!(
+                !pattern.is_match(bad),
+                "the pattern accepts {bad:?}"
+            );
         }
     }
 }

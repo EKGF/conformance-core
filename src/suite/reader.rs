@@ -1,13 +1,19 @@
 //! The content of a document as a stream.
 
-use sha2::{Digest, Sha256};
-use std::borrow::Cow;
-use std::fmt::Write as _;
-use std::io::{self, Cursor};
-use std::pin::Pin;
-use std::task::{Context, Poll};
-use tokio::fs::File;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, ReadBuf};
+use {
+    sha2::{Digest, Sha256},
+    std::{
+        borrow::Cow,
+        fmt::Write as _,
+        io::{self, Cursor},
+        pin::Pin,
+        task::{Context, Poll},
+    },
+    tokio::{
+        fs::File,
+        io::{AsyncRead, AsyncReadExt, AsyncSeekExt, ReadBuf},
+    },
+};
 
 /// The content of a document, read piece by piece.
 ///
@@ -22,9 +28,7 @@ enum Content {
 }
 
 impl DocumentReader {
-    pub(super) fn from_file(file: File) -> Self {
-        Self(Content::File(file))
-    }
+    pub(super) fn from_file(file: File) -> Self { Self(Content::File(file)) }
 
     pub(super) fn from_bytes(bytes: Cow<'static, [u8]>) -> Self {
         Self(Content::Bytes(Cursor::new(bytes)))
@@ -44,17 +48,17 @@ impl DocumentReader {
         match &mut self.0 {
             Content::File(file) => {
                 file.rewind().await?;
-            }
+            },
             Content::Bytes(bytes) => bytes.set_position(0),
         }
-        Ok(hash
-            .finalize()
-            .iter()
-            .fold(String::with_capacity(64), |mut text, byte| {
+        Ok(hash.finalize().iter().fold(
+            String::with_capacity(64),
+            |mut text, byte| {
                 // Writing to a String can't fail.
                 let _ = write!(text, "{byte:02x}");
                 text
-            }))
+            },
+        ))
     }
 }
 
@@ -67,13 +71,14 @@ impl AsyncRead for DocumentReader {
         match &mut self.get_mut().0 {
             Content::File(file) => Pin::new(file).poll_read(cx, buf),
             Content::Bytes(bytes) => {
-                let position = usize::try_from(bytes.position()).unwrap_or(usize::MAX);
+                let position =
+                    usize::try_from(bytes.position()).unwrap_or(usize::MAX);
                 let rest = bytes.get_ref().get(position..).unwrap_or_default();
                 let count = rest.len().min(buf.remaining());
                 buf.put_slice(&rest[..count]);
                 bytes.set_position(bytes.position() + count as u64);
                 Poll::Ready(Ok(()))
-            }
+            },
         }
     }
 }

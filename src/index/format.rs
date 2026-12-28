@@ -24,18 +24,25 @@ impl FormatVersion {
 }
 
 impl Serialize for FormatVersion {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         serializer.serialize_u32(self.number())
     }
 }
 
 impl<'de> Deserialize<'de> for FormatVersion {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    fn deserialize<D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
         match u32::deserialize(deserializer)? {
             1 => Ok(Self::V1),
-            other => Err(serde::de::Error::custom(format_args!(
-                "format {other} is not supported"
-            ))),
+            other => {
+                Err(serde::de::Error::custom(format_args!(
+                    "format {other} is not supported"
+                )))
+            },
         }
     }
 }
@@ -51,6 +58,7 @@ impl schemars::JsonSchema for FormatVersion {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "FormatVersion".into()
     }
+
     fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({ "description": "The version of this format.", "const": 1 })
     }

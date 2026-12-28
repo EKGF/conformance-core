@@ -20,18 +20,35 @@ async fn read(text: &str) -> Result<Vec<Fact>, ReadError> {
     read_as(text, RdfVersion::Rdf12, TermPlaces::Standard).await
 }
 
+fn lines(facts: &[Fact]) -> String {
+    facts
+        .iter()
+        .map(|fact| {
+            fact.to_string() +
+                "
+"
+        })
+        .collect()
+}
+
 async fn written(text: &str) -> String {
     let facts = read(text)
         .await
         .unwrap_or_else(|error| panic!("{text:?}: {error}"));
-    facts.iter().map(|fact| format!("{fact}\n")).collect()
+    lines(&facts)
 }
 
 #[tokio::test]
 async fn right_lines_are_read() {
     for (line, expected) in [
-        ("<urn:a> <urn:b> <urn:c> .", "<urn:a> <urn:b> <urn:c> .\n"),
-        ("<urn:a><urn:b><urn:c>.", "<urn:a> <urn:b> <urn:c> .\n"),
+        (
+            "<urn:a> <urn:b> <urn:c> .",
+            "<urn:a> <urn:b> <urn:c> .\n",
+        ),
+        (
+            "<urn:a><urn:b><urn:c>.",
+            "<urn:a> <urn:b> <urn:c> .\n",
+        ),
         (
             "\t<urn:a> <urn:b> _:c.d. # note",
             "<urn:a> <urn:b> _:c.d .\n",
@@ -50,7 +67,8 @@ async fn right_lines_are_read() {
             "<urn:a> <urn:b> \"\\u0000\\u0008\" .\n",
         ),
         (
-            "<urn:a> <urn:b> \"x\"^^<http://www.w3.org/2001/XMLSchema#string> .",
+            "<urn:a> <urn:b> \"x\"^^<http://www.w3.org/2001/XMLSchema#string> \
+             .",
             "<urn:a> <urn:b> \"x\" .\n",
         ),
         (
@@ -62,8 +80,10 @@ async fn right_lines_are_read() {
             "<urn:a> <urn:b> \"x\"@en-GB--rtl .\n",
         ),
         (
-            "<urn:a> <urn:b> <<(_:s <urn:p> <<( <urn:x> <urn:y> \"z\"@en )>> )>>.",
-            "<urn:a> <urn:b> <<( _:s <urn:p> <<( <urn:x> <urn:y> \"z\"@en )>> )>> .\n",
+            "<urn:a> <urn:b> <<(_:s <urn:p> <<( <urn:x> <urn:y> \"z\"@en )>> \
+             )>>.",
+            "<urn:a> <urn:b> <<( _:s <urn:p> <<( <urn:x> <urn:y> \"z\"@en )>> \
+             )>> .\n",
         ),
         (
             "<urn:\\u00E9> <urn:b> <urn:c> .",
@@ -187,7 +207,8 @@ async fn generalized_facts_have_any_term_anywhere() {
 
 #[tokio::test]
 async fn every_line_end_counts_once() {
-    let text = "<urn:a> <urn:b> <urn:c> .\r\n\r\n# x\r<urn:a> <urn:b> <urn:d> .\n\nwrong";
+    let text = "<urn:a> <urn:b> <urn:c> .\r\n\r\n# x\r<urn:a> <urn:b> <urn:d> \
+                .\n\nwrong";
     let error = read(text).await.unwrap_err();
     assert_eq!(error.line, 6, "{error}");
 }
@@ -197,19 +218,25 @@ async fn a_line_that_is_cut_into_single_bytes_is_the_same() {
     let text = "<urn:a> <urn:b> \"caf\u{e9}\" .\r\n<urn:a> <urn:b> <urn:d> .";
     let source = OneByte(text.as_bytes());
     let mut reader = FactReader::new(source, FactSyntax::NTriples);
-    let mut lines = String::new();
+    let mut facts = Vec::new();
     while let Some(fact) = reader.next().await.unwrap() {
-        lines += &format!("{fact}\n");
+        facts.push(fact);
     }
-    assert_eq!(lines, written(text).await);
+    assert_eq!(lines(&facts), written(text).await);
 }
 
 #[tokio::test]
 async fn limits_are_errors_of_their_own() {
-    let long = format!("<urn:a> <urn:b> \"{}\" .", "x".repeat(1024 * 1024));
+    let long = format!(
+        "<urn:a> <urn:b> \"{}\" .",
+        "x".repeat(1024 * 1024)
+    );
     let error = read(&long).await.unwrap_err();
     assert!(error.kind.is_limit(), "{error}");
-    let deep = format!("<urn:a> <urn:b> {}", "<<( <urn:a> <urn:b> ".repeat(10_000));
+    let deep = format!(
+        "<urn:a> <urn:b> {}",
+        "<<( <urn:a> <urn:b> ".repeat(10_000)
+    );
     let error = read(&deep).await.unwrap_err();
     assert!(
         matches!(error.kind, ReadErrorKind::TooDeep { .. }),
@@ -230,9 +257,10 @@ async fn nothing_comes_after_an_error() {
 
 #[tokio::test]
 async fn capitals_in_a_language_tag_do_not_count() {
-    let facts = read("<urn:a> <urn:b> \"x\"@en-GB .\n<urn:a> <urn:b> \"x\"@EN-gb .")
-        .await
-        .unwrap();
+    let facts =
+        read("<urn:a> <urn:b> \"x\"@en-GB .\n<urn:a> <urn:b> \"x\"@EN-gb .")
+            .await
+            .unwrap();
     assert_eq!(facts[0], facts[1]);
     assert_eq!(
         std::collections::HashSet::from([&facts[0], &facts[1]]).len(),

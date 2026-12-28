@@ -1,10 +1,12 @@
 //! Why a run can't start or can't be finished.
 
-use crate::index::CheckId;
-use std::io;
-use std::path::PathBuf;
+use {
+    crate::index::CheckId,
+    std::{io, path::PathBuf},
+};
 
-/// Why a run can't start or can't be finished. A check that fails is not an error of the run.
+/// Why a run can't start or can't be finished. A check that fails is not an
+/// error of the run.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum RunnerError {
@@ -21,15 +23,22 @@ pub enum RunnerError {
     #[error("the known failures name check {0}, which is not in the suite")]
     UnknownCheck(CheckId),
     /// A known failure is about a check that this selection does not run.
-    #[error("the known failures name check {check}, which is not in the selection {selection}")]
+    #[error(
+        "the known failures name check {check}, which is not in the selection \
+         {selection}"
+    )]
     NotSelected {
         /// The check.
-        check: CheckId,
+        check:     CheckId,
         /// The selection.
         selection: String,
     },
-    /// A known failure is about a check that is wrong itself, and so can't fail.
-    #[error("the known failures name check {0}, which has an erratum and so can't fail")]
+    /// A known failure is about a check that is wrong itself, and so can't
+    /// fail.
+    #[error(
+        "the known failures name check {0}, which has an erratum and so can't \
+         fail"
+    )]
     KnownErratum(CheckId),
     /// The product did not say what it is, so there can be no report.
     #[error("no report: the product gave no name and version")]
@@ -38,7 +47,7 @@ pub enum RunnerError {
     #[error("the report {path} can't be written: {error}")]
     Report {
         /// The file.
-        path: PathBuf,
+        path:  PathBuf,
         /// What went wrong.
         error: io::Error,
     },

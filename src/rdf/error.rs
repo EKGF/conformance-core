@@ -40,7 +40,7 @@ pub enum ReadErrorKind {
         /// What was expected.
         expected: &'static str,
         /// The place in the line, counted from 1.
-        column: usize,
+        column:   usize,
     },
     /// An IRI is relative or has a character that is not allowed.
     #[error("<{0}> is not an absolute IRI")]
@@ -63,9 +63,13 @@ pub enum ReadErrorKind {
 }
 
 impl ReadErrorKind {
-    /// Whether a limit of this reader was met, so nothing is said about the document.
+    /// Whether a limit of this reader was met, so nothing is said about the
+    /// document.
     #[must_use]
     pub const fn is_limit(&self) -> bool {
-        matches!(self, Self::LineTooLong { .. } | Self::TooDeep { .. })
+        matches!(
+            self,
+            Self::LineTooLong { .. } | Self::TooDeep { .. }
+        )
     }
 }

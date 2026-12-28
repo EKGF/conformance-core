@@ -1,23 +1,36 @@
 //! The question that a product gets.
 
-use super::{FactSink, ImportedInput, Input};
-use crate::index::{Case, Check, CheckQuestion, Document, DocumentChoice, DocumentName, MediaType};
-use crate::judge::Task;
-use crate::profile::ProfileToken;
-use crate::rdf::ComparisonLimit;
-use crate::suite::{Suite, SuiteError};
+use {
+    super::{FactSink, ImportedInput, Input},
+    crate::{
+        index::{
+            Case,
+            Check,
+            CheckQuestion,
+            Document,
+            DocumentChoice,
+            DocumentName,
+            MediaType,
+        },
+        judge::Task,
+        profile::ProfileToken,
+        rdf::ComparisonLimit,
+        suite::{Suite, SuiteError},
+    },
+};
 
 /// A question to a product. It never tells the case or the expected result.
 #[derive(Debug, Clone)]
 pub struct Question {
     /// The profile of the run.
-    pub profile: ProfileToken,
+    pub profile:   ProfileToken,
     /// The semantics of the run, if the run is for one.
     pub semantics: Option<ProfileToken>,
     /// What is asked.
-    pub asked: Asked,
-    /// Every document that the others import. A product must not use the network.
-    pub imports: Vec<ImportedInput>,
+    pub asked:     Asked,
+    /// Every document that the others import. A product must not use the
+    /// network.
+    pub imports:   Vec<ImportedInput>,
 }
 
 /// What is asked, with the documents.
@@ -35,7 +48,7 @@ pub enum Asked {
         premise: Input,
         /// What may follow. None when the product can't read it: then only
         /// facts are an answer, and the runner looks for the goal.
-        goal: Option<Input>,
+        goal:    Option<Input>,
     },
     /// Send all facts that follow from the premise, with the premise.
     Closure {
@@ -64,7 +77,7 @@ pub enum Asked {
         /// The documents.
         documents: Vec<Input>,
         /// The profile that the question is about.
-        profile: ProfileToken,
+        profile:   ProfileToken,
     },
 }
 
@@ -86,9 +99,15 @@ impl Question {
     /// The documents of the question itself, without the imports.
     pub(crate) fn inputs(&self) -> Vec<&Input> {
         match &self.asked {
-            Asked::Consistency { premise } | Asked::Closure { premise } => vec![premise],
-            Asked::Entailment { premise, goal } => std::iter::once(premise).chain(goal).collect(),
-            Asked::Reading { document } | Asked::Writing { document, .. } => vec![document],
+            Asked::Consistency { premise } | Asked::Closure { premise } => {
+                vec![premise]
+            },
+            Asked::Entailment { premise, goal } => {
+                std::iter::once(premise).chain(goal).collect()
+            },
+            Asked::Reading { document } | Asked::Writing { document, .. } => {
+                vec![document]
+            },
             Asked::Sameness { documents } => documents.iter().collect(),
             Asked::Membership { documents, .. } => documents.iter().collect(),
         }
@@ -119,10 +138,9 @@ pub(crate) async fn prepare(
     let mut imports = Vec::new();
     for import in &case.imports {
         match chooser.logic(std::iter::once(&import.document)) {
-            Ok(input) => imports.push(ImportedInput {
-                iri: import.iri.clone(),
-                input,
-            }),
+            Ok(input) => {
+                imports.push(ImportedInput { iri: import.iri.clone(), input });
+            },
             Err(why) => return Ok(Prepared::Unreadable(why)),
         }
     }
@@ -133,7 +151,8 @@ pub(crate) async fn prepare(
         asked,
         imports,
     };
-    // Looked at before the product gets them, so that a damaged suite is not its fault.
+    // Looked at before the product gets them, so that a damaged suite is not
+    // its fault.
     for input in question
         .inputs()
         .into_iter()
@@ -148,7 +167,7 @@ pub(crate) async fn prepare(
 /// Chooses the versions of documents that a product can read.
 struct Chooser<'s, R> {
     suite: &'s Suite,
-    case: &'s Case,
+    case:  &'s Case,
     reads: R,
 }
 
@@ -156,8 +175,8 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
     fn ask(&self, question: &CheckQuestion) -> Result<Asked, String> {
         use CheckQuestion as Q;
         Ok(match question {
-            Q::Consistent { premise } | Q::Inconsistent { premise } => Asked::Consistency {
-                premise: self.logic(premise.names())?,
+            Q::Consistent { premise } | Q::Inconsistent { premise } => {
+                Asked::Consistency { premise: self.logic(premise.names())? }
             },
             Q::Entails { premise, goal } | Q::NotEntails { premise, goal } => {
                 let premise = self.logic(premise.names())?;
@@ -167,50 +186,60 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
                     Err(why) => return Err(why),
                 };
                 Asked::Entailment { premise, goal }
-            }
-            Q::Closure { premise, .. } => Asked::Closure {
-                premise: self.logic(premise.names())?,
             },
-            Q::Read { document } | Q::Refuse { document } => Asked::Reading {
-                document: self.exact(document)?,
+            Q::Closure { premise, .. } => {
+                Asked::Closure { premise: self.logic(premise.names())? }
             },
-            Q::Same {
-                documents: [first, second],
-            } => Asked::Sameness {
-                documents: Box::new([self.exact(first)?, self.exact(second)?]),
+            Q::Read { document } | Q::Refuse { document } => {
+                Asked::Reading { document: self.exact(document)? }
             },
-            Q::Write { document, write_as } => Asked::Writing {
-                document: self.exact(document)?,
-                write_as: write_as.clone(),
+            Q::Same { documents: [first, second] } => {
+                Asked::Sameness {
+                    documents: Box::new([
+                        self.exact(first)?,
+                        self.exact(second)?,
+                    ]),
+                }
             },
-            Q::Member { documents, profile } | Q::NotMember { documents, profile } => {
+            Q::Write { document, write_as } => {
+                Asked::Writing {
+                    document: self.exact(document)?,
+                    write_as: write_as.clone(),
+                }
+            },
+            Q::Member { documents, profile } |
+            Q::NotMember { documents, profile } => {
                 Asked::Membership {
                     documents: documents
                         .iter()
                         .map(|d| self.exact(d))
                         .collect::<Result<_, _>>()?,
-                    profile: profile.clone(),
+                    profile:   profile.clone(),
                 }
-            }
+            },
         })
     }
 
     /// The first document that the product reads: the one that counts, an
     /// alternative, or our conversion of one of them.
-    fn logic<'n>(&self, names: impl Iterator<Item = &'n DocumentName>) -> Result<Input, String> {
+    fn logic<'n>(
+        &self,
+        names: impl Iterator<Item = &'n DocumentName>,
+    ) -> Result<Input, String> {
         let names: Vec<_> = names.collect();
-        let named = names.iter().filter_map(|name| self.case.document(name));
+        let direct = names.iter().filter_map(|name| self.case.document(name));
         let converted = self.case.documents.iter().filter(|document| {
             document
                 .derived_from
                 .as_ref()
                 .is_some_and(|from| names.contains(&&from.document))
         });
-        let versions: Vec<&Document> = named.chain(converted).collect();
+        let versions: Vec<&Document> = direct.chain(converted).collect();
         self.first(&versions)
     }
 
-    /// This document and no other version, because the question is about its syntax.
+    /// This document and no other version, because the question is about its
+    /// syntax.
     fn exact(&self, name: &DocumentName) -> Result<Input, String> {
         self.first(&Vec::from_iter(self.case.document(name)))
     }
@@ -222,30 +251,37 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
         found
             .map(|document| Input::new(self.suite, document))
             .ok_or_else(|| {
-                let types: Vec<_> = versions.iter().map(|d| d.media_type.as_str()).collect();
+                let types: Vec<_> =
+                    versions.iter().map(|d| d.media_type.as_str()).collect();
                 format!("the product reads none of: {}", types.join(", "))
             })
     }
 }
 
 /// A version of the goal that the runner can read itself.
-pub(super) fn goal_facts<'c>(case: &'c Case, goal: &DocumentChoice) -> Option<&'c Document> {
+pub(super) fn goal_facts<'c>(
+    case: &'c Case,
+    goal: &DocumentChoice,
+) -> Option<&'c Document> {
     goal.names().find_map(|name| case.as_facts(name))
 }
 
 impl Question {
     /// The documents of the question that are not the ones that count.
     pub(crate) fn versions(&self, check: &Check) -> Vec<DocumentName> {
-        let counts = |name: &DocumentName| match &check.question {
-            CheckQuestion::Consistent { premise } | CheckQuestion::Inconsistent { premise } => {
-                premise.normative == *name
+        let counts = |name: &DocumentName| {
+            match &check.question {
+                CheckQuestion::Consistent { premise } |
+                CheckQuestion::Inconsistent { premise } => {
+                    premise.normative == *name
+                },
+                CheckQuestion::Entails { premise, goal } |
+                CheckQuestion::NotEntails { premise, goal } |
+                CheckQuestion::Closure { premise, goal } => {
+                    premise.normative == *name || goal.normative == *name
+                },
+                _ => true,
             }
-            CheckQuestion::Entails { premise, goal }
-            | CheckQuestion::NotEntails { premise, goal }
-            | CheckQuestion::Closure { premise, goal } => {
-                premise.normative == *name || goal.normative == *name
-            }
-            _ => true,
         };
         let names = self
             .inputs()

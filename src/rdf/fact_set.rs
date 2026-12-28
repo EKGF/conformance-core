@@ -1,9 +1,15 @@
 //! Sets of facts, and whether two are the same.
 
-use super::colours::Colours;
-use super::limit::Steps;
-use super::{ComparisonError, ComparisonLimit, Fact};
-use std::collections::HashSet;
+use {
+    super::{
+        ComparisonError,
+        ComparisonLimit,
+        Fact,
+        colours::Colours,
+        limit::Steps,
+    },
+    std::collections::HashSet,
+};
 
 /// A set of facts in memory, up to a limit.
 #[derive(Debug, Clone)]
@@ -23,7 +29,7 @@ pub enum Comparison {
         /// Expected, but not there.
         missing: Vec<Fact>,
         /// There, but not expected.
-        extra: Vec<Fact>,
+        extra:   Vec<Fact>,
     },
 }
 
@@ -31,10 +37,7 @@ impl FactSet {
     /// An empty set.
     #[must_use]
     pub fn new(limit: ComparisonLimit) -> Self {
-        Self {
-            facts: HashSet::new(),
-            limit,
-        }
+        Self { facts: HashSet::new(), limit }
     }
 
     /// Adds a fact.
@@ -44,32 +47,25 @@ impl FactSet {
     pub fn insert(&mut self, fact: Fact) -> Result<(), ComparisonError> {
         self.facts.insert(fact);
         if self.facts.len() > self.limit.facts {
-            return Err(ComparisonError::Facts {
-                limit: self.limit.facts,
-            });
+            return Err(ComparisonError::Facts { limit: self.limit.facts });
         }
         Ok(())
     }
 
     /// The number of facts.
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.facts.len()
-    }
+    pub fn len(&self) -> usize { self.facts.len() }
 
     /// Whether there is no fact.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.facts.is_empty()
-    }
+    pub fn is_empty(&self) -> bool { self.facts.is_empty() }
 
     /// The facts, in no particular order.
-    pub fn iter(&self) -> impl Iterator<Item = &Fact> {
-        self.facts.iter()
-    }
+    pub fn iter(&self) -> impl Iterator<Item = &Fact> { self.facts.iter() }
 
     /// Compares this set, which is expected, with the set that a product gave.
-    /// Labels of blank nodes don't count, but each must be renamed to exactly one other.
+    /// Labels of blank nodes don't count, but each must be renamed to exactly
+    /// one other.
     ///
     /// # Errors
     /// When matching the blank nodes takes too many steps.
@@ -87,7 +83,8 @@ impl FactSet {
         let (given_blank, mut extra) = split(given, self);
         let mut steps = Steps::new(self.limit);
         if let Some((only_expected, only_given)) =
-            Colours::new(&expected_blank, &given_blank).difference(&mut steps)?
+            Colours::new(&expected_blank, &given_blank)
+                .difference(&mut steps)?
         {
             missing.extend(only_expected);
             extra.extend(only_given);
@@ -102,9 +99,8 @@ impl FactSet {
 }
 
 impl IntoIterator for FactSet {
-    type Item = Fact;
     type IntoIter = std::collections::hash_set::IntoIter<Fact>;
-    fn into_iter(self) -> Self::IntoIter {
-        self.facts.into_iter()
-    }
+    type Item = Fact;
+
+    fn into_iter(self) -> Self::IntoIter { self.facts.into_iter() }
 }

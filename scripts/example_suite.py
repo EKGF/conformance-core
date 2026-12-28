@@ -112,8 +112,8 @@ def build() -> None:
     index = {
         "format": 1,
         "suite": {"id": "example", "title": "Example suite of conformance-core",
-                  "source": "https://github.com/legra-ai/conformance-core", "retrieved": None,
-                  "licence": "https://www.apache.org/licenses/LICENSE-2.0", "archive": None},
+                  "source": "https://github.com/EKGF/conformance-core", "retrieved": None,
+                  "licence": "https://spdx.org/licenses/MIT", "archive": None},
         "cases": sorted(cases, key=lambda c: c["id"]),
         "errata": [{"id": "not-symmetric", "class": "wrong-label",
                     "reason": "Nothing says that likes is symmetric.",

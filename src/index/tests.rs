@@ -1,7 +1,10 @@
-//! Tests of the index: the example of the documentation, and each way to get it wrong.
+//! Tests of the index: the example of the documentation, and each way to get it
+//! wrong.
 
-use super::{Check, CheckKind, CheckQuestion, Index, IndexError, Mistake};
-use std::fmt::Write as _;
+use {
+    super::{Check, CheckKind, CheckQuestion, Index, IndexError, Mistake},
+    std::fmt::Write as _,
+};
 
 const EXAMPLE: &str = include_str!("../../docs/index-example.json");
 const SCHEMA: &str = include_str!("../../schema/index-1.schema.json");
@@ -12,12 +15,21 @@ fn schema_of_types() -> String {
         .into_root_schema_for::<Index>();
     let mut json = serde_json::to_string_pretty(&schema).unwrap();
     json.push('\n');
-    json
+    // Where a comment in the code starts a new line says nothing. An empty
+    // line starts a new paragraph.
+    let paragraphs: Vec<_> = json
+        .split(r"\n\n")
+        .map(|text| text.replace(r"\n", " "))
+        .collect();
+    paragraphs.join(r"\n\n")
 }
 
 /// The example with one text replaced. The text must occur.
 fn changed(from: &str, to: &str) -> String {
-    assert!(EXAMPLE.contains(from), "the example has no {from:?}");
+    assert!(
+        EXAMPLE.contains(from),
+        "the example has no {from:?}"
+    );
     EXAMPLE.replacen(from, to, 1)
 }
 
@@ -25,7 +37,8 @@ fn read(json: &str) -> Result<Index, IndexError> {
     Index::from_json(json.as_bytes())
 }
 
-/// Whether the JSON Schema accepts the text, as a tool in another language would see it.
+/// Whether the JSON Schema accepts the text, as a tool in another language
+/// would see it.
 fn schema_accepts(json: &str) -> bool {
     let schema = serde_json::from_str(SCHEMA).unwrap();
     let instance = serde_json::from_str(json).unwrap();
@@ -139,13 +152,26 @@ fn wrong_shapes_are_refused_by_the_reader_and_by_the_schema() {
             "\"path\": \"cases/",
             "\"path\": \"../",
         ),
-        ("an absolute path", "\"path\": \"cases/", "\"path\": \"/"),
-        ("a bad checksum", "\"sha256\": \"", "\"sha256\": \"g"),
-        ("a bad media type", "\"text/turtle\"", "\"turtle\""),
+        (
+            "an absolute path",
+            "\"path\": \"cases/",
+            "\"path\": \"/",
+        ),
+        (
+            "a bad checksum",
+            "\"sha256\": \"",
+            "\"sha256\": \"g",
+        ),
+        (
+            "a bad media type",
+            "\"text/turtle\"",
+            "\"turtle\"",
+        ),
         (
             "three documents that are the same",
             "\"premise\",\n            \"premise-nt\"\n",
-            "\"premise\",\n            \"premise-nt\",\n            \"conclusion\"\n",
+            "\"premise\",\n            \"premise-nt\",\n            \
+             \"conclusion\"\n",
         ),
     ];
     let mut wrong = String::new();
@@ -163,7 +189,10 @@ fn wrong_shapes_are_refused_by_the_reader_and_by_the_schema() {
 
 #[test]
 fn a_newer_format_is_named_even_when_other_things_are_new_too() {
-    let json = changed("\"format\": 1,", "\"format\": 7, \"brand_new\": true,");
+    let json = changed(
+        "\"format\": 1,",
+        "\"format\": 7, \"brand_new\": true,",
+    );
     let error = read(&json).unwrap_err();
     assert!(
         matches!(error, IndexError::UnsupportedFormat { found: 7 }),
@@ -186,11 +215,17 @@ fn a_field_that_occurs_twice_is_refused() {
 #[test]
 fn cases_must_be_sorted_and_differ_in_more_than_capitals() {
     assert!(matches!(
-        mistake(&changed("\"id\": \"family-1\"", "\"id\": \"zoo\"")),
+        mistake(&changed(
+            "\"id\": \"family-1\"",
+            "\"id\": \"zoo\""
+        )),
         Mistake::NotSorted { .. }
     ));
     assert!(matches!(
-        mistake(&changed("\"id\": \"family-1\"", "\"id\": \"SYNTAX-1\"")),
+        mistake(&changed(
+            "\"id\": \"family-1\"",
+            "\"id\": \"SYNTAX-1\""
+        )),
         Mistake::CaseTwice(_)
     ));
 }
@@ -214,13 +249,22 @@ fn checks_must_fit_their_case() {
 
 #[test]
 fn references_must_exist() {
-    let document = changed("\"goal\": \"conclusion\"", "\"goal\": \"nothing\"");
-    assert!(matches!(mistake(&document), Mistake::NoSuchDocument { .. }));
+    let document = changed(
+        "\"goal\": \"conclusion\"",
+        "\"goal\": \"nothing\"",
+    );
+    assert!(matches!(
+        mistake(&document),
+        Mistake::NoSuchDocument { .. }
+    ));
     let origin = changed(
         "\"document\": \"premise\",\n            \"tool\"",
         "\"document\": \"nothing\",\n            \"tool\"",
     );
-    assert!(matches!(mistake(&origin), Mistake::NoSuchDocument { .. }));
+    assert!(matches!(
+        mistake(&origin),
+        Mistake::NoSuchDocument { .. }
+    ));
     let itself = changed(
         "\"document\": \"premise\",\n            \"tool\"",
         "\"document\": \"premise-nt\",\n            \"tool\"",
@@ -229,21 +273,42 @@ fn references_must_exist() {
         mistake(&itself),
         Mistake::NotDerivedFromOriginal { .. }
     ));
-    let erratum = changed("\"id\": \"label-of-syntax-1\"", "\"id\": \"other\"");
-    assert!(matches!(mistake(&erratum), Mistake::NoSuchErratum { .. }));
+    let erratum = changed(
+        "\"id\": \"label-of-syntax-1\"",
+        "\"id\": \"other\"",
+    );
+    assert!(matches!(
+        mistake(&erratum),
+        Mistake::NoSuchErratum { .. }
+    ));
 }
 
 #[test]
 fn names_must_not_repeat() {
-    let document = changed("\"name\": \"premise-nt\"", "\"name\": \"premise\"");
-    assert!(matches!(mistake(&document), Mistake::DocumentTwice { .. }));
+    let document = changed(
+        "\"name\": \"premise-nt\"",
+        "\"name\": \"premise\"",
+    );
+    assert!(matches!(
+        mistake(&document),
+        Mistake::DocumentTwice { .. }
+    ));
     let same = changed(
         "\"premise\",\n            \"premise-nt\"\n",
         "\"premise\",\n            \"premise\"\n",
     );
-    assert!(matches!(mistake(&same), Mistake::DocumentsOfCheck(_)));
-    let path = changed("cases/family-1/conclusion.nt", "cases/family-1/PREMISE.nt");
-    assert!(matches!(mistake(&path), Mistake::PathsDifferInCase { .. }));
+    assert!(matches!(
+        mistake(&same),
+        Mistake::DocumentsOfCheck(_)
+    ));
+    let path = changed(
+        "cases/family-1/conclusion.nt",
+        "cases/family-1/PREMISE.nt",
+    );
+    assert!(matches!(
+        mistake(&path),
+        Mistake::PathsDifferInCase { .. }
+    ));
 }
 
 #[test]

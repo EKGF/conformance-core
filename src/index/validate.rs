@@ -1,17 +1,29 @@
 //! Checks that the parts of an index fit together.
 
-use super::{
-    Case, Check, CheckQuestion, Document, DocumentName, ErratumId, Index, Mistake, SuitePath,
+use {
+    super::{
+        Case,
+        Check,
+        CheckQuestion,
+        Document,
+        DocumentName,
+        ErratumId,
+        Index,
+        Mistake,
+        SuitePath,
+    },
+    std::{
+        collections::{HashMap, HashSet},
+        hash::Hash,
+    },
 };
-use std::collections::{HashMap, HashSet};
-use std::hash::Hash;
 
 /// Goes once through an index and stops at the first mistake.
 pub(super) struct Validator<'i> {
-    index: &'i Index,
+    index:  &'i Index,
     errata: HashSet<&'i ErratumId>,
     /// Each path by its small letters.
-    paths: HashMap<String, &'i SuitePath>,
+    paths:  HashMap<String, &'i SuitePath>,
 }
 
 impl<'i> Validator<'i> {
@@ -39,7 +51,7 @@ impl<'i> Validator<'i> {
             if pair[0].id > pair[1].id {
                 return Err(Mistake::NotSorted {
                     before: pair[0].id.clone(),
-                    after: pair[1].id.clone(),
+                    after:  pair[1].id.clone(),
                 });
             }
         }
@@ -51,7 +63,7 @@ impl<'i> Validator<'i> {
         for document in &case.documents {
             if !names.insert(&document.name) {
                 return Err(Mistake::DocumentTwice {
-                    case: case.id.clone(),
+                    case:     case.id.clone(),
                     document: document.name.clone(),
                 });
             }
@@ -66,7 +78,7 @@ impl<'i> Validator<'i> {
             if !iris.insert(&import.iri) {
                 return Err(Mistake::ImportTwice {
                     case: case.id.clone(),
-                    iri: import.iri.clone(),
+                    iri:  import.iri.clone(),
                 });
             }
         }
@@ -75,7 +87,7 @@ impl<'i> Validator<'i> {
             if check.id.case() != case.id.as_str() {
                 return Err(Mistake::CheckOutsideCase {
                     check: check.id.clone(),
-                    case: case.id.clone(),
+                    case:  case.id.clone(),
                 });
             }
             if !ids.insert(check.id.as_str().to_ascii_lowercase()) {
@@ -95,7 +107,7 @@ impl<'i> Validator<'i> {
             Ok(())
         } else {
             Err(Mistake::PathsDifferInCase {
-                first: first.clone(),
+                first:  first.clone(),
                 second: path.clone(),
             })
         }
@@ -107,17 +119,22 @@ impl<'i> Validator<'i> {
         };
         if Self::exists(case, &from.document)?.derived_from.is_some() {
             return Err(Mistake::NotDerivedFromOriginal {
-                case: case.id.clone(),
+                case:     case.id.clone(),
                 document: document.name.clone(),
             });
         }
         Ok(())
     }
 
-    fn exists<'c>(case: &'c Case, name: &DocumentName) -> Result<&'c Document, Mistake> {
-        case.document(name).ok_or_else(|| Mistake::NoSuchDocument {
-            case: case.id.clone(),
-            document: name.clone(),
+    fn exists<'c>(
+        case: &'c Case,
+        name: &DocumentName,
+    ) -> Result<&'c Document, Mistake> {
+        case.document(name).ok_or_else(|| {
+            Mistake::NoSuchDocument {
+                case:     case.id.clone(),
+                document: name.clone(),
+            }
         })
     }
 
@@ -126,13 +143,14 @@ impl<'i> Validator<'i> {
         for name in &documents {
             Self::exists(case, name)?;
         }
-        // Premise and goal may be the same document; everything else is a list without repeats.
+        // Premise and goal may be the same document; everything else is a list
+        // without repeats.
         let unique = match &check.question {
-            CheckQuestion::Entails { premise, goal }
-            | CheckQuestion::NotEntails { premise, goal }
-            | CheckQuestion::Closure { premise, goal } => {
+            CheckQuestion::Entails { premise, goal } |
+            CheckQuestion::NotEntails { premise, goal } |
+            CheckQuestion::Closure { premise, goal } => {
                 all_differ(premise.names()) && all_differ(goal.names())
-            }
+            },
             _ => all_differ(documents.iter()),
         };
         if documents.is_empty() || !unique {
@@ -141,23 +159,26 @@ impl<'i> Validator<'i> {
         if check.profiles.is_empty() {
             return Err(Mistake::NoProfile(check.id.clone()));
         }
-        if !(all_differ(&check.profiles)
-            && all_differ(&check.semantics)
-            && all_differ(&check.errata))
+        if !(all_differ(&check.profiles) &&
+            all_differ(&check.semantics) &&
+            all_differ(&check.errata))
         {
             return Err(Mistake::LabelTwice(check.id.clone()));
         }
-        if check.corrected.is_some()
-            && (check.errata.is_empty() || check.corrected != check.kind().opposite())
+        if check.corrected.is_some() &&
+            (check.errata.is_empty() ||
+                check.corrected != check.kind().opposite())
         {
             return Err(Mistake::Corrected(check.id.clone()));
         }
         match check.errata.iter().find(|id| !self.errata.contains(id)) {
             None => Ok(()),
-            Some(id) => Err(Mistake::NoSuchErratum {
-                check: check.id.clone(),
-                erratum: id.clone(),
-            }),
+            Some(id) => {
+                Err(Mistake::NoSuchErratum {
+                    check:   check.id.clone(),
+                    erratum: id.clone(),
+                })
+            },
         }
     }
 }

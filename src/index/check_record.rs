@@ -3,11 +3,18 @@
 //! Each kind has its own record, so an unknown field, or a field of another
 //! kind, is an error.
 
-use super::check::{Check, CheckQuestion, DocumentChoice};
-use super::{CheckId, CheckKind, DocumentName, ErratumId, MediaType};
-use crate::profile::ProfileToken;
-use serde::ser::SerializeStruct;
-use serde::{Deserialize, Serialize, Serializer};
+use {
+    super::{
+        CheckId,
+        CheckKind,
+        DocumentName,
+        ErratumId,
+        MediaType,
+        check::{Check, CheckQuestion, DocumentChoice},
+    },
+    crate::profile::ProfileToken,
+    serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct},
+};
 
 /// A check in the file. The field `kind` says which other fields it has.
 #[derive(Deserialize)]
@@ -22,7 +29,8 @@ pub(super) enum CheckRecord {
     Entails(GoalRecord),
     /// The goal does not follow from the premise.
     NotEntails(GoalRecord),
-    /// The goal is exactly the set of facts that the product gives for the premise.
+    /// The goal is exactly the set of facts that the product gives for the
+    /// premise.
     Closure(GoalRecord),
     /// The document is right and can be read.
     Read(DocumentRecord),
@@ -38,7 +46,8 @@ pub(super) enum CheckRecord {
     NotMember(MemberRecord),
 }
 
-/// Declares the record of one or more kinds: its own fields, and those of all checks.
+/// Declares the record of one or more kinds: its own fields, and those of all
+/// checks.
 macro_rules! record {
     ($name:ident { $($(#[$meta:meta])* $field:ident: $type:ty,)* }) => {
         #[derive(Deserialize)]
@@ -112,52 +121,73 @@ record!(MemberRecord {
     profile: ProfileToken,
 });
 
-fn choice(normative: DocumentName, alternatives: Vec<DocumentName>) -> DocumentChoice {
-    DocumentChoice {
-        normative,
-        alternatives,
-    }
+fn choice(
+    normative: DocumentName,
+    alternatives: Vec<DocumentName>,
+) -> DocumentChoice {
+    DocumentChoice { normative, alternatives }
 }
 
 impl From<CheckRecord> for Check {
     fn from(record: CheckRecord) -> Self {
         use CheckQuestion as Q;
         match record {
-            CheckRecord::Consistent(r) => r.check(|p, a| Q::Consistent {
-                premise: choice(p, a),
-            }),
-            CheckRecord::Inconsistent(r) => r.check(|p, a| Q::Inconsistent {
-                premise: choice(p, a),
-            }),
-            CheckRecord::Entails(r) => r.check(|p, pa, g, ga| Q::Entails {
-                premise: choice(p, pa),
-                goal: choice(g, ga),
-            }),
-            CheckRecord::NotEntails(r) => r.check(|p, pa, g, ga| Q::NotEntails {
-                premise: choice(p, pa),
-                goal: choice(g, ga),
-            }),
-            CheckRecord::Closure(r) => r.check(|p, pa, g, ga| Q::Closure {
-                premise: choice(p, pa),
-                goal: choice(g, ga),
-            }),
+            CheckRecord::Consistent(r) => {
+                r.check(|p, a| Q::Consistent { premise: choice(p, a) })
+            },
+            CheckRecord::Inconsistent(r) => {
+                r.check(|p, a| Q::Inconsistent { premise: choice(p, a) })
+            },
+            CheckRecord::Entails(r) => {
+                r.check(|p, pa, g, ga| {
+                    Q::Entails {
+                        premise: choice(p, pa),
+                        goal:    choice(g, ga),
+                    }
+                })
+            },
+            CheckRecord::NotEntails(r) => {
+                r.check(|p, pa, g, ga| {
+                    Q::NotEntails {
+                        premise: choice(p, pa),
+                        goal:    choice(g, ga),
+                    }
+                })
+            },
+            CheckRecord::Closure(r) => {
+                r.check(|p, pa, g, ga| {
+                    Q::Closure {
+                        premise: choice(p, pa),
+                        goal:    choice(g, ga),
+                    }
+                })
+            },
             CheckRecord::Read(r) => r.check(|document| Q::Read { document }),
-            CheckRecord::Refuse(r) => r.check(|document| Q::Refuse { document }),
+            CheckRecord::Refuse(r) => {
+                r.check(|document| Q::Refuse { document })
+            },
             CheckRecord::Same(r) => r.check(|documents| Q::Same { documents }),
-            CheckRecord::Write(r) => r.check(|document, write_as| Q::Write { document, write_as }),
+            CheckRecord::Write(r) => {
+                r.check(|document, write_as| Q::Write { document, write_as })
+            },
             CheckRecord::Member(r) => {
                 r.check(|documents, profile| Q::Member { documents, profile })
-            }
+            },
             CheckRecord::NotMember(r) => {
-                r.check(|documents, profile| Q::NotMember { documents, profile })
-            }
+                r.check(|documents, profile| {
+                    Q::NotMember { documents, profile }
+                })
+            },
         }
     }
 }
 
 /// Writes the fields in the order that `docs/index-format.md` gives.
 impl Serialize for Check {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         use CheckQuestion as Q;
         let own = match &self.question {
             Q::Read { .. } | Q::Refuse { .. } | Q::Same { .. } => 1,
@@ -170,28 +200,37 @@ impl Serialize for Check {
         match &self.question {
             Q::Consistent { premise } | Q::Inconsistent { premise } => {
                 out.serialize_field("premise", &premise.normative)?;
-                out.serialize_field("premise_alternatives", &premise.alternatives)?;
-            }
-            Q::Entails { premise, goal }
-            | Q::NotEntails { premise, goal }
-            | Q::Closure { premise, goal } => {
+                out.serialize_field(
+                    "premise_alternatives",
+                    &premise.alternatives,
+                )?;
+            },
+            Q::Entails { premise, goal } |
+            Q::NotEntails { premise, goal } |
+            Q::Closure { premise, goal } => {
                 out.serialize_field("premise", &premise.normative)?;
-                out.serialize_field("premise_alternatives", &premise.alternatives)?;
+                out.serialize_field(
+                    "premise_alternatives",
+                    &premise.alternatives,
+                )?;
                 out.serialize_field("goal", &goal.normative)?;
                 out.serialize_field("goal_alternatives", &goal.alternatives)?;
-            }
+            },
             Q::Read { document } | Q::Refuse { document } => {
                 out.serialize_field("document", document)?;
-            }
-            Q::Same { documents } => out.serialize_field("documents", documents)?,
+            },
+            Q::Same { documents } => {
+                out.serialize_field("documents", documents)?;
+            },
             Q::Write { document, write_as } => {
                 out.serialize_field("document", document)?;
                 out.serialize_field("write_as", write_as)?;
-            }
-            Q::Member { documents, profile } | Q::NotMember { documents, profile } => {
+            },
+            Q::Member { documents, profile } |
+            Q::NotMember { documents, profile } => {
                 out.serialize_field("documents", documents)?;
                 out.serialize_field("profile", profile)?;
-            }
+            },
         }
         out.serialize_field("profiles", &self.profiles)?;
         out.serialize_field("semantics", &self.semantics)?;
@@ -206,7 +245,10 @@ impl schemars::JsonSchema for Check {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         CheckRecord::schema_name()
     }
-    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+
+    fn json_schema(
+        generator: &mut schemars::SchemaGenerator,
+    ) -> schemars::Schema {
         CheckRecord::json_schema(generator)
     }
 }

@@ -36,7 +36,7 @@
   ],
   "$defs": {
     "Archive": {
-      "description": "The official file that the cases of a suite were taken from.\n\nOnly its name and checksum are here. A reader of the suite never opens it,\nbecause it need not be in the package of the suite.",
+      "description": "The official file that the cases of a suite were taken from.\n\nOnly its name and checksum are here. A reader of the suite never opens it, because it need not be in the package of the suite.",
       "type": "object",
       "properties": {
         "file": {

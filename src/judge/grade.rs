@@ -1,9 +1,11 @@
 //! What an answer is worth. All of this is a pure function of check and answer.
 
-use super::{Answer, ProductErrorKind};
-use crate::index::{Check, CheckKind};
-use serde::{Deserialize, Serialize};
-use std::fmt;
+use {
+    super::{Answer, ProductErrorKind},
+    crate::index::{Check, CheckKind},
+    serde::{Deserialize, Serialize},
+    std::fmt,
+};
 
 /// The result of a check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -66,7 +68,9 @@ impl Check {
         }
         Grade::Erratum(match self.corrected.map(grade) {
             None => ErratumAnswer::NoRightAnswer,
-            Some(Grade::Passed | Grade::PassedNothingFound) => ErratumAnswer::AsCorrected,
+            Some(Grade::Passed | Grade::PassedNothingFound) => {
+                ErratumAnswer::AsCorrected
+            },
             Some(_) => ErratumAnswer::Other,
         })
     }
@@ -76,9 +80,11 @@ impl CheckKind {
     /// What this answer is worth, when nothing is wrong with the check.
     #[must_use]
     pub const fn grade(self, answer: &Answer) -> Grade {
-        use Answer as A;
-        use Failure as F;
-        use Grade::{Failed, Passed, PassedNothingFound};
+        use {
+            Answer as A,
+            Failure as F,
+            Grade::{Failed, Passed, PassedNothingFound},
+        };
         match answer {
             A::Unsupported(_) => return Grade::Unsupported,
             A::Crash(_) => return Failed(F::Crash),
@@ -90,34 +96,32 @@ impl CheckKind {
                     ProductErrorKind::Internal => F::ErrorInternal,
                     ProductErrorKind::Protocol => F::ErrorProtocol,
                 });
-            }
-            _ => {}
+            },
+            _ => {},
         }
         match (self, answer) {
-            (Self::Entails, A::Proved)
-            | (Self::NotEntails, A::Refuted)
-            | (Self::Consistent, A::Consistent)
-            | (Self::Inconsistent, A::Inconsistent)
-            | (Self::Read, A::Accepted | A::Same)
-            | (Self::Refuse, A::Refused)
-            | (Self::Closure | Self::Same | Self::Write, A::Same)
-            | (Self::Member, A::Member)
-            | (Self::NotMember, A::NotMember) => Passed,
-            (Self::NotEntails, A::NotDerived) | (Self::Consistent, A::NoneFound) => {
-                PassedNothingFound
-            }
-            (Self::Entails, A::NotDerived) | (Self::Inconsistent, A::NoneFound) => {
-                Failed(F::NothingFound)
-            }
-            (Self::Entails, A::Refuted)
-            | (Self::NotEntails, A::Proved)
-            | (Self::Consistent, A::Inconsistent)
-            | (Self::Inconsistent, A::Consistent)
-            | (Self::Read, A::Refused | A::Different(_))
-            | (Self::Refuse, A::Accepted | A::Same | A::Different(_))
-            | (Self::Closure | Self::Same | Self::Write, A::Different(_))
-            | (Self::Member, A::NotMember)
-            | (Self::NotMember, A::Member) => Failed(F::WrongAnswer),
+            (Self::Entails, A::Proved) |
+            (Self::NotEntails, A::Refuted) |
+            (Self::Consistent, A::Consistent) |
+            (Self::Inconsistent, A::Inconsistent) |
+            (Self::Read, A::Accepted | A::Same) |
+            (Self::Refuse, A::Refused) |
+            (Self::Closure | Self::Same | Self::Write, A::Same) |
+            (Self::Member, A::Member) |
+            (Self::NotMember, A::NotMember) => Passed,
+            (Self::NotEntails, A::NotDerived) |
+            (Self::Consistent, A::NoneFound) => PassedNothingFound,
+            (Self::Entails, A::NotDerived) |
+            (Self::Inconsistent, A::NoneFound) => Failed(F::NothingFound),
+            (Self::Entails, A::Refuted) |
+            (Self::NotEntails, A::Proved) |
+            (Self::Consistent, A::Inconsistent) |
+            (Self::Inconsistent, A::Consistent) |
+            (Self::Read, A::Refused | A::Different(_)) |
+            (Self::Refuse, A::Accepted | A::Same | A::Different(_)) |
+            (Self::Closure | Self::Same | Self::Write, A::Different(_)) |
+            (Self::Member, A::NotMember) |
+            (Self::NotMember, A::Member) => Failed(F::WrongAnswer),
             _ => Failed(F::AnswerToAnotherQuestion),
         }
     }
@@ -132,11 +136,13 @@ impl fmt::Display for Grade {
             Self::Unsupported => f.write_str("not supported"),
             Self::Erratum(ErratumAnswer::AsCorrected) => {
                 f.write_str("erratum, answer as corrected")
-            }
-            Self::Erratum(ErratumAnswer::Other) => f.write_str("erratum, other answer"),
+            },
+            Self::Erratum(ErratumAnswer::Other) => {
+                f.write_str("erratum, other answer")
+            },
             Self::Erratum(ErratumAnswer::NoRightAnswer) => {
                 f.write_str("erratum, no answer is known to be right")
-            }
+            },
         }
     }
 }

@@ -1,11 +1,17 @@
 //! Documents as files for the process.
 
-use super::ProcessError;
-use super::message::{FileMessage, ImportMessage, Request};
-use crate::product::{Asked, Input, Question};
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use tempfile::TempDir;
+use {
+    super::{
+        ProcessError,
+        message::{FileMessage, ImportMessage, Request},
+    },
+    crate::product::{Asked, Input, Question},
+    std::{
+        collections::HashMap,
+        path::{Path, PathBuf},
+    },
+    tempfile::TempDir,
+};
 
 /// A temporary folder with the documents of a run.
 ///
@@ -13,20 +19,17 @@ use tempfile::TempDir;
 /// or the role of the document, because a product may not know them.
 #[derive(Debug)]
 pub(super) struct Files {
-    folder: TempDir,
+    folder:  TempDir,
     /// The files by checksum and ending.
     written: HashMap<(String, String), PathBuf>,
-    count: usize,
+    count:   usize,
 }
 
 impl Files {
     pub(super) fn new() -> Result<Self, ProcessError> {
-        let folder = tempfile::Builder::new().prefix("conformance-").tempdir()?;
-        Ok(Self {
-            folder,
-            written: HashMap::new(),
-            count: 0,
-        })
+        let folder =
+            tempfile::Builder::new().prefix("conformance-").tempdir()?;
+        Ok(Self { folder, written: HashMap::new(), count: 0 })
     }
 
     /// The question as a message. Writes the documents that are new.
@@ -38,48 +41,39 @@ impl Files {
         let (mut premise, mut goal, mut documents) = (None, None, Vec::new());
         let (mut write_as, mut member_of) = (None, None);
         match &question.asked {
-            Asked::Consistency { premise: input } | Asked::Closure { premise: input } => {
+            Asked::Consistency { premise: input } |
+            Asked::Closure { premise: input } => {
                 premise = Some(self.file(input).await?);
-            }
-            Asked::Entailment {
-                premise: input,
-                goal: asked,
-            } => {
+            },
+            Asked::Entailment { premise: input, goal: asked } => {
                 premise = Some(self.file(input).await?);
                 if let Some(asked) = asked {
                     goal = Some(self.file(asked).await?);
                 }
-            }
-            Asked::Reading { document } => documents.push(self.file(document).await?),
-            Asked::Writing {
-                document,
-                write_as: syntax,
-            } => {
+            },
+            Asked::Reading { document } => {
+                documents.push(self.file(document).await?);
+            },
+            Asked::Writing { document, write_as: syntax } => {
                 documents.push(self.file(document).await?);
                 write_as = Some(syntax);
-            }
+            },
             Asked::Sameness { documents: both } => {
-                for input in both.iter() {
+                for input in both {
                     documents.push(self.file(input).await?);
                 }
-            }
-            Asked::Membership {
-                documents: all,
-                profile,
-            } => {
+            },
+            Asked::Membership { documents: all, profile } => {
                 for input in all {
                     documents.push(self.file(input).await?);
                 }
                 member_of = Some(profile);
-            }
+            },
         }
         let mut imports = Vec::new();
         for import in &question.imports {
             let document = self.file(&import.input).await?;
-            imports.push(ImportMessage {
-                iri: &import.iri,
-                document,
-            });
+            imports.push(ImportMessage { iri: &import.iri, document });
         }
         Ok(Request {
             id,
@@ -96,11 +90,14 @@ impl Files {
         })
     }
 
-    async fn file<'q>(&mut self, input: &'q Input) -> Result<FileMessage<'q>, ProcessError> {
+    async fn file<'q>(
+        &mut self,
+        input: &'q Input,
+    ) -> Result<FileMessage<'q>, ProcessError> {
         Ok(FileMessage {
-            path: self.path(input).await?,
-            media_type: input.media_type(),
-            base: input.base(),
+            path:              self.path(input).await?,
+            media_type:        input.media_type(),
+            base:              input.base(),
             declared_encoding: input.declared_encoding(),
         })
     }
@@ -128,7 +125,9 @@ impl Files {
     /// Removes a file with facts, if the process wrote one.
     pub(super) async fn remove(path: &Path) -> Result<(), ProcessError> {
         match tokio::fs::remove_file(path).await {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                Err(error.into())
+            },
             _ => Ok(()),
         }
     }

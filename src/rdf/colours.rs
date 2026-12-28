@@ -7,40 +7,51 @@
 //! by accident. That costs time and never a wrong answer, because a renaming
 //! is compared fact by fact before it counts.
 
-use super::limit::Steps;
-use super::{BlankLabel, ComparisonError, Fact, Term, TripleTerm};
-use std::collections::{HashMap, HashSet};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use {
+    super::{
+        BlankLabel,
+        ComparisonError,
+        Fact,
+        Term,
+        TripleTerm,
+        limit::Steps,
+    },
+    std::{
+        collections::{HashMap, HashSet},
+        hash::{DefaultHasher, Hash, Hasher},
+    },
+};
 
 /// The facts of the left and of the right set that don't fit.
 type Unmatched = (Vec<Fact>, Vec<Fact>);
 
 /// A fact, prepared for many rounds.
 struct Numbered<'f> {
-    fact: &'f Fact,
+    fact:   &'f Fact,
     /// A hash of everything except which blank nodes are in it.
-    shape: u64,
+    shape:  u64,
     /// The node at each place where a blank node is.
     places: Vec<usize>,
 }
 
-/// The blank nodes of both sets, numbered together: first those of the left set.
+/// The blank nodes of both sets, numbered together: first those of the left
+/// set.
 pub(super) struct Colours<'f> {
-    left: &'f [Fact],
-    right: &'f [Fact],
+    left:       &'f [Fact],
+    right:      &'f [Fact],
     /// The nodes of each fact, first the facts of the left set.
-    facts: Vec<Numbered<'f>>,
-    labels: Vec<&'f BlankLabel>,
+    facts:      Vec<Numbered<'f>>,
+    labels:     Vec<&'f BlankLabel>,
     left_nodes: usize,
     /// Nodes that never share a fact with another blank node. Those with the
     /// same colour can be exchanged, so any order is right.
-    alone: Vec<bool>,
+    alone:      Vec<bool>,
 }
 
 /// A choice between nodes that look the same.
 struct Attempt {
-    colours: Vec<u64>,
-    node: usize,
+    colours:  Vec<u64>,
+    node:     usize,
     partners: Vec<usize>,
 }
 
@@ -87,13 +98,12 @@ impl<'f> Colours<'f> {
                 });
             }
             if places.iter().any(|node| *node != places[0]) {
-                places.iter().for_each(|&node| self.alone[node] = false);
+                for &node in &places {
+                    self.alone[node] = false;
+                }
             }
-            self.facts.push(Numbered {
-                fact,
-                shape: shape.finish(),
-                places,
-            });
+            self.facts
+                .push(Numbered { fact, shape: shape.finish(), places });
         }
     }
 
@@ -105,12 +115,13 @@ impl<'f> Colours<'f> {
                 triple
                     .terms()
                     .for_each(|term| Self::hash_shape(term, hasher));
-            }
+            },
             Term::Iri(_) | Term::Literal(_) => (2_u8, term).hash(hasher),
         }
     }
 
-    /// None if a renaming exists. Otherwise the facts of each side that don't fit.
+    /// None if a renaming exists. Otherwise the facts of each side that don't
+    /// fit.
     pub(super) fn difference(
         &self,
         steps: &mut Steps,
@@ -128,17 +139,16 @@ impl<'f> Colours<'f> {
                     if self.is_renaming(&pairs) {
                         return Ok(None);
                     }
-                }
-                State::Open(node, partners) => attempts.push(Attempt {
-                    colours,
-                    node,
-                    partners,
-                }),
-                State::Unequal => {}
+                },
+                State::Open(node, partners) => {
+                    attempts.push(Attempt { colours, node, partners });
+                },
+                State::Unequal => {},
             }
             // Try the next partner of the last open choice.
             let mark = attempts.len() as u64;
-            let Some((attempt, partner)) = Self::next_partner(&mut attempts) else {
+            let Some((attempt, partner)) = Self::next_partner(&mut attempts)
+            else {
                 return Ok(Some(self.unequal(&first)));
             };
             let mut next = attempt.colours.clone();
@@ -161,7 +171,8 @@ impl<'f> Colours<'f> {
         Some((attempt, partner))
     }
 
-    /// Mixes the colours around each node into its own, until no colour splits any more.
+    /// Mixes the colours around each node into its own, until no colour splits
+    /// any more.
     fn refine(
         &self,
         mut colours: Vec<u64>,
@@ -173,9 +184,13 @@ impl<'f> Colours<'f> {
             let mut around = vec![0_u64; colours.len()];
             for fact in &self.facts {
                 for &node in &fact.places {
-                    let look = fact.places.iter().fold(fact.shape, |hash, &other| {
-                        mix(mix(hash, colours[other]), u64::from(other == node))
-                    });
+                    let look =
+                        fact.places.iter().fold(fact.shape, |hash, &other| {
+                            mix(
+                                mix(hash, colours[other]),
+                                u64::from(other == node),
+                            )
+                        });
                     // A sum, because the facts have no order.
                     around[node] = around[node].wrapping_add(mix(look, 0));
                 }
@@ -199,14 +214,18 @@ impl<'f> Colours<'f> {
     }
 
     /// The left and right nodes of each colour.
-    fn classes(&self, colours: &[u64]) -> HashMap<u64, (Vec<usize>, Vec<usize>)> {
-        let mut classes: HashMap<u64, (Vec<usize>, Vec<usize>)> = HashMap::new();
+    fn classes(
+        &self,
+        colours: &[u64],
+    ) -> HashMap<u64, (Vec<usize>, Vec<usize>)> {
+        let mut classes: HashMap<u64, (Vec<usize>, Vec<usize>)> =
+            HashMap::new();
         for (node, &colour) in colours.iter().enumerate() {
             let class = classes.entry(colour).or_default();
             if node < self.left_nodes {
-                class.0.push(node)
+                class.0.push(node);
             } else {
-                class.1.push(node)
+                class.1.push(node);
             }
         }
         classes
@@ -219,10 +238,13 @@ impl<'f> Colours<'f> {
             if left.len() != right.len() {
                 return State::Unequal;
             }
-            if left.len() == 1 || left.iter().chain(&right).all(|&node| self.alone[node]) {
+            if left.len() == 1 ||
+                left.iter().chain(&right).all(|&node| self.alone[node])
+            {
                 pairs.extend(left.into_iter().zip(right));
             } else {
-                // The smallest class, and of those the first, so that runs are alike.
+                // The smallest class, and of those the first, so that runs are
+                // alike.
                 let key = (right.len(), left[0]);
                 if open
                     .as_ref()
@@ -237,7 +259,8 @@ impl<'f> Colours<'f> {
         })
     }
 
-    /// Whether the left facts, renamed, are the right facts. Both have the same number.
+    /// Whether the left facts, renamed, are the right facts. Both have the same
+    /// number.
     fn is_renaming(&self, pairs: &[(usize, usize)]) -> bool {
         let names: HashMap<_, _> = pairs
             .iter()
@@ -246,10 +269,13 @@ impl<'f> Colours<'f> {
         let right: HashSet<&Fact> = self.right.iter().collect();
         self.left.iter().all(|fact| {
             let renamed = Fact {
-                subject: Self::rename(&fact.subject, &names),
+                subject:   Self::rename(&fact.subject, &names),
                 predicate: Self::rename(&fact.predicate, &names),
-                object: Self::rename(&fact.object, &names),
-                graph: fact.graph.as_ref().map(|graph| Self::rename(graph, &names)),
+                object:    Self::rename(&fact.object, &names),
+                graph:     fact
+                    .graph
+                    .as_ref()
+                    .map(|graph| Self::rename(graph, &names)),
             };
             right.contains(&renamed)
         })
@@ -257,12 +283,16 @@ impl<'f> Colours<'f> {
 
     fn rename(term: &Term, names: &HashMap<&BlankLabel, &BlankLabel>) -> Term {
         match term {
-            Term::Blank(label) => Term::Blank((*names.get(label).unwrap_or(&label)).clone()),
-            Term::Triple(triple) => Term::Triple(Box::new(TripleTerm {
-                subject: Self::rename(&triple.subject, names),
-                predicate: Self::rename(&triple.predicate, names),
-                object: Self::rename(&triple.object, names),
-            })),
+            Term::Blank(label) => {
+                Term::Blank((*names.get(label).unwrap_or(&label)).clone())
+            },
+            Term::Triple(triple) => {
+                Term::Triple(Box::new(TripleTerm {
+                    subject:   Self::rename(&triple.subject, names),
+                    predicate: Self::rename(&triple.predicate, names),
+                    object:    Self::rename(&triple.object, names),
+                }))
+            },
             Term::Iri(_) | Term::Literal(_) => term.clone(),
         }
     }
@@ -289,15 +319,16 @@ impl<'f> Colours<'f> {
         match (pick(left), pick(right)) {
             (left, right) if left.is_empty() && right.is_empty() => {
                 (self.left.to_vec(), self.right.to_vec())
-            }
+            },
             found => found,
         }
     }
 }
 
-/// Mixes a number into a hash (the last steps of SplitMix64).
+/// Mixes a number into a hash (the last steps of `SplitMix64`).
 const fn mix(hash: u64, value: u64) -> u64 {
-    let mut x = hash.rotate_left(23) ^ value.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut x =
+        hash.rotate_left(23) ^ value.wrapping_add(0x9e37_79b9_7f4a_7c15);
     x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     x ^ (x >> 31)

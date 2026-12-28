@@ -1,9 +1,13 @@
 //! What a product implements.
 
-use super::{FactSink, Question};
-use crate::index::{IriText, MediaType};
-use crate::judge::Answer;
-use std::future::{Future, ready};
+use {
+    super::{FactSink, Question},
+    crate::{
+        index::{IriText, MediaType},
+        judge::Answer,
+    },
+    std::future::{Future, ready},
+};
 
 /// A product under test, or the adapter around it.
 ///
@@ -23,9 +27,14 @@ pub trait Product: Send + Sync + 'static {
     ///
     /// A rules engine sends all its facts to `facts` and returns
     /// [`Reply::Facts`]; the runner then looks for the goal itself.
-    fn answer(&self, question: &Question, facts: &mut FactSink) -> impl Future<Output = Reply>;
+    fn answer(
+        &self,
+        question: &Question,
+        facts: &mut FactSink,
+    ) -> impl Future<Output = Reply>;
 
-    /// Gets ready for a question. The time for this does not count for the check.
+    /// Gets ready for a question. The time for this does not count for the
+    /// check.
     ///
     /// # Errors
     /// The answer to give when the product can't get ready.
@@ -34,25 +43,21 @@ pub trait Product: Send + Sync + 'static {
     }
 
     /// Whether the runner must ask one question at a time.
-    fn one_at_a_time(&self) -> bool {
-        false
-    }
+    fn one_at_a_time(&self) -> bool { false }
 
     /// Cleans up after the last question.
-    fn finish(&self) -> impl Future<Output = ()> {
-        ready(())
-    }
+    fn finish(&self) -> impl Future<Output = ()> { ready(()) }
 }
 
 /// Name and version of a product.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProductIdentity {
     /// The name.
-    pub name: String,
+    pub name:    String,
     /// The version.
     pub version: String,
     /// The address of the product, for reports.
-    pub iri: Option<IriText>,
+    pub iri:     Option<IriText>,
 }
 
 /// What a product gives back.
@@ -60,7 +65,8 @@ pub struct ProductIdentity {
 pub enum Reply {
     /// An answer.
     Answer(Answer),
-    /// All facts were sent to the sink. The runner makes the answer out of them.
+    /// All facts were sent to the sink. The runner makes the answer out of
+    /// them.
     Facts {
         /// Whether the product found a contradiction.
         contradiction: bool,
@@ -68,7 +74,5 @@ pub enum Reply {
 }
 
 impl From<Answer> for Reply {
-    fn from(answer: Answer) -> Self {
-        Self::Answer(answer)
-    }
+    fn from(answer: Answer) -> Self { Self::Answer(answer) }
 }

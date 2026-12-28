@@ -1,12 +1,17 @@
 //! Where the files of a suite are.
 
-use super::{DocumentReader, SuiteError};
-use crate::index::SuitePath;
-use std::borrow::Cow;
-use std::io;
-use std::path::{Path, PathBuf};
+use {
+    super::{DocumentReader, SuiteError},
+    crate::index::SuitePath,
+    std::{
+        borrow::Cow,
+        io,
+        path::{Path, PathBuf},
+    },
+};
 
-/// Finds a file that is embedded in a crate, by its path from the folder of the index.
+/// Finds a file that is embedded in a crate, by its path from the folder of the
+/// index.
 ///
 /// The bytes are borrowed when they are stored as they are, and owned when
 /// the crate has to unpack them first.
@@ -21,20 +26,26 @@ pub(super) enum Source {
 
 impl Source {
     /// Opens a file, without a look at its checksum.
-    pub(super) async fn open(&self, path: &SuitePath) -> Result<DocumentReader, SuiteError> {
+    pub(super) async fn open(
+        &self,
+        path: &SuitePath,
+    ) -> Result<DocumentReader, SuiteError> {
         match self {
             Self::Folder(root) => Self::open_in(root, path).await,
-            Self::Embedded(files) => files(path.as_str())
-                .map(DocumentReader::from_bytes)
-                .ok_or_else(|| SuiteError::NotEmbedded(path.to_string())),
+            Self::Embedded(files) => {
+                files(path.as_str())
+                    .map(DocumentReader::from_bytes)
+                    .ok_or_else(|| SuiteError::NotEmbedded(path.to_string()))
+            },
         }
     }
 
-    async fn open_in(root: &Path, path: &SuitePath) -> Result<DocumentReader, SuiteError> {
-        let failed = |error: io::Error| SuiteError::File {
-            path: path.clone(),
-            error,
-        };
+    async fn open_in(
+        root: &Path,
+        path: &SuitePath,
+    ) -> Result<DocumentReader, SuiteError> {
+        let failed =
+            |error: io::Error| SuiteError::File { path: path.clone(), error };
         // The path itself can't leave the folder; a link in it can.
         let real = tokio::fs::canonicalize(root.join(path.as_str()))
             .await

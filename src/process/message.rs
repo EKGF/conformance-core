@@ -1,29 +1,34 @@
 //! The messages of the protocol.
 
-use super::ProcessError;
-use crate::index::{Encoding, IriText, MediaType};
-use crate::judge::{Answer, ProductErrorKind, Task};
-use crate::product::Reply;
-use crate::profile::ProfileToken;
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use {
+    super::ProcessError,
+    crate::{
+        index::{Encoding, IriText, MediaType},
+        judge::{Answer, ProductErrorKind, Task},
+        product::Reply,
+        profile::ProfileToken,
+    },
+    serde::{Deserialize, Serialize},
+    std::path::PathBuf,
+};
 
 /// The version of the protocol.
 pub(super) const PROTOCOL: u32 = 1;
-/// The most characters of a wrong line, and of a message of a product, that are kept.
+/// The most characters of a wrong line, and of a message of a product, that are
+/// kept.
 const SHOWN: usize = 500;
 
 /// The first line of the process.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Hello {
-    protocol: u32,
-    pub(super) product: String,
-    pub(super) version: String,
+    protocol:               u32,
+    pub(super) product:     String,
+    pub(super) version:     String,
     #[serde(default)]
-    pub(super) iri: Option<IriText>,
-    pub(super) tasks: Vec<Task>,
-    pub(super) semantics: Vec<ProfileToken>,
+    pub(super) iri:         Option<IriText>,
+    pub(super) tasks:       Vec<Task>,
+    pub(super) semantics:   Vec<ProfileToken>,
     pub(super) media_types: Vec<MediaType>,
 }
 
@@ -38,12 +43,15 @@ impl Hello {
         match serde_json::from_slice::<ProtocolProbe>(line) {
             Ok(ProtocolProbe { protocol }) if protocol != PROTOCOL => {
                 Err(ProcessError::OtherProtocol {
-                    found: protocol,
+                    found:     protocol,
                     supported: PROTOCOL,
                 })
-            }
-            _ => serde_json::from_slice(line)
-                .map_err(|error| wrong(format!("the first line is wrong: {error}"), line)),
+            },
+            _ => {
+                serde_json::from_slice(line).map_err(|error| {
+                    wrong(format!("the first line is wrong: {error}"), line)
+                })
+            },
         }
     }
 }
@@ -51,33 +59,33 @@ impl Hello {
 /// A question. All fields are always there.
 #[derive(Debug, Serialize)]
 pub(super) struct Request<'q> {
-    pub(super) id: u64,
-    pub(super) task: Task,
-    pub(super) profile: &'q ProfileToken,
+    pub(super) id:        u64,
+    pub(super) task:      Task,
+    pub(super) profile:   &'q ProfileToken,
     pub(super) semantics: Option<&'q ProfileToken>,
-    pub(super) premise: Option<FileMessage<'q>>,
-    pub(super) goal: Option<FileMessage<'q>>,
+    pub(super) premise:   Option<FileMessage<'q>>,
+    pub(super) goal:      Option<FileMessage<'q>>,
     pub(super) documents: Vec<FileMessage<'q>>,
-    pub(super) write_as: Option<&'q MediaType>,
+    pub(super) write_as:  Option<&'q MediaType>,
     pub(super) member_of: Option<&'q ProfileToken>,
-    pub(super) imports: Vec<ImportMessage<'q>>,
+    pub(super) imports:   Vec<ImportMessage<'q>>,
     /// Where the process writes facts, if it answers with facts.
-    pub(super) facts: PathBuf,
+    pub(super) facts:     PathBuf,
 }
 
 /// A document of a question.
 #[derive(Debug, Serialize)]
 pub(super) struct FileMessage<'q> {
-    pub(super) path: PathBuf,
-    pub(super) media_type: &'q MediaType,
-    pub(super) base: Option<&'q IriText>,
+    pub(super) path:              PathBuf,
+    pub(super) media_type:        &'q MediaType,
+    pub(super) base:              Option<&'q IriText>,
     pub(super) declared_encoding: Option<&'q Encoding>,
 }
 
 /// An imported document of a question.
 #[derive(Debug, Serialize)]
 pub(super) struct ImportMessage<'q> {
-    pub(super) iri: &'q IriText,
+    pub(super) iri:      &'q IriText,
     pub(super) document: FileMessage<'q>,
 }
 
@@ -85,14 +93,14 @@ pub(super) struct ImportMessage<'q> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AnswerMessage {
-    id: u64,
-    answer: AnswerName,
+    id:            u64,
+    answer:        AnswerName,
     #[serde(default)]
     contradiction: Option<bool>,
     #[serde(default)]
-    reason: Option<String>,
+    reason:        Option<String>,
     #[serde(default)]
-    error: Option<ErrorName>,
+    error:         Option<ErrorName>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -127,8 +135,9 @@ enum ErrorName {
 impl AnswerMessage {
     /// Reads the answer to the question with this id.
     pub(super) fn parse(line: &[u8], id: u64) -> Result<Reply, ProcessError> {
-        let message: Self = serde_json::from_slice(line)
-            .map_err(|error| wrong(format!("the answer is wrong: {error}"), line))?;
+        let message: Self = serde_json::from_slice(line).map_err(|error| {
+            wrong(format!("the answer is wrong: {error}"), line)
+        })?;
         if message.id != id {
             return Err(wrong(
                 format!("the answer to question {id} has another id"),
@@ -149,20 +158,31 @@ impl AnswerMessage {
         let reason = self.reason.map(|reason| shorten(&reason));
         // Each answer has exactly the fields that belong to it.
         Some(Reply::Answer(
-            match (self.answer, self.contradiction, reason, self.error) {
+            match (
+                self.answer,
+                self.contradiction,
+                reason,
+                self.error,
+            ) {
                 (N::Facts, Some(contradiction), None, None) => {
                     return Some(Reply::Facts { contradiction });
-                }
-                (N::Different, None, Some(reason), None) => Answer::Different(reason),
-                (N::Unsupported, None, Some(reason), None) => Answer::Unsupported(reason),
-                (N::Error, None, Some(reason), Some(error)) => Answer::error(
-                    match error {
-                        ErrorName::Syntax => ProductErrorKind::Syntax,
-                        ErrorName::Limit => ProductErrorKind::Limit,
-                        ErrorName::Internal => ProductErrorKind::Internal,
-                    },
-                    reason,
-                ),
+                },
+                (N::Different, None, Some(reason), None) => {
+                    Answer::Different(reason)
+                },
+                (N::Unsupported, None, Some(reason), None) => {
+                    Answer::Unsupported(reason)
+                },
+                (N::Error, None, Some(reason), Some(error)) => {
+                    Answer::error(
+                        match error {
+                            ErrorName::Syntax => ProductErrorKind::Syntax,
+                            ErrorName::Limit => ProductErrorKind::Limit,
+                            ErrorName::Internal => ProductErrorKind::Internal,
+                        },
+                        reason,
+                    )
+                },
                 (N::Proved, None, None, None) => Answer::Proved,
                 (N::Refuted, None, None, None) => Answer::Refuted,
                 (N::NotDerived, None, None, None) => Answer::NotDerived,

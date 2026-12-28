@@ -1,16 +1,22 @@
 //! A process as a product.
 
-use super::ProcessError;
-use super::files::Files;
-use super::message::Hello;
-use super::session::Session;
-use crate::index::MediaType;
-use crate::judge::Answer;
-use crate::product::{FactSink, Product, ProductIdentity, Question, Reply, SinkError};
-use std::process::Command;
-use std::sync::OnceLock;
-use std::time::Duration;
-use tokio::sync::Mutex;
+use {
+    super::{ProcessError, files::Files, message::Hello, session::Session},
+    crate::{
+        index::MediaType,
+        judge::Answer,
+        product::{
+            FactSink,
+            Product,
+            ProductIdentity,
+            Question,
+            Reply,
+            SinkError,
+        },
+    },
+    std::{process::Command, sync::OnceLock, time::Duration},
+    tokio::sync::Mutex,
+};
 
 /// After so many starts in a row that fail, the process is not started again.
 const MAX_FAILED_STARTS: u32 = 3;
@@ -22,21 +28,21 @@ const MAX_FAILED_STARTS: u32 = 3;
 /// new one.
 #[derive(Debug)]
 pub struct ProcessProduct {
-    state: Mutex<State>,
+    state:       Mutex<State>,
     /// What the process said about itself at its first start.
-    hello: OnceLock<Hello>,
+    hello:       OnceLock<Hello>,
     start_limit: Duration,
-    max_facts: u64,
+    max_facts:   u64,
 }
 
 #[derive(Debug)]
 struct State {
-    command: tokio::process::Command,
+    command:       tokio::process::Command,
     /// Taken out during a question. So a question that is given up takes
     /// its process with it.
-    session: Option<Session>,
-    files: Option<Files>,
-    next_id: u64,
+    session:       Option<Session>,
+    files:         Option<Files>,
+    next_id:       u64,
     failed_starts: u32,
 }
 
@@ -46,16 +52,16 @@ impl ProcessProduct {
     #[must_use]
     pub fn new(command: Command) -> Self {
         Self {
-            state: Mutex::new(State {
-                command: command.into(),
-                session: None,
-                files: None,
-                next_id: 1,
+            state:       Mutex::new(State {
+                command:       command.into(),
+                session:       None,
+                files:         None,
+                next_id:       1,
                 failed_starts: 0,
             }),
-            hello: OnceLock::new(),
+            hello:       OnceLock::new(),
             start_limit: Duration::from_secs(30),
-            max_facts: 256 * 1024 * 1024,
+            max_facts:   256 * 1024 * 1024,
         }
     }
 
@@ -90,18 +96,24 @@ impl ProcessProduct {
                 "{MAX_FAILED_STARTS} starts failed"
             )));
         }
-        let result = match Session::start(&mut state.command, self.start_limit).await {
-            Ok((session, hello)) if *self.hello.get_or_init(|| hello.clone()) == hello => {
-                state.session = Some(session);
-                Ok(())
-            }
-            Ok((_, hello)) => Err(ProcessError::Line {
-                what: "the process says something else about itself than at its first start"
-                    .to_owned(),
-                line: format!("{hello:?}"),
-            }),
-            Err(error) => Err(error),
-        };
+        let result =
+            match Session::start(&mut state.command, self.start_limit).await {
+                Ok((session, hello))
+                    if *self.hello.get_or_init(|| hello.clone()) == hello =>
+                {
+                    state.session = Some(session);
+                    Ok(())
+                },
+                Ok((_, hello)) => {
+                    Err(ProcessError::Line {
+                        what: "the process says something else about itself \
+                               than at its first start"
+                            .to_owned(),
+                        line: format!("{hello:?}"),
+                    })
+                },
+                Err(error) => Err(error),
+            };
         state.failed_starts = if result.is_ok() {
             0
         } else {
@@ -122,22 +134,36 @@ impl ProcessProduct {
         }
         let semantics = question.semantics.as_ref()?;
         (!hello.semantics.is_empty() && !hello.semantics.contains(semantics))
-            .then(|| Answer::Unsupported(format!("{} has no {semantics}", hello.product)))
+            .then(|| {
+                Answer::Unsupported(format!(
+                    "{} has no {semantics}",
+                    hello.product
+                ))
+            })
     }
 
-    async fn ask(&self, question: &Question, facts: &mut FactSink) -> Result<Reply, ProcessError> {
+    async fn ask(
+        &self,
+        question: &Question,
+        facts: &mut FactSink,
+    ) -> Result<Reply, ProcessError> {
         let mut state = self.state.lock().await;
         let id = state.next_id;
         state.next_id += 1;
         if state.files.is_none() {
             state.files = Some(Files::new()?);
         }
-        let (Some(files), Some(mut session)) = (state.files.take(), state.session.take()) else {
-            return Err(ProcessError::GivenUp("there is no process".to_owned()));
+        let (Some(files), Some(mut session)) =
+            (state.files.take(), state.session.take())
+        else {
+            return Err(ProcessError::GivenUp(
+                "there is no process".to_owned(),
+            ));
         };
         let files = state.files.insert(files);
         let request = files.request(id, question).await?;
-        // An error or a given up question drops the session here, which stops the process.
+        // An error or a given up question drops the session here, which stops
+        // the process.
         let reply = session.ask(&request, self.max_facts).await?;
         if matches!(reply, Reply::Facts { .. }) {
             self.read_facts(&request.facts, facts).await?;
@@ -152,15 +178,16 @@ impl ProcessProduct {
         path: &std::path::Path,
         facts: &mut FactSink,
     ) -> Result<(), ProcessError> {
-        let unusable = |error: std::io::Error| ProcessError::Facts(error.to_string());
+        let unusable =
+            |error: std::io::Error| ProcessError::Facts(error.to_string());
         let file = tokio::fs::File::open(path).await.map_err(unusable)?;
         if file.metadata().await.map_err(unusable)?.len() > self.max_facts {
-            return Err(ProcessError::TooManyFacts {
-                limit: self.max_facts,
-            });
+            return Err(ProcessError::TooManyFacts { limit: self.max_facts });
         }
         match facts.send_all(file).await {
-            Err(SinkError::Read(error)) => Err(ProcessError::Facts(error.to_string())),
+            Err(SinkError::Read(error)) => {
+                Err(ProcessError::Facts(error.to_string()))
+            },
             // The sink remembers that it was full, and the runner says so.
             Err(SinkError::Limit(_)) | Ok(()) => Ok(()),
         }
@@ -169,10 +196,12 @@ impl ProcessProduct {
 
 impl Product for ProcessProduct {
     fn identity(&self) -> Option<ProductIdentity> {
-        self.hello.get().map(|hello| ProductIdentity {
-            name: hello.product.clone(),
-            version: hello.version.clone(),
-            iri: hello.iri.clone(),
+        self.hello.get().map(|hello| {
+            ProductIdentity {
+                name:    hello.product.clone(),
+                version: hello.version.clone(),
+                iri:     hello.iri.clone(),
+            }
         })
     }
 
@@ -195,9 +224,7 @@ impl Product for ProcessProduct {
         self.get_ready().await.map_err(ProcessError::into_answer)
     }
 
-    fn one_at_a_time(&self) -> bool {
-        true
-    }
+    fn one_at_a_time(&self) -> bool { true }
 
     async fn finish(&self) {
         let mut state = self.state.lock().await;

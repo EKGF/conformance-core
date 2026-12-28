@@ -1,13 +1,19 @@
 //! Lines from the process, and the end of its stderr.
 
-use super::ProcessError;
-use std::collections::VecDeque;
-use std::io;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::process::{ChildStderr, ChildStdout};
-use tokio::task::JoinHandle;
+use {
+    super::ProcessError,
+    std::{
+        collections::VecDeque,
+        io,
+        sync::{Arc, Mutex, PoisonError},
+        time::Duration,
+    },
+    tokio::{
+        io::{AsyncBufReadExt, AsyncReadExt, BufReader},
+        process::{ChildStderr, ChildStdout},
+        task::JoinHandle,
+    },
+};
 
 /// The longest line that is read. Facts go through a file, so lines are short.
 const MAX_LINE: usize = 1024 * 1024;
@@ -25,8 +31,11 @@ impl Lines {
         Self(BufReader::new(stdout))
     }
 
-    /// The next line without its end, or none when the process closed the channel.
-    pub(super) async fn next(&mut self) -> Result<Option<Vec<u8>>, ProcessError> {
+    /// The next line without its end, or none when the process closed the
+    /// channel.
+    pub(super) async fn next(
+        &mut self,
+    ) -> Result<Option<Vec<u8>>, ProcessError> {
         let mut line = Vec::new();
         loop {
             let buffer = self.0.fill_buf().await?;
@@ -48,9 +57,7 @@ impl Lines {
     }
 
     /// What was read after the last line, without waiting.
-    pub(super) fn rest(&self) -> &[u8] {
-        self.0.buffer()
-    }
+    pub(super) fn rest(&self) -> &[u8] { self.0.buffer() }
 
     /// Whether nothing waits to be read and the channel is open.
     pub(super) async fn is_quiet(&mut self) -> bool {
@@ -61,10 +68,11 @@ impl Lines {
     }
 }
 
-/// Reads stderr all the time, so that the process never has to wait, and keeps the end.
+/// Reads stderr all the time, so that the process never has to wait, and keeps
+/// the end.
 #[derive(Debug)]
 pub(super) struct ErrorOutput {
-    end: Arc<Mutex<VecDeque<u8>>>,
+    end:    Arc<Mutex<VecDeque<u8>>>,
     reader: JoinHandle<io::Result<()>>,
 }
 
@@ -79,7 +87,8 @@ impl ErrorOutput {
                 if count == 0 {
                     return Ok(());
                 }
-                let mut kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+                let mut kept =
+                    kept.lock().unwrap_or_else(PoisonError::into_inner);
                 kept.extend(&buffer[..count]);
                 let surplus = kept.len().saturating_sub(STDERR_KEPT);
                 kept.drain(..surplus);
@@ -90,7 +99,8 @@ impl ErrorOutput {
 
     /// The end of the output, ready to be added to a message.
     pub(super) async fn last_words(&mut self) -> String {
-        // Another process can hold stderr open, so the wait is short, whatever comes of it.
+        // Another process can hold stderr open, so the wait is short, whatever
+        // comes of it.
         let _ = tokio::time::timeout(LAST_WORDS, &mut self.reader).await;
         let kept = self.end.lock().unwrap_or_else(PoisonError::into_inner);
         let bytes: Vec<u8> = kept.iter().copied().collect();
@@ -105,7 +115,5 @@ impl ErrorOutput {
 }
 
 impl Drop for ErrorOutput {
-    fn drop(&mut self) {
-        self.reader.abort();
-    }
+    fn drop(&mut self) { self.reader.abort(); }
 }

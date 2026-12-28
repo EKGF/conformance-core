@@ -1,8 +1,9 @@
 //! What can go wrong with a process.
 
-use crate::judge::{Answer, ProductErrorKind};
-use std::io;
-use std::time::Duration;
+use {
+    crate::judge::{Answer, ProductErrorKind},
+    std::{io, time::Duration},
+};
 
 /// What went wrong with the process of a product.
 #[derive(Debug, thiserror::Error)]
@@ -15,7 +16,7 @@ pub enum ProcessError {
     #[error("the process said nothing in the first {} s{stderr}", limit.as_secs_f64())]
     SilentStart {
         /// The time that it had.
-        limit: Duration,
+        limit:  Duration,
         /// The end of what it wrote to stderr.
         stderr: String,
     },
@@ -28,15 +29,21 @@ pub enum ProcessError {
         stderr: String,
     },
     /// The process speaks another version of the protocol.
-    #[error("the process speaks protocol {found}, but this version speaks {supported}")]
+    #[error(
+        "the process speaks protocol {found}, but this version speaks \
+         {supported}"
+    )]
     OtherProtocol {
         /// The version of the process.
-        found: u32,
+        found:     u32,
         /// The version of this crate.
         supported: u32,
     },
     /// A line is not what the protocol asks for.
-    #[error("{what}. The process wrote: {line:?}. Output of the product itself must go to stderr")]
+    #[error(
+        "{what}. The process wrote: {line:?}. Output of the product itself \
+         must go to stderr"
+    )]
     Line {
         /// What is wrong.
         what: String,
@@ -71,14 +78,17 @@ impl ProcessError {
     pub(super) fn into_answer(self) -> Answer {
         let text = self.to_string();
         match self {
-            Self::Start(_) | Self::SilentStart { .. } | Self::Ended { .. } | Self::GivenUp(_) => {
-                Answer::Crash(text)
-            }
-            Self::TooManyFacts { .. } => Answer::error(ProductErrorKind::Limit, text),
-            Self::OtherProtocol { .. }
-            | Self::Line { .. }
-            | Self::LineTooLong { .. }
-            | Self::Facts(_) => Answer::error(ProductErrorKind::Protocol, text),
+            Self::Start(_) |
+            Self::SilentStart { .. } |
+            Self::Ended { .. } |
+            Self::GivenUp(_) => Answer::Crash(text),
+            Self::TooManyFacts { .. } => {
+                Answer::error(ProductErrorKind::Limit, text)
+            },
+            Self::OtherProtocol { .. } |
+            Self::Line { .. } |
+            Self::LineTooLong { .. } |
+            Self::Facts(_) => Answer::error(ProductErrorKind::Protocol, text),
             Self::Io(_) => Answer::error(ProductErrorKind::Internal, text),
         }
     }

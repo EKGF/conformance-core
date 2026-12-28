@@ -1,7 +1,6 @@
 //! Tests of the search for a goal and of the comparison of sets.
 
-use super::*;
-use std::fmt::Write as _;
+use {super::*, std::fmt::Write as _};
 
 async fn facts(text: &str) -> Vec<Fact> {
     let mut reader = FactReader::new(text.as_bytes(), FactSyntax::NQuads);
@@ -14,11 +13,13 @@ async fn facts(text: &str) -> Vec<Fact> {
 
 /// Short lines: `a p b` becomes `<urn:a> <urn:p> <urn:b> .` and `_:x` stays.
 fn long(text: &str) -> String {
-    text.split(';')
-        .filter(|line| !line.trim().is_empty())
-        .fold(String::new(), |mut all, line| {
+    text.split(';').filter(|line| !line.trim().is_empty()).fold(
+        String::new(),
+        |mut all, line| {
             for term in line.split_whitespace() {
-                let plain = term.starts_with("_:") || term.starts_with('"') || term.contains('<');
+                let plain = term.starts_with("_:") ||
+                    term.starts_with('"') ||
+                    term.contains('<');
                 let written = if plain {
                     term.to_owned()
                 } else {
@@ -27,7 +28,8 @@ fn long(text: &str) -> String {
                 write!(all, "{written} ").unwrap();
             }
             all + ".\n"
-        })
+        },
+    )
 }
 
 async fn search(
@@ -45,8 +47,8 @@ async fn search(
 async fn follows(given: &str, goal: &str) -> bool {
     search(given, goal, ComparisonLimit::default())
         .await
-        .unwrap()
-        == GoalResult::Found
+        .unwrap() ==
+        GoalResult::Found
 }
 
 async fn set(text: &str) -> FactSet {
@@ -105,8 +107,20 @@ async fn labels_of_goal_and_facts_are_apart() {
 async fn a_blank_node_can_mean_a_literal_or_a_graph() {
     assert!(follows("a p \"1\"", "a p _:x").await);
     assert!(follows("a p b g", "a p b _:g").await);
-    assert!(follows("a p <<(<urn:s><urn:t>_:o)>>", "a p <<(_:x<urn:t>_:y)>>").await);
-    assert!(!follows("a p <<(<urn:s><urn:t><urn:o>)>>", "a p <<(_:x<urn:t>_:x)>>").await);
+    assert!(
+        follows(
+            "a p <<(<urn:s><urn:t>_:o)>>",
+            "a p <<(_:x<urn:t>_:y)>>"
+        )
+        .await
+    );
+    assert!(
+        !follows(
+            "a p <<(<urn:s><urn:t><urn:o>)>>",
+            "a p <<(_:x<urn:t>_:x)>>"
+        )
+        .await
+    );
 }
 
 #[tokio::test]
@@ -142,7 +156,8 @@ async fn long_chains_are_no_problem() {
     assert!(same(&chain("_:a", 2000), &chain("_:b", 2000)).await);
 }
 
-/// Every node of `size` goes to every other one, unless both are in one of `parts` groups.
+/// Every node of `size` goes to every other one, unless both are in one of
+/// `parts` groups.
 fn network(label: &str, size: usize, parts: usize) -> String {
     let mut all = String::new();
     for a in 0..size {
@@ -155,21 +170,25 @@ fn network(label: &str, size: usize, parts: usize) -> String {
 
 #[tokio::test]
 async fn a_search_that_explodes_stops_with_an_error() {
-    // Ten nodes that all touch each other don't exist in a network of nine groups.
-    let limit = ComparisonLimit {
-        steps: 200_000,
-        ..ComparisonLimit::default()
-    };
-    let result = search(&network("n", 45, 9), &network("_:n", 10, 10), limit).await;
-    assert_eq!(result, Err(ComparisonError::Steps { limit: 200_000 }));
+    // Ten nodes that all touch each other don't exist in a network of nine
+    // groups.
+    let limit =
+        ComparisonLimit { steps: 200_000, ..ComparisonLimit::default() };
+    let result = search(
+        &network("n", 45, 9),
+        &network("_:n", 10, 10),
+        limit,
+    )
+    .await;
+    assert_eq!(
+        result,
+        Err(ComparisonError::Steps { limit: 200_000 })
+    );
 }
 
 #[tokio::test]
 async fn too_many_matches_stop_with_an_error() {
-    let limit = ComparisonLimit {
-        facts: 2,
-        ..ComparisonLimit::default()
-    };
+    let limit = ComparisonLimit { facts: 2, ..ComparisonLimit::default() };
     let result = search("a p b; a p c; a p d", "_:x p _:y", limit).await;
     assert_eq!(result, Err(ComparisonError::Facts { limit: 2 }));
     let mut set = FactSet::new(limit);
@@ -236,10 +255,7 @@ async fn many_nodes_that_look_alike_are_no_problem() {
 
 #[tokio::test]
 async fn a_comparison_that_explodes_stops_with_an_error() {
-    let limit = ComparisonLimit {
-        steps: 50_000,
-        ..ComparisonLimit::default()
-    };
+    let limit = ComparisonLimit { steps: 50_000, ..ComparisonLimit::default() };
     let mut sets = Vec::new();
     for label in ["_:a", "_:b"] {
         let mut set = FactSet::new(limit);
@@ -256,8 +272,11 @@ async fn a_comparison_that_explodes_stops_with_an_error() {
 
 #[tokio::test]
 async fn the_difference_is_named() {
-    let Comparison::Different { missing, extra } =
-        compare("a p b; _:x p c; _:y p d", "a p e; _:x p c; _:y p f").await
+    let Comparison::Different { missing, extra } = compare(
+        "a p b; _:x p c; _:y p d",
+        "a p e; _:x p c; _:y p f",
+    )
+    .await
     else {
         panic!()
     };

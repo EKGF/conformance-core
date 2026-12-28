@@ -1,7 +1,9 @@
 //! Cases.
 
-use super::{CaseId, CaseName, Check, Document, DocumentName, Import, IriText};
-use serde::{Deserialize, Serialize};
+use {
+    super::{CaseId, CaseName, Check, Document, DocumentName, Import, IriText},
+    serde::{Deserialize, Serialize},
+};
 
 /// A set of documents with one id, and the checks on them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -9,23 +11,24 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Case {
     /// The id of the case.
-    pub id: CaseId,
-    /// The exact name in the source. The id is made from it, and is safe as the name of a file.
-    pub name: CaseName,
+    pub id:        CaseId,
+    /// The exact name in the source. The id is made from it, and is safe as
+    /// the name of a file.
+    pub name:      CaseName,
     /// The IRI that the source gives to this case.
     #[serde(deserialize_with = "super::nullable")]
     #[cfg_attr(test, schemars(with = "super::nullable::Nullable<IriText>"))]
-    pub iri: Option<IriText>,
+    pub iri:       Option<IriText>,
     /// A title for people.
-    pub title: String,
+    pub title:     String,
     /// Who made or approved the case.
-    pub origin: Origin,
+    pub origin:    Origin,
     /// The files of the case.
     pub documents: Vec<Document>,
     /// The documents that others import.
-    pub imports: Vec<Import>,
+    pub imports:   Vec<Import>,
     /// The questions about the documents.
-    pub checks: Vec<Check>,
+    pub checks:    Vec<Check>,
 }
 
 impl Case {
@@ -41,7 +44,8 @@ impl Case {
     /// the document itself, or our conversion of it.
     #[must_use]
     pub fn as_facts(&self, name: &DocumentName) -> Option<&Document> {
-        let readable = |document: &&Document| document.media_type.is_line_based_rdf();
+        let readable =
+            |document: &&Document| document.media_type.is_line_based_rdf();
         self.document(name).filter(readable).or_else(|| {
             self.documents.iter().filter(readable).find(|document| {
                 document

@@ -1,9 +1,12 @@
 //! Tests of the list of known failures.
 
-use super::*;
-use crate::judge::{ErratumAnswer, Failure, Grade};
+use {
+    super::*,
+    crate::judge::{ErratumAnswer, Failure, Grade},
+};
 
-const ENTRY: &str = "[[failure]]\ncheck = \"a/b\"\nresult = \"nothing-found\"\nreason = \"why\"\n";
+const ENTRY: &str = "[[failure]]\ncheck = \"a/b\"\nresult = \
+                     \"nothing-found\"\nreason = \"why\"\n";
 
 #[test]
 fn a_list_is_read() {
@@ -26,15 +29,22 @@ fn a_wrong_list_is_refused() {
             Err(KnownFailuresError::Invalid(_))
         )
     };
-    assert!(invalid(ENTRY.replace("nothing-found", "sometimes")));
+    assert!(invalid(
+        ENTRY.replace("nothing-found", "sometimes")
+    ));
     assert!(invalid(ENTRY.replace("reason", "why")));
     assert!(invalid(ENTRY.replace("a/b", "a")));
-    assert!(invalid(ENTRY.replace("[[failure]]", "[[failures]]")));
+    assert!(invalid(
+        ENTRY.replace("[[failure]]", "[[failures]]")
+    ));
     assert!(invalid(format!("{ENTRY}note = 1\n")));
     let twice = KnownFailures::from_toml(&format!("{ENTRY}{ENTRY}"));
     assert!(matches!(twice, Err(KnownFailuresError::Twice(_))));
     let no_reason = KnownFailures::from_toml(&ENTRY.replace("why", " "));
-    assert!(matches!(no_reason, Err(KnownFailuresError::NoReason(_))));
+    assert!(matches!(
+        no_reason,
+        Err(KnownFailuresError::NoReason(_))
+    ));
 }
 
 #[test]
@@ -50,21 +60,32 @@ fn every_failure_has_the_same_name_in_the_file_and_in_messages() {
         Failure::Crash,
         Failure::TimeLimit,
     ] {
-        let known = KnownFailures::from_toml(&ENTRY.replace("nothing-found", &failure.to_string()));
-        assert_eq!(known.unwrap().iter().next().unwrap().result, failure);
+        let known = KnownFailures::from_toml(
+            &ENTRY.replace("nothing-found", &failure.to_string()),
+        );
+        assert_eq!(
+            known.unwrap().iter().next().unwrap().result,
+            failure
+        );
     }
 }
 
 #[test]
 fn a_check_that_is_not_in_the_list_must_not_fail() {
     assert_eq!(Verdict::of(Grade::Passed, None), Verdict::Good);
-    assert_eq!(Verdict::of(Grade::PassedNothingFound, None), Verdict::Good);
+    assert_eq!(
+        Verdict::of(Grade::PassedNothingFound, None),
+        Verdict::Good
+    );
     assert!(matches!(
         Verdict::of(Grade::Unsupported, None),
         Verdict::Noted(_)
     ));
     let erratum = Grade::Erratum(ErratumAnswer::Other);
-    assert!(matches!(Verdict::of(erratum, None), Verdict::Noted(_)));
+    assert!(matches!(
+        Verdict::of(erratum, None),
+        Verdict::Noted(_)
+    ));
     assert!(matches!(
         Verdict::of(Grade::Failed(Failure::Crash), None),
         Verdict::Bad(_)
@@ -87,6 +108,9 @@ fn a_check_in_the_list_must_fail_in_the_same_way() {
         Grade::PassedNothingFound,
         Grade::Unsupported,
     ] {
-        assert!(matches!(verdict(grade), Verdict::Bad(_)), "{grade}");
+        assert!(
+            matches!(verdict(grade), Verdict::Bad(_)),
+            "{grade}"
+        );
     }
 }

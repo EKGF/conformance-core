@@ -1,38 +1,52 @@
 //! One report: a product, a profile and the result of each check.
 
-use super::turtle::Quoted;
-use crate::judge::{Answer, Grade};
-use crate::product::ProductIdentity;
-use crate::profile::{ProfileToken, report_terms};
-use crate::runner::{CheckResult, Record, SelectionResult};
-use std::fmt::{self, Display, Formatter};
+use {
+    super::turtle::Quoted,
+    crate::{
+        judge::{Answer, Grade},
+        product::ProductIdentity,
+        profile::{ProfileToken, report_terms},
+        runner::{CheckResult, Record, SelectionResult},
+    },
+    std::fmt::{self, Display, Formatter},
+};
 
 /// The report in Turtle. The records are sorted and there is no date in it,
 /// so the same results give the same text.
 pub(crate) struct EarlReport<'r> {
     product: &'r ProductIdentity,
-    result: &'r SelectionResult,
+    result:  &'r SelectionResult,
 }
 
 impl<'r> EarlReport<'r> {
-    pub(crate) const fn new(product: &'r ProductIdentity, result: &'r SelectionResult) -> Self {
+    pub(crate) const fn new(
+        product: &'r ProductIdentity,
+        result: &'r SelectionResult,
+    ) -> Self {
         Self { product, result }
     }
 
     fn subject(&self) -> String {
-        self.product
-            .iri
-            .as_ref()
-            .map_or_else(|| "_:product".to_owned(), |iri| format!("<{iri}>"))
+        self.product.iri.as_ref().map_or_else(
+            || "_:product".to_owned(),
+            |iri| format!("<{iri}>"),
+        )
     }
 
     fn head(&self, f: &mut Formatter<'_>) -> fmt::Result {
         writeln!(f, "@prefix conf: <{}> .", report_terms())?;
         writeln!(f, "@prefix dct: <http://purl.org/dc/terms/> .")?;
-        writeln!(f, "@prefix doap: <http://usefulinc.com/ns/doap#> .")?;
+        writeln!(
+            f,
+            "@prefix doap: <http://usefulinc.com/ns/doap#> ."
+        )?;
         writeln!(f, "@prefix earl: <http://www.w3.org/ns/earl#> .")?;
         writeln!(f, "\n_:runner a earl:Assertor, earl:Software ;")?;
-        writeln!(f, "    dct:title {} ;", Quoted(env!("CARGO_PKG_NAME")))?;
+        writeln!(
+            f,
+            "    dct:title {} ;",
+            Quoted(env!("CARGO_PKG_NAME"))
+        )?;
         writeln!(
             f,
             "    doap:revision {} .",
@@ -43,8 +57,16 @@ impl<'r> EarlReport<'r> {
             "\n{} a doap:Project, earl:Software, earl:TestSubject ;",
             self.subject()
         )?;
-        writeln!(f, "    dct:title {} ;", Quoted(&self.product.name))?;
-        writeln!(f, "    doap:name {} ;", Quoted(&self.product.name))?;
+        writeln!(
+            f,
+            "    dct:title {} ;",
+            Quoted(&self.product.name)
+        )?;
+        writeln!(
+            f,
+            "    doap:name {} ;",
+            Quoted(&self.product.name)
+        )?;
         let version = Quoted(&self.product.version);
         writeln!(
             f,
@@ -59,16 +81,30 @@ impl<'r> EarlReport<'r> {
         let id = Quoted(record.check.as_str());
         match &record.case_iri {
             Some(iri) => writeln!(f, "    earl:test <{iri}> ;")?,
-            None => writeln!(
-                f,
-                "    earl:test [ a earl:TestCase ; dct:identifier {id} ] ;"
-            )?,
+            None => {
+                writeln!(
+                    f,
+                    "    earl:test [ a earl:TestCase ; dct:identifier {id} ] ;"
+                )?;
+            },
         }
         writeln!(f, "    earl:mode earl:automatic ;")?;
-        writeln!(f, "    conf:suite {} ;", Quoted(self.result.suite.as_str()))?;
+        writeln!(
+            f,
+            "    conf:suite {} ;",
+            Quoted(self.result.suite.as_str())
+        )?;
         writeln!(f, "    conf:check {id} ;")?;
-        writeln!(f, "    conf:kind {} ;", Quoted(record.kind.as_str()))?;
-        writeln!(f, "    conf:profile {} ;", Named(&self.result.profile))?;
+        writeln!(
+            f,
+            "    conf:kind {} ;",
+            Quoted(record.kind.as_str())
+        )?;
+        writeln!(
+            f,
+            "    conf:profile {} ;",
+            Named(&self.result.profile)
+        )?;
         if let Some(semantics) = &self.result.semantics {
             writeln!(f, "    conf:semantics {} ;", Named(semantics))?;
         }
@@ -94,14 +130,21 @@ impl Display for EarlReport<'_> {
     }
 }
 
-/// A profile: its address, or only its name when nobody has given it an address.
+/// A profile: its address, or only its name when nobody has given it an
+/// address.
 struct Named<'r>(&'r ProfileToken);
 
 impl Display for Named<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self.0.resolve() {
             Ok(profile) => write!(f, "<{}>", profile.iri()),
-            Err(unlisted) => write!(f, "[ dct:identifier {} ]", Quoted(unlisted.token.as_str())),
+            Err(unlisted) => {
+                write!(
+                    f,
+                    "[ dct:identifier {} ]",
+                    Quoted(unlisted.token.as_str())
+                )
+            },
         }
     }
 }
@@ -111,7 +154,8 @@ const fn outcome(record: &Record) -> &'static str {
         Some(Grade::Passed | Grade::PassedNothingFound) => "passed",
         Some(Grade::Failed(_)) => "failed",
         Some(Grade::Unsupported) => "inapplicable",
-        // The check or the suite is wrong, so nothing is known about the product.
+        // The check or the suite is wrong, so nothing is known about the
+        // product.
         Some(Grade::Erratum(_)) | None => "cantTell",
     }
 }
@@ -120,17 +164,19 @@ const fn outcome(record: &Record) -> &'static str {
 fn notes(record: &Record) -> Vec<String> {
     let mut notes = Vec::new();
     match &record.result {
-        CheckResult::NotJudged(why) => notes.push(format!("the suite is damaged: {why}")),
-        CheckResult::Graded {
-            grade: Grade::Passed,
-            ..
-        } => {}
-        // The text of an answer can differ between runs, so only errors have it.
-        CheckResult::Graded { grade, answer, .. } => notes.push(match answer {
-            Answer::Unsupported(why) => format!("{grade}: {why}"),
-            Answer::Error(error) => format!("{grade}: {}", error.message),
-            _ => grade.to_string(),
-        }),
+        CheckResult::NotJudged(why) => {
+            notes.push(format!("the suite is damaged: {why}"));
+        },
+        CheckResult::Graded { grade: Grade::Passed, .. } => {},
+        // The text of an answer can differ between runs, so only errors have
+        // it.
+        CheckResult::Graded { grade, answer, .. } => {
+            notes.push(match answer {
+                Answer::Unsupported(why) => format!("{grade}: {why}"),
+                Answer::Error(error) => format!("{grade}: {}", error.message),
+                _ => grade.to_string(),
+            });
+        },
     }
     notes.extend(
         record
@@ -145,6 +191,8 @@ fn notes(record: &Record) -> Vec<String> {
             .map(|reason| format!("known failure: {reason}")),
     );
     let versions = record.versions.iter();
-    notes.extend(versions.map(|name| format!("read from another version of the document: {name}")));
+    notes.extend(versions.map(|name| {
+        format!("read from another version of the document: {name}")
+    }));
     notes
 }

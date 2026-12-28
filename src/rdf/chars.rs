@@ -16,6 +16,6 @@ pub(super) const fn starts_label(c: char, colon: bool) -> bool {
 
 /// Whether this character may be in a label. A `.` may be, but not at the end.
 pub(super) const fn continues_label(c: char, colon: bool) -> bool {
-    starts_label(c, colon)
-        || matches!(c, '-' | '.' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')
+    starts_label(c, colon) ||
+        matches!(c, '-' | '.' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')
 }

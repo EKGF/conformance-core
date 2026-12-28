@@ -1,15 +1,28 @@
 //! Takes the facts of a product and makes an answer out of them.
 
-use super::question::goal_facts;
-use crate::index::{Case, Check, CheckQuestion, Document};
-use crate::judge::{Answer, ProductErrorKind, Task};
-use crate::rdf::{
-    Comparison, ComparisonError, ComparisonLimit, Fact, FactReader, FactSet, FactSyntax,
-    GoalResult, GoalSearch, ReadError, TermPlaces,
+use {
+    super::question::goal_facts,
+    crate::{
+        index::{Case, Check, CheckQuestion, Document},
+        judge::{Answer, ProductErrorKind, Task},
+        rdf::{
+            Comparison,
+            ComparisonError,
+            ComparisonLimit,
+            Fact,
+            FactReader,
+            FactSet,
+            FactSyntax,
+            GoalResult,
+            GoalSearch,
+            ReadError,
+            TermPlaces,
+        },
+        suite::{Suite, SuiteError},
+    },
+    std::fmt::Write as _,
+    tokio::io::AsyncRead,
 };
-use crate::suite::{Suite, SuiteError};
-use std::fmt::Write as _;
-use tokio::io::AsyncRead;
 
 /// The most facts that are named in a message.
 const SHOWN: usize = 10;
@@ -20,8 +33,8 @@ const SHOWN: usize = 10;
 /// send faster than the facts are judged.
 #[derive(Debug)]
 pub struct FactSink {
-    task: Task,
-    look: Look,
+    task:  Task,
+    look:  Look,
     fault: Option<ComparisonError>,
 }
 
@@ -55,7 +68,8 @@ pub(crate) struct Judged {
 }
 
 impl FactSink {
-    /// The sink for a check. It reads the expected facts, if the suite has them.
+    /// The sink for a check. It reads the expected facts, if the suite has
+    /// them.
     pub(super) async fn for_check(
         suite: &Suite,
         case: &Case,
@@ -64,12 +78,11 @@ impl FactSink {
     ) -> Result<Self, SuiteError> {
         let task = check.kind().task();
         let expected = match &check.question {
-            CheckQuestion::Entails { goal, .. }
-            | CheckQuestion::NotEntails { goal, .. }
-            | CheckQuestion::Closure { goal, .. } => goal_facts(case, goal),
-            CheckQuestion::Read { document } | CheckQuestion::Write { document, .. } => {
-                case.as_facts(document)
-            }
+            CheckQuestion::Entails { goal, .. } |
+            CheckQuestion::NotEntails { goal, .. } |
+            CheckQuestion::Closure { goal, .. } => goal_facts(case, goal),
+            CheckQuestion::Read { document } |
+            CheckQuestion::Write { document, .. } => case.as_facts(document),
             _ => None,
         };
         let look = match expected {
@@ -79,18 +92,11 @@ impl FactSink {
                 if task == Task::Entailment {
                     Look::Goal(Box::new(GoalSearch::new(expected, limit)))
                 } else {
-                    Look::Compare {
-                        expected,
-                        given: FactSet::new(limit),
-                    }
+                    Look::Compare { expected, given: FactSet::new(limit) }
                 }
-            }
+            },
         };
-        Ok(Self {
-            task,
-            look,
-            fault: None,
-        })
+        Ok(Self { task, look, fault: None })
     }
 
     async fn read(
@@ -98,18 +104,18 @@ impl FactSink {
         document: &Document,
         limit: ComparisonLimit,
     ) -> Result<FactSet, SuiteError> {
-        let wrong = |why: String| SuiteError::Facts {
-            path: document.path.clone(),
-            why,
+        let wrong = |why: String| {
+            SuiteError::Facts { path: document.path.clone(), why }
         };
-        let syntax = if document.media_type.as_str() == "application/n-triples" {
+        let syntax = if document.media_type.as_str() == "application/n-triples"
+        {
             FactSyntax::NTriples
         } else {
             FactSyntax::NQuads
         };
         // A recorded closure may have a literal as a subject.
-        let mut reader =
-            FactReader::new(suite.open(document).await?, syntax).places(TermPlaces::Generalized);
+        let mut reader = FactReader::new(suite.open(document).await?, syntax)
+            .places(TermPlaces::Generalized);
         let mut facts = FactSet::new(limit);
         while let Some(fact) = reader
             .next()
@@ -127,6 +133,11 @@ impl FactSink {
     ///
     /// # Errors
     /// When there are too many facts. The product should stop then.
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "a sink that has to wait must fit in here later"
+    )]
     pub async fn send(&mut self, fact: Fact) -> Result<(), SinkError> {
         if let Some(fault) = self.fault {
             return Err(fault.into());
@@ -145,9 +156,12 @@ impl FactSink {
     ///
     /// # Errors
     /// When a line is wrong or there are too many facts.
-    pub async fn send_all(&mut self, source: impl AsyncRead + Unpin) -> Result<(), SinkError> {
-        let mut reader =
-            FactReader::new(source, FactSyntax::NQuads).places(TermPlaces::Generalized);
+    pub async fn send_all(
+        &mut self,
+        source: impl AsyncRead + Unpin,
+    ) -> Result<(), SinkError> {
+        let mut reader = FactReader::new(source, FactSyntax::NQuads)
+            .places(TermPlaces::Generalized);
         while let Some(fact) = reader.next().await? {
             self.send(fact).await?;
         }
@@ -156,53 +170,72 @@ impl FactSink {
 
     /// The answer, after the last fact.
     pub(crate) fn judge(self, contradiction: bool) -> Judged {
-        let plain = |answer| Judged {
-            answer,
-            detail: None,
-        };
+        let plain = |answer| Judged { answer, detail: None };
         match self.task {
             // From a contradiction follows everything.
             Task::Entailment if contradiction => return plain(Answer::Proved),
-            Task::Consistency if contradiction => return plain(Answer::Inconsistent),
+            Task::Consistency if contradiction => {
+                return plain(Answer::Inconsistent)
+            },
             Task::Consistency => return plain(Answer::NoneFound),
             Task::Sameness | Task::Membership => {
                 return plain(Answer::error(
                     ProductErrorKind::Internal,
                     "facts are no answer to this question",
                 ));
-            }
-            _ => {}
+            },
+            _ => {},
         }
         if let Some(fault) = self.fault {
-            return plain(Answer::error(ProductErrorKind::Limit, fault.to_string()));
+            return plain(Answer::error(
+                ProductErrorKind::Limit,
+                fault.to_string(),
+            ));
         }
         let result = match self.look {
-            Look::Nothing if self.task == Task::Reading => return plain(Answer::Accepted),
+            Look::Nothing if self.task == Task::Reading => {
+                return plain(Answer::Accepted)
+            },
             Look::Nothing => {
                 return plain(Answer::Unsupported(
-                    "the suite has no N-Triples version to compare the facts with".to_owned(),
+                    "the suite has no N-Triples version to compare the facts \
+                     with"
+                        .to_owned(),
                 ));
-            }
-            Look::Goal(search) => search.finish().map(|result| match result {
-                GoalResult::Found => plain(Answer::Proved),
-                GoalResult::Missing(missing) => Judged {
-                    answer: Answer::NotDerived,
-                    detail: Some(show("missing", &missing)),
-                },
-            }),
-            Look::Compare { expected, given } => expected.compare(&given).map(|result| {
-                plain(match result {
-                    Comparison::Same => Answer::Same,
-                    Comparison::Different { missing, extra } => Answer::Different(format!(
-                        "{}\n{}",
-                        show("missing", &missing),
-                        show("extra", &extra)
-                    )),
+            },
+            Look::Goal(search) => {
+                search.finish().map(|result| {
+                    match result {
+                        GoalResult::Found => plain(Answer::Proved),
+                        GoalResult::Missing(missing) => {
+                            Judged {
+                                answer: Answer::NotDerived,
+                                detail: Some(show("missing", &missing)),
+                            }
+                        },
+                    }
                 })
-            }),
+            },
+            Look::Compare { expected, given } => {
+                expected.compare(&given).map(|result| {
+                    plain(match result {
+                        Comparison::Same => Answer::Same,
+                        Comparison::Different { missing, extra } => {
+                            Answer::Different(format!(
+                                "{}\n{}",
+                                show("missing", &missing),
+                                show("extra", &extra)
+                            ))
+                        },
+                    })
+                })
+            },
         };
         result.unwrap_or_else(|error| {
-            plain(Answer::error(ProductErrorKind::Limit, error.to_string()))
+            plain(Answer::error(
+                ProductErrorKind::Limit,
+                error.to_string(),
+            ))
         })
     }
 }

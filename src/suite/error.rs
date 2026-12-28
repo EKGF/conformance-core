@@ -1,8 +1,9 @@
 //! Errors of suites.
 
-use crate::index::{IndexError, Sha256Digest, SuitePath};
-use std::io;
-use std::path::PathBuf;
+use {
+    crate::index::{IndexError, Sha256Digest, SuitePath},
+    std::{io, path::PathBuf},
+};
 
 /// Why a suite or one of its documents can't be used.
 #[derive(Debug, thiserror::Error)]
@@ -17,7 +18,7 @@ pub enum SuiteError {
         /// The folder.
         folder: PathBuf,
         /// What went wrong.
-        error: io::Error,
+        error:  io::Error,
     },
     /// The index is too large to be one.
     #[error("the index has {bytes} bytes; at most {limit} are read")]
@@ -31,7 +32,7 @@ pub enum SuiteError {
     #[error("the file {path} can't be read: {error}")]
     File {
         /// The path in the suite.
-        path: SuitePath,
+        path:  SuitePath,
         /// What went wrong.
         error: io::Error,
     },
@@ -50,16 +51,19 @@ pub enum SuiteError {
         /// The path in the suite.
         path: SuitePath,
         /// What is wrong.
-        why: String,
+        why:  String,
     },
     /// The content is not what the index says.
-    #[error("the file {path} has the checksum {found}, but the index says {expected}")]
+    #[error(
+        "the file {path} has the checksum {found}, but the index says \
+         {expected}"
+    )]
     Checksum {
         /// The path in the suite.
-        path: SuitePath,
+        path:     SuitePath,
         /// The checksum in the index.
         expected: Sha256Digest,
         /// The checksum of the file.
-        found: String,
+        found:    String,
     },
 }

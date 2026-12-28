@@ -3,9 +3,9 @@
   "suite": {
     "id": "example",
     "title": "Example suite of conformance-core",
-    "source": "https://github.com/legra-ai/conformance-core",
+    "source": "https://github.com/EKGF/conformance-core",
     "retrieved": null,
-    "licence": "https://www.apache.org/licenses/LICENSE-2.0",
+    "licence": "https://spdx.org/licenses/MIT",
     "archive": null
   },
   "cases": [

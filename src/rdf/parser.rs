@@ -1,18 +1,32 @@
 //! The grammar of one line.
 
-use super::chars::{continues_label, starts_label};
-use super::reader::Settings;
-use super::{
-    BlankLabel, Direction, Fact, FactSyntax, LanguageTag, Literal, LiteralKind, RdfVersion,
-    ReadErrorKind, Term, TermPlaces, TripleTerm,
+use {
+    super::{
+        BlankLabel,
+        Direction,
+        Fact,
+        FactSyntax,
+        LanguageTag,
+        Literal,
+        LiteralKind,
+        RdfVersion,
+        ReadErrorKind,
+        Term,
+        TermPlaces,
+        TripleTerm,
+        chars::{continues_label, starts_label},
+        reader::Settings,
+    },
+    crate::index::IriText,
 };
-use crate::index::IriText;
 
 /// The deepest nesting of triple terms that is read.
 const MAX_DEPTH: usize = 64;
 const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
-const LANG_STRING: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
-const DIR_LANG_STRING: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString";
+const LANG_STRING: &str =
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
+const DIR_LANG_STRING: &str =
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString";
 
 type Result<T> = std::result::Result<T, ReadErrorKind>;
 
@@ -30,25 +44,23 @@ impl Place {
         match self {
             Self::Subject => "an IRI or a blank node as subject",
             Self::Predicate => "an IRI as predicate",
-            Self::Object => "an IRI, a blank node, a literal or a triple term as object",
+            Self::Object => {
+                "an IRI, a blank node, a literal or a triple term as object"
+            },
             Self::Graph => "an IRI or a blank node as graph, or a '.'",
         }
     }
 }
 
 pub(super) struct Parser<'l> {
-    line: &'l str,
-    rest: &'l str,
+    line:     &'l str,
+    rest:     &'l str,
     settings: Settings,
 }
 
 impl<'l> Parser<'l> {
     pub(super) const fn new(line: &'l str, settings: Settings) -> Self {
-        Self {
-            line,
-            rest: line,
-            settings,
-        }
+        Self { line, rest: line, settings }
     }
 
     /// The fact in this line. None for an empty line, a comment or a version.
@@ -67,7 +79,9 @@ impl<'l> Parser<'l> {
         let subject = self.term(Place::Subject, 0)?;
         let predicate = self.term(Place::Predicate, 0)?;
         let object = self.term(Place::Object, 0)?;
-        let graph = if self.settings.syntax == FactSyntax::NQuads && !self.rest.starts_with('.') {
+        let graph = if self.settings.syntax == FactSyntax::NQuads &&
+            !self.rest.starts_with('.')
+        {
             Some(self.term(Place::Graph, 0)?)
         } else {
             None
@@ -76,12 +90,7 @@ impl<'l> Parser<'l> {
             return Err(self.expected("a '.'"));
         }
         self.end()?;
-        Ok(Some(Fact {
-            subject,
-            predicate,
-            object,
-            graph,
-        }))
+        Ok(Some(Fact { subject, predicate, object, graph }))
     }
 
     fn space(&mut self) {
@@ -115,10 +124,7 @@ impl<'l> Parser<'l> {
     }
 
     fn expected(&self, expected: &'static str) -> ReadErrorKind {
-        ReadErrorKind::Expected {
-            expected,
-            column: self.column(),
-        }
+        ReadErrorKind::Expected { expected, column: self.column() }
     }
 
     fn only_in_12(&self, what: &'static str) -> Result<()> {
@@ -139,9 +145,13 @@ impl<'l> Parser<'l> {
             self.triple(depth)?
         } else if self.rest.starts_with('<') {
             Term::Iri(self.iri()?)
-        } else if self.rest.starts_with("_:") && (any || !matches!(place, Place::Predicate)) {
+        } else if self.rest.starts_with("_:") &&
+            (any || !matches!(place, Place::Predicate))
+        {
             Term::Blank(self.blank()?)
-        } else if self.rest.starts_with('"') && (any || matches!(place, Place::Object)) {
+        } else if self.rest.starts_with('"') &&
+            (any || matches!(place, Place::Object))
+        {
             Term::Literal(self.literal()?)
         } else {
             return Err(self.expected(place.expected()));
@@ -179,12 +189,13 @@ impl<'l> Parser<'l> {
                 Some(c) => {
                     text.push(c);
                     self.rest = &self.rest[c.len_utf8()..];
-                }
+                },
                 None => return Err(self.expected("a '>'")),
             }
         }
         self.take(">");
-        IriText::new(text).map_err(|error| ReadErrorKind::Iri(error.value().to_owned()))
+        IriText::new(text)
+            .map_err(|error| ReadErrorKind::Iri(error.value().to_owned()))
     }
 
     fn blank(&mut self) -> Result<BlankLabel> {
@@ -216,7 +227,7 @@ impl<'l> Parser<'l> {
                 XSD_STRING => LiteralKind::String,
                 LANG_STRING | DIR_LANG_STRING => {
                     return Err(ReadErrorKind::LanguageMissing(datatype.into()));
-                }
+                },
                 _ => LiteralKind::Typed(datatype),
             }
         } else if self.take("@") {
@@ -289,10 +300,8 @@ impl<'l> Parser<'l> {
             Some(b'u') => 4,
             Some(b'U') => 8,
             _ => {
-                return Err(ReadErrorKind::Escape {
-                    column: self.column(),
-                });
-            }
+                return Err(ReadErrorKind::Escape { column: self.column() });
+            },
         };
         let c = self
             .rest
@@ -300,9 +309,7 @@ impl<'l> Parser<'l> {
             .filter(|digits| digits.bytes().all(|b| b.is_ascii_hexdigit()))
             .and_then(|digits| u32::from_str_radix(digits, 16).ok())
             .and_then(char::from_u32)
-            .ok_or_else(|| ReadErrorKind::Escape {
-                column: self.column(),
-            })?;
+            .ok_or_else(|| ReadErrorKind::Escape { column: self.column() })?;
         self.rest = &self.rest[2 + length..];
         Ok(c)
     }

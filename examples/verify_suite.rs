@@ -1,11 +1,15 @@
-//! Reads a suite, compares every checksum, and shows how many checks of each kind there are.
+//! Reads a suite, compares every checksum, and shows how many checks of each
+//! kind there are.
 //!
 //! `cargo run --example verify_suite -- <folder>`
 
-use conformance_core::index::{CheckKind, Index};
-use conformance_core::suite::Suite;
-use std::error::Error;
-use std::path::PathBuf;
+use {
+    conformance_core::{
+        index::{CheckKind, Index},
+        suite::Suite,
+    },
+    std::{error::Error, path::PathBuf},
+};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -17,8 +21,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let suite = Suite::open_folder(&folder).await?;
     suite.verify().await?;
     let index = suite.index();
-    if tokio::fs::read(folder.join(Index::FILE_NAME)).await? != index.to_json()?.as_bytes() {
-        return Err("the index is right, but not written in the one way it must be".into());
+    if tokio::fs::read(folder.join(Index::FILE_NAME)).await? !=
+        index.to_json()?.as_bytes()
+    {
+        return Err(
+            "the index is right, but not written in the one way it must be"
+                .into(),
+        );
     }
     println!("{}: {} cases", index.suite.id, index.cases.len());
     let checks = || index.cases.iter().flat_map(|case| &case.checks);

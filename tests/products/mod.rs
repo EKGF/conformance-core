@@ -2,17 +2,32 @@
 //! and one that goes wrong in a way of choice.
 
 #![allow(dead_code, reason = "each test uses a part of this module")]
+#![allow(
+    clippy::unused_async_trait_impl,
+    reason = "these products have nothing to wait for"
+)]
 
-use conformance_core::index::MediaType;
-use conformance_core::judge::{Answer, ProductErrorKind, Task};
-use conformance_core::product::{
-    Asked, FactSink, Input, Product, ProductIdentity, Question, Reply,
+use {
+    conformance_core::{
+        Arguments,
+        index::{CheckKind, MediaType},
+        judge::{Answer, ProductErrorKind, Task},
+        known::KnownFailures,
+        product::{
+            Asked,
+            FactSink,
+            Input,
+            Product,
+            ProductIdentity,
+            Question,
+            Reply,
+        },
+        runner::Selection,
+        suite::Suite,
+    },
+    std::{fs, path::Path},
+    tokio::io::AsyncReadExt,
 };
-use conformance_core::runner::Selection;
-use conformance_core::suite::Suite;
-use std::fs;
-use std::path::Path;
-use tokio::io::AsyncReadExt;
 
 /// The example suite.
 pub async fn example() -> Suite {
@@ -21,20 +36,22 @@ pub async fn example() -> Suite {
 
 /// The three selections of the example suite.
 pub fn selections(suite: &Suite) -> [Selection; 3] {
-    let select = |profile: &str| Selection::new(suite, profile.parse().unwrap());
+    let select =
+        |profile: &str| Selection::new(suite, profile.parse().unwrap());
     [
-        select("owl2-rl").semantics("owl2-rdf-based-semantics".parse().unwrap()),
+        select("owl2-rl")
+            .semantics("owl2-rdf-based-semantics".parse().unwrap()),
         select("owl2-dl"),
         select("rdf11-turtle"),
     ]
 }
 
-fn identity(name: &str) -> Option<ProductIdentity> {
-    Some(ProductIdentity {
-        name: name.to_owned(),
+fn identity(name: &str) -> ProductIdentity {
+    ProductIdentity {
+        name:    name.to_owned(),
         version: "1.0.0".to_owned(),
-        iri: None,
-    })
+        iri:     None,
+    }
 }
 
 /// Accepts everything and finds nothing. It still passes some checks.
@@ -42,18 +59,14 @@ fn identity(name: &str) -> Option<ProductIdentity> {
 pub struct Nothing;
 
 impl Product for Nothing {
-    fn identity(&self) -> Option<ProductIdentity> {
-        identity("nothing")
-    }
+    fn identity(&self) -> Option<ProductIdentity> { Some(identity("nothing")) }
 
-    fn reads(&self, _: &MediaType) -> bool {
-        true
-    }
+    fn reads(&self, _: &MediaType) -> bool { true }
 
     async fn answer(&self, question: &Question, _: &mut FactSink) -> Reply {
         match question.task() {
-            Task::Consistency | Task::Entailment | Task::Reading => Reply::Facts {
-                contradiction: false,
+            Task::Consistency | Task::Entailment | Task::Reading => {
+                Reply::Facts { contradiction: false }
             },
             other => Answer::Unsupported(format!("no {other}")).into(),
         }
@@ -151,9 +164,7 @@ impl Table {
 }
 
 impl Product for Table {
-    fn identity(&self) -> Option<ProductIdentity> {
-        identity("table")
-    }
+    fn identity(&self) -> Option<ProductIdentity> { Some(identity("table")) }
 
     fn reads(&self, media_type: &MediaType) -> bool {
         ["text/turtle", "application/n-triples"].contains(&media_type.as_str())
@@ -161,29 +172,38 @@ impl Product for Table {
 
     async fn answer(&self, question: &Question, facts: &mut FactSink) -> Reply {
         let (first, second) = match &question.asked {
-            Asked::Consistency { premise } | Asked::Closure { premise } => (premise, None),
+            Asked::Consistency { premise } | Asked::Closure { premise } => {
+                (premise, None)
+            },
             Asked::Entailment { premise, goal } => (premise, goal.as_ref()),
-            Asked::Reading { document } | Asked::Writing { document, .. } => (document, None),
-            Asked::Sameness { documents } => (&documents[0], Some(&documents[1])),
-            Asked::Membership { documents, .. } => (&documents[0], documents.get(1)),
+            Asked::Reading { document } | Asked::Writing { document, .. } => {
+                (document, None)
+            },
+            Asked::Sameness { documents } => {
+                (&documents[0], Some(&documents[1]))
+            },
+            Asked::Membership { documents, .. } => {
+                (&documents[0], documents.get(1))
+            },
             other => return Answer::Unsupported(format!("{other:?}")).into(),
         };
-        let (first, second) = (Self::text(Some(first)).await, Self::text(second).await);
+        let (first, second) = (
+            Self::text(Some(first)).await,
+            Self::text(second).await,
+        );
         let row = TABLE.iter().find(|(task, one, two, _)| {
-            *task == question.task() && first.contains(one) && second.contains(two)
+            *task == question.task() &&
+                first.contains(one) &&
+                second.contains(two)
         });
         match row.map(|(.., canned)| *canned) {
             None => Answer::Unsupported("not in the table".to_owned()).into(),
             Some(Canned::Is(answer)) => answer().into(),
-            Some(Canned::Contradiction) => Reply::Facts {
-                contradiction: true,
-            },
+            Some(Canned::Contradiction) => Reply::Facts { contradiction: true },
             Some(Canned::Facts(text)) => {
                 facts.send_all(text.as_bytes()).await.unwrap();
-                Reply::Facts {
-                    contradiction: false,
-                }
-            }
+                Reply::Facts { contradiction: false }
+            },
         }
     }
 }
@@ -210,20 +230,18 @@ pub enum Trouble {
 pub struct Troubled(pub Trouble);
 
 impl Product for Troubled {
-    fn identity(&self) -> Option<ProductIdentity> {
-        None
-    }
+    fn identity(&self) -> Option<ProductIdentity> { None }
 
-    fn reads(&self, _: &MediaType) -> bool {
-        true
-    }
+    fn reads(&self, _: &MediaType) -> bool { true }
 
     async fn answer(&self, _: &Question, facts: &mut FactSink) -> Reply {
         match self.0 {
             Trouble::Panic => panic!("on purpose"),
             Trouble::Wait => std::future::pending().await,
-            Trouble::Loop => loop {
-                std::thread::sleep(std::time::Duration::from_millis(50));
+            Trouble::Loop => {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
             },
             Trouble::Error(kind) => Answer::error(kind, "on purpose").into(),
             Trouble::OtherAnswer => Answer::Member.into(),
@@ -232,10 +250,8 @@ impl Product for Troubled {
                     .send_all(&b"<urn:a> <urn:b> <urn:c> .\n"[..])
                     .await
                     .unwrap();
-                Reply::Facts {
-                    contradiction: false,
-                }
-            }
+                Reply::Facts { contradiction: false }
+            },
         }
     }
 }
@@ -256,4 +272,32 @@ pub fn copy_example() -> tempfile::TempDir {
     let folder = tempfile::tempdir().unwrap();
     copy(Path::new("tests/suites/example"), folder.path());
     folder
+}
+
+pub fn arguments(more: &[&str]) -> Arguments {
+    Arguments::from_iter(["test", "--test-threads=2"].iter().chain(more))
+}
+
+pub fn known(entries: &[(&str, &str)]) -> KnownFailures {
+    let entry = |(check, result): &(&str, &str)| {
+        [
+            "[[failure]]",
+            &format!("check = \"{check}\""),
+            &format!("result = \"{result}\""),
+            "reason = \"r\"
+",
+        ]
+        .join(
+            "
+",
+        )
+    };
+    let text: String = entries.iter().map(entry).collect();
+    KnownFailures::from_toml(&text).unwrap()
+}
+
+/// Only the consistency checks of the example suite: one of each kind.
+pub async fn consistency() -> Selection {
+    let [logic, ..] = selections(&example().await);
+    logic.kinds([CheckKind::Consistent, CheckKind::Inconsistent])
 }

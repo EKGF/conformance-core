@@ -6,5 +6,7 @@ mod grade;
 #[cfg(test)]
 mod tests;
 
-pub use answer::{Answer, ProductError, ProductErrorKind, Task};
-pub use grade::{ErratumAnswer, Failure, Grade};
+pub use {
+    answer::{Answer, ProductError, ProductErrorKind, Task},
+    grade::{ErratumAnswer, Failure, Grade},
+};

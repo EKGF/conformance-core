@@ -1,22 +1,30 @@
 //! The runner.
 
-use super::RunnerError;
-use super::attempt::{Asker, Attempt};
-use super::outcome::{RunOutcome, SelectionResult};
-use super::record::{CheckResult, Record};
-use super::selection::{Selected, Selection};
-use super::settings::Settings;
-use crate::judge::Answer;
-use crate::known::Verdict;
-use crate::product::{Judged, Product};
-use crate::rdf::ComparisonLimit;
-use libtest_mimic::{Arguments, Completion, Failed, Trial};
-use std::collections::HashSet;
-use std::path::PathBuf;
-use std::process::ExitCode;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
-use tokio::runtime::Handle;
+use {
+    super::{
+        RunnerError,
+        attempt::{Asker, Attempt},
+        outcome::{RunOutcome, SelectionResult},
+        record::{CheckResult, Record},
+        selection::{Selected, Selection},
+        settings::Settings,
+    },
+    crate::{
+        judge::Answer,
+        known::Verdict,
+        product::{Judged, Product},
+        rdf::ComparisonLimit,
+    },
+    libtest_mimic::{Arguments, Completion, Failed, Trial},
+    std::{
+        collections::HashSet,
+        path::PathBuf,
+        process::ExitCode,
+        sync::{Arc, Mutex, PoisonError},
+        time::Duration,
+    },
+    tokio::runtime::Handle,
+};
 
 /// The results of a selection while the checks run.
 type Records = Arc<Mutex<Vec<Record>>>;
@@ -38,10 +46,10 @@ type Records = Arc<Mutex<Vec<Record>>>;
 /// ```
 #[derive(Debug)]
 pub struct Runner<P> {
-    product: P,
+    product:    P,
     selections: Vec<Selection>,
-    settings: Settings,
-    reports: Option<PathBuf>,
+    settings:   Settings,
+    reports:    Option<PathBuf>,
 }
 
 impl<P: Product> Runner<P> {
@@ -69,7 +77,8 @@ impl<P: Product> Runner<P> {
         self
     }
 
-    /// The time that the product has to get ready for a check. A minute by default.
+    /// The time that the product has to get ready for a check. A minute by
+    /// default.
     #[must_use]
     pub const fn start_limit(mut self, limit: Duration) -> Self {
         self.settings.start = limit;
@@ -99,28 +108,32 @@ impl<P: Product> Runner<P> {
             Ok(outcome) => {
                 eprint!("{}", outcome.summary());
                 outcome.exit_code()
-            }
+            },
             Err(error) => {
                 eprintln!("error: {error}");
                 ExitCode::FAILURE
-            }
+            },
         }
     }
 
     /// Runs the checks that the arguments ask for, or only lists them.
     ///
-    /// The runtime needs its timer and its input and output, as `#[tokio::main]` gives them.
+    /// The runtime needs its timer and its input and output, as
+    /// `#[tokio::main]` gives them.
     ///
     /// # Errors
     /// When the run can't start or a report can't be written.
-    pub async fn run(self, arguments: &Arguments) -> Result<RunOutcome, RunnerError> {
+    pub async fn run(
+        self,
+        arguments: &Arguments,
+    ) -> Result<RunOutcome, RunnerError> {
         self.validate()?;
         let product = Arc::new(self.product);
         let asker = Arc::new(Asker {
-            product: Arc::clone(&product),
-            runtime: Handle::current(),
+            product:  Arc::clone(&product),
+            runtime:  Handle::current(),
             settings: self.settings,
-            turn: Mutex::new(()),
+            turn:     Mutex::new(()),
         });
         let mut trials = Vec::new();
         let mut running = Vec::new();
@@ -128,7 +141,11 @@ impl<P: Product> Runner<P> {
             let selection = Arc::new(selection);
             let records = Records::default();
             let selected = selection.selected();
-            running.push((Arc::clone(&selection), Arc::clone(&records), selected.len()));
+            running.push((
+                Arc::clone(&selection),
+                Arc::clone(&records),
+                selected.len(),
+            ));
             trials.extend(selected.into_iter().map(|at| {
                 Self::trial(
                     Arc::clone(&asker),
@@ -142,15 +159,20 @@ impl<P: Product> Runner<P> {
         if !arguments.list {
             product.finish().await;
         }
-        let results = running.into_iter().map(|(selection, records, selected)| {
-            let mut records =
-                std::mem::take(&mut *records.lock().unwrap_or_else(PoisonError::into_inner));
-            records.sort_by(|a, b| a.check.cmp(&b.check));
-            SelectionResult::new(&selection, selected, records)
-        });
-        let outcome = RunOutcome::new(product.identity(), results.collect(), conclusion);
-        if let Some(folder) = &self.reports
-            && !arguments.list
+        let results =
+            running.into_iter().map(|(selection, records, selected)| {
+                let mut records = std::mem::take(
+                    &mut *records
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner),
+                );
+                records.sort_by(|a, b| a.check.cmp(&b.check));
+                SelectionResult::new(&selection, selected, records)
+            });
+        let outcome =
+            RunOutcome::new(product.identity(), results.collect(), conclusion);
+        if let Some(folder) = &self.reports &&
+            !arguments.list
         {
             outcome.write_reports(folder).await?;
         }
@@ -195,13 +217,16 @@ impl<P: Product> Runner<P> {
         let (_, check) = selection.get(at);
         let name = format!("{selection}::{}::{}", check.kind(), check.id);
         Trial::ignorable_test(name, move || {
-            let record = Self::record(&selection, at, asker.ask(&selection, at));
+            let record =
+                Self::record(&selection, at, asker.ask(&selection, at));
             let (_, check) = selection.get(at);
             let verdict = match &record.result {
                 CheckResult::Graded { grade, .. } => {
                     Verdict::of(*grade, selection.known.get(&check.id))
-                }
-                CheckResult::NotJudged(why) => Verdict::Bad(format!("the suite is damaged: {why}")),
+                },
+                CheckResult::NotJudged(why) => {
+                    Verdict::Bad(format!("the suite is damaged: {why}"))
+                },
             };
             let verdict = match (verdict, &record.result) {
                 (
@@ -221,7 +246,9 @@ impl<P: Product> Runner<P> {
             match verdict {
                 Verdict::Good => Ok(Completion::Completed),
                 Verdict::Noted(why) => Ok(Completion::ignored_with(why)),
-                Verdict::Bad(why) => Err(Failed::from(format!("{why}\n{message}"))),
+                Verdict::Bad(why) => {
+                    Err(Failed::from(format!("{why}\n{message}")))
+                },
             }
         })
     }
@@ -230,10 +257,12 @@ impl<P: Product> Runner<P> {
         let (case, check) = selection.get(at);
         let result = match attempt.judged {
             Err(why) => CheckResult::NotJudged(why),
-            Ok(Judged { answer, detail }) => CheckResult::Graded {
-                grade: check.grade(&answer),
-                answer,
-                detail,
+            Ok(Judged { answer, detail }) => {
+                CheckResult::Graded {
+                    grade: check.grade(&answer),
+                    answer,
+                    detail,
+                }
             },
         };
         let index = selection.suite.index();

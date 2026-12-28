@@ -1,7 +1,9 @@
 //! Facts as N-Quads.
 
-use super::{Direction, Fact, Literal, LiteralKind, Term, TripleTerm};
-use std::fmt::{self, Display, Formatter, Write as _};
+use {
+    super::{Direction, Fact, Literal, LiteralKind, Term, TripleTerm},
+    std::fmt::{self, Display, Formatter, Write as _},
+};
 
 /// One line of N-Quads, without the line end.
 impl Display for Fact {
@@ -59,7 +61,7 @@ impl Display for Literal {
                     Some(Direction::LeftToRight) => f.write_str("--ltr"),
                     Some(Direction::RightToLeft) => f.write_str("--rtl"),
                 }
-            }
+            },
         }
     }
 }

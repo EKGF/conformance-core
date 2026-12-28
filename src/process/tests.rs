@@ -1,15 +1,21 @@
 //! Tests of the messages and of the document that describes them.
 
-use super::ProcessError;
-use super::files::Files;
-use super::message::{AnswerMessage, Hello, Request};
-use crate::index::CheckKind;
-use crate::judge::{Answer, Task};
-use crate::product::{Prepared, Reply, prepare};
-use crate::rdf::ComparisonLimit;
-use crate::suite::Suite;
-use serde::de::IgnoredAny;
-use std::collections::BTreeMap;
+use {
+    super::{
+        ProcessError,
+        files::Files,
+        message::{AnswerMessage, Hello, Request},
+    },
+    crate::{
+        index::CheckKind,
+        judge::{Answer, Task},
+        product::{Prepared, Reply, prepare},
+        rdf::ComparisonLimit,
+        suite::Suite,
+    },
+    serde::de::IgnoredAny,
+    std::collections::BTreeMap,
+};
 
 const DOCUMENT: &str = include_str!("../../docs/process-protocol.md");
 
@@ -31,25 +37,19 @@ fn the_first_line_of_the_document_is_right() {
 #[test]
 fn a_newer_protocol_is_named_even_if_all_else_is_new() {
     let error = Hello::parse(br#"{"protocol": 2, "new": 1}"#).unwrap_err();
-    assert!(matches!(
-        error,
-        ProcessError::OtherProtocol {
-            found: 2,
-            supported: 1
-        }
-    ));
+    assert!(matches!(error, ProcessError::OtherProtocol {
+        found:     2,
+        supported: 1,
+    }));
 }
 
 #[test]
 fn every_answer_in_the_document_is_read() {
     let line = example(r#"{"id": 7, "answer""#);
     let reply = AnswerMessage::parse(line.as_bytes(), 7).unwrap();
-    assert!(matches!(
-        reply,
-        Reply::Facts {
-            contradiction: false
-        }
-    ));
+    assert!(matches!(reply, Reply::Facts {
+        contradiction: false,
+    }));
     let table = DOCUMENT.split("| Answer | Meaning").nth(1).unwrap();
     let rows = table
         .lines()
@@ -82,7 +82,10 @@ fn every_answer_in_the_document_is_read() {
                 ""
             };
             let line = format!(r#"{{"id":1,"answer":"{name}"{other}}}"#);
-            assert!(AnswerMessage::parse(line.as_bytes(), 1).is_err(), "{line}");
+            assert!(
+                AnswerMessage::parse(line.as_bytes(), 1).is_err(),
+                "{line}"
+            );
             count += 1;
         }
     }
@@ -98,11 +101,14 @@ fn the_document_has_every_task() {
         .take_while(|line| line.starts_with('|'));
     let tasks: Vec<Task> = rows
         .map(|row| {
-            serde_json::from_str(&row.split('`').nth(1).map(|t| format!("\"{t}\"")).unwrap())
+            serde_json::from_str(
+                &row.split('`').nth(1).map(|t| format!("\"{t}\"")).unwrap(),
+            )
         })
         .collect::<Result<_, _>>()
         .unwrap();
-    let mut all: Vec<Task> = CheckKind::ALL.into_iter().map(CheckKind::task).collect();
+    let mut all: Vec<Task> =
+        CheckKind::ALL.into_iter().map(CheckKind::task).collect();
     all.retain(|task| !tasks.contains(task));
     assert!(all.is_empty(), "{all:?}");
 }
@@ -111,30 +117,36 @@ fn the_document_has_every_task() {
 fn a_question_has_the_fields_of_the_document() {
     let profile = "owl2-rl".parse().unwrap();
     let request = Request {
-        id: 7,
-        task: Task::Entailment,
-        profile: &profile,
+        id:        7,
+        task:      Task::Entailment,
+        profile:   &profile,
         semantics: None,
-        premise: None,
-        goal: None,
+        premise:   None,
+        goal:      None,
         documents: Vec::new(),
-        write_as: None,
+        write_as:  None,
         member_of: None,
-        imports: Vec::new(),
-        facts: "/tmp/x/facts-7.nq".into(),
+        imports:   Vec::new(),
+        facts:     "/tmp/x/facts-7.nq".into(),
     };
+    #[allow(clippy::zero_sized_map_values, reason = "only the names count")]
     let names = |line: &str| -> Vec<String> {
-        let fields: BTreeMap<String, IgnoredAny> = serde_json::from_str(line).unwrap();
+        let fields: BTreeMap<String, IgnoredAny> =
+            serde_json::from_str(line).unwrap();
         fields.into_keys().collect()
     };
     let written = serde_json::to_string(&request).unwrap();
-    assert_eq!(names(&written), names(example(r#"{"id": 7, "task""#)));
+    assert_eq!(
+        names(&written),
+        names(example(r#"{"id": 7, "task""#))
+    );
 }
 
 #[test]
 fn long_texts_are_cut() {
     let reason = "é".repeat(5000);
-    let line = format!(r#"{{"id":1,"answer":"unsupported","reason":"{reason}"}}"#);
+    let line =
+        format!(r#"{{"id":1,"answer":"unsupported","reason":"{reason}"}}"#);
     let Reply::Answer(Answer::Unsupported(short)) =
         AnswerMessage::parse(line.as_bytes(), 1).unwrap()
     else {
@@ -169,7 +181,10 @@ async fn a_document_is_written_once_and_its_name_tells_nothing() {
         assert!(!message.contains("premise"), "{message}");
     }
     assert_eq!(paths.len(), 3);
-    assert!(paths.iter().all(|path| *path == paths[0]), "{paths:?}");
+    assert!(
+        paths.iter().all(|path| *path == paths[0]),
+        "{paths:?}"
+    );
     let folder = paths[0].parent().unwrap().to_owned();
     drop(files);
     assert!(!folder.exists());

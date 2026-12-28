@@ -1,7 +1,9 @@
 //! Mistakes in official checks.
 
-use super::{ErratumId, IriText};
-use serde::{Deserialize, Serialize};
+use {
+    super::{ErratumId, IriText},
+    serde::{Deserialize, Serialize},
+};
 
 /// A mistake in an official check. The official file stays as it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -9,11 +11,11 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Erratum {
     /// The id, which checks refer to.
-    pub id: ErratumId,
+    pub id:        ErratumId,
     /// What sort of mistake it is.
-    pub class: ErratumClass,
+    pub class:     ErratumClass,
     /// Why the check is wrong.
-    pub reason: String,
+    pub reason:    String,
     /// The text that shows it.
     pub reference: IriText,
 }

@@ -1,23 +1,38 @@
 //! Tests of what a product gets and of the answers that its facts give.
 
-use super::{Asked, FactSink, Judged, Prepared, Question, prepare};
-use crate::index::MediaType;
-use crate::judge::{Answer, ProductErrorKind};
-use crate::rdf::ComparisonLimit;
-use crate::suite::Suite;
+use {
+    super::{Asked, FactSink, Judged, Prepared, Question, prepare},
+    crate::{
+        index::MediaType,
+        judge::{Answer, ProductErrorKind},
+        rdf::ComparisonLimit,
+        suite::Suite,
+    },
+};
 
 const TRIPLES: &str = "application/n-triples";
 
-async fn prepared(check: &str, reads: &[&str], limit: ComparisonLimit) -> Prepared {
+async fn prepared(
+    check: &str,
+    reads: &[&str],
+    limit: ComparisonLimit,
+) -> Prepared {
     let suite = Suite::open_folder("tests/suites/example").await.unwrap();
     let (case, _) = check.split_once('/').unwrap();
     let case = suite.index().case(&case.parse().unwrap()).unwrap();
     let check = case.checks.iter().find(|c| c.id.as_str() == check).unwrap();
     let profile = "owl2-rl".parse().unwrap();
     let reads = |media_type: &MediaType| reads.contains(&media_type.as_str());
-    prepare(&suite, case, check, (&profile, None), reads, limit)
-        .await
-        .unwrap()
+    prepare(
+        &suite,
+        case,
+        check,
+        (&profile, None),
+        reads,
+        limit,
+    )
+    .await
+    .unwrap()
 }
 
 async fn asked(check: &str, reads: &[&str]) -> (Question, FactSink) {
@@ -35,7 +50,9 @@ async fn judged(check: &str, facts: &str, contradiction: bool) -> Judged {
 
 fn iri(name: &str) -> String {
     match name {
-        "type" => "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>".to_owned(),
+        "type" => {
+            "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>".to_owned()
+        },
         "sub" => "<http://www.w3.org/2000/01/rdf-schema#subClassOf>".to_owned(),
         _ if name.starts_with("_:") => name.to_owned(),
         _ => format!("<urn:example:{name}>"),
@@ -48,11 +65,14 @@ fn fact(s: &str, p: &str, o: &str) -> String {
 
 #[tokio::test]
 async fn the_document_that_counts_comes_first() {
-    let premise = |question: &Question| match &question.asked {
-        Asked::Consistency { premise } => premise.media_type().to_string(),
-        other => panic!("{other:?}"),
+    let premise = |question: &Question| {
+        match &question.asked {
+            Asked::Consistency { premise } => premise.media_type().to_string(),
+            other => panic!("{other:?}"),
+        }
     };
-    let (both, _) = asked("chain-1/consistent", &[TRIPLES, "text/turtle"]).await;
+    let (both, _) =
+        asked("chain-1/consistent", &[TRIPLES, "text/turtle"]).await;
     assert_eq!(premise(&both), "text/turtle");
     let (triples, _) = asked("chain-1/consistent", &[TRIPLES]).await;
     assert_eq!(premise(&triples), TRIPLES);
@@ -66,32 +86,44 @@ async fn a_document_that_the_product_can_not_read_is_not_supported() {
         "profile-1/member",
         "import-1/entails",
     ] {
-        let result = prepared(check, &["text/other"], ComparisonLimit::default()).await;
-        assert!(matches!(result, Prepared::Unreadable(_)), "{check}");
+        let result =
+            prepared(check, &["text/other"], ComparisonLimit::default()).await;
+        assert!(
+            matches!(result, Prepared::Unreadable(_)),
+            "{check}"
+        );
     }
     // A question about syntax is never asked with another version.
-    let result = prepared("syntax-1/read", &[TRIPLES], ComparisonLimit::default()).await;
+    let result = prepared(
+        "syntax-1/read",
+        &[TRIPLES],
+        ComparisonLimit::default(),
+    )
+    .await;
     assert!(matches!(result, Prepared::Unreadable(_)));
 }
 
 #[tokio::test]
 async fn a_goal_that_only_the_runner_can_read_is_left_out() {
     let (question, _) = asked("chain-1/entails", &["text/turtle"]).await;
-    assert!(matches!(
-        question.asked,
-        Asked::Entailment { goal: None, .. }
-    ));
+    assert!(matches!(question.asked, Asked::Entailment {
+        goal: None,
+        ..
+    }));
     let (question, _) = asked("chain-1/entails", &[TRIPLES]).await;
-    assert!(matches!(
-        question.asked,
-        Asked::Entailment { goal: Some(_), .. }
-    ));
+    assert!(matches!(question.asked, Asked::Entailment {
+        goal: Some(_),
+        ..
+    }));
 }
 
 #[tokio::test]
 async fn imports_come_with_the_question() {
     let (question, _) = asked("import-1/entails", &[TRIPLES]).await;
-    assert_eq!(question.imports[0].iri.as_str(), "http://example.org/cats");
+    assert_eq!(
+        question.imports[0].iri.as_str(),
+        "http://example.org/cats"
+    );
 }
 
 #[tokio::test]
@@ -137,7 +169,10 @@ async fn a_closure_must_be_exact() {
 async fn the_suite_compares_what_was_read_when_it_can() {
     let right = fact("Tom", "likes", "Fish") + &fact("Tom", "likes", "Milk");
     for check in ["syntax-1/read", "syntax-1/write"] {
-        assert_eq!(judged(check, &right, false).await.answer, Answer::Same);
+        assert_eq!(
+            judged(check, &right, false).await.answer,
+            Answer::Same
+        );
         assert!(matches!(
             judged(check, "", false).await.answer,
             Answer::Different(_)
@@ -153,20 +188,22 @@ async fn the_suite_compares_what_was_read_when_it_can() {
 async fn facts_do_not_answer_every_question() {
     for check in ["syntax-1/same", "profile-1/member"] {
         let answer = judged(check, "", false).await.answer;
-        assert!(matches!(&answer, Answer::Error(e) if e.kind == ProductErrorKind::Internal));
+        assert!(
+            matches!(&answer, Answer::Error(e) if e.kind == ProductErrorKind::Internal)
+        );
     }
 }
 
 #[tokio::test]
 async fn a_product_that_ignores_a_full_sink_gets_an_error() {
-    let limit = ComparisonLimit {
-        facts: 3,
-        ..ComparisonLimit::default()
-    };
-    let Prepared::Ask(_, mut sink) = prepared("closure-1/closure", &[TRIPLES], limit).await else {
+    let limit = ComparisonLimit { facts: 3, ..ComparisonLimit::default() };
+    let Prepared::Ask(_, mut sink) =
+        prepared("closure-1/closure", &[TRIPLES], limit).await
+    else {
         panic!()
     };
-    let many: String = (0..5).map(|n| fact("a", "b", &format!("c{n}"))).collect();
+    let many: String =
+        (0..5).map(|n| fact("a", "b", &format!("c{n}"))).collect();
     assert!(sink.send_all(many.as_bytes()).await.is_err());
     assert!(sink.send_all(fact("a", "b", "c").as_bytes()).await.is_err());
     let answer = sink.judge(false).answer;

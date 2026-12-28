@@ -13,5 +13,4 @@ pub mod rdf;
 pub mod runner;
 pub mod suite;
 
-pub use libtest_mimic::Arguments;
-pub use text::ValueError;
+pub use {libtest_mimic::Arguments, text::ValueError};

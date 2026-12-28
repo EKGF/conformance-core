@@ -1,24 +1,30 @@
 //! The file of known failures.
 
-use crate::index::{CheckId, IriText};
-use crate::judge::Failure;
-use serde::Deserialize;
-use std::collections::BTreeMap;
-use std::io;
-use std::path::{Path, PathBuf};
+use {
+    crate::{
+        index::{CheckId, IriText},
+        judge::Failure,
+    },
+    serde::Deserialize,
+    std::{
+        collections::BTreeMap,
+        io,
+        path::{Path, PathBuf},
+    },
+};
 
 /// A check that a product is known to fail, and how.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KnownFailure {
     /// The check.
-    pub check: CheckId,
+    pub check:  CheckId,
     /// The way in which it fails.
     pub result: Failure,
     /// Why it fails.
     pub reason: String,
     /// Where to read more.
-    pub link: Option<IriText>,
+    pub link:   Option<IriText>,
 }
 
 /// The known failures of a product for one selection of checks.
@@ -36,7 +42,7 @@ pub enum KnownFailuresError {
     #[error("the known failures in {path} can't be read: {error}")]
     File {
         /// The file.
-        path: PathBuf,
+        path:  PathBuf,
         /// What went wrong.
         error: io::Error,
     },
@@ -63,14 +69,15 @@ impl KnownFailures {
     ///
     /// # Errors
     /// When the file can't be read or is not valid.
-    pub async fn open(path: impl AsRef<Path>) -> Result<Self, KnownFailuresError> {
+    pub async fn open(
+        path: impl AsRef<Path>,
+    ) -> Result<Self, KnownFailuresError> {
         let path = path.as_ref();
         match tokio::fs::read_to_string(path).await {
             Ok(text) => Self::from_toml(&text),
-            Err(error) => Err(KnownFailuresError::File {
-                path: path.to_owned(),
-                error,
-            }),
+            Err(error) => {
+                Err(KnownFailuresError::File { path: path.to_owned(), error })
+            },
         }
     }
 

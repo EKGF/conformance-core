@@ -5,24 +5,32 @@
 //! that all facts of the goal are there. Two blank nodes may stand for the
 //! same term. The facts pass by once; only possible matches are kept.
 
-use super::join::{Join, Pattern};
-use super::limit::Steps;
-use super::{ComparisonError, ComparisonLimit, Fact, Term};
-use std::collections::{HashMap, HashSet};
+use {
+    super::{
+        ComparisonError,
+        ComparisonLimit,
+        Fact,
+        Term,
+        join::{Join, Pattern},
+        limit::Steps,
+    },
+    std::collections::{HashMap, HashSet},
+};
 
 /// Looks for a goal in facts that arrive one at a time.
 #[derive(Debug)]
 pub struct GoalSearch {
-    limit: ComparisonLimit,
+    limit:        ComparisonLimit,
     /// Facts of the goal without a blank node that were not seen yet.
-    open: HashSet<Fact>,
+    open:         HashSet<Fact>,
     /// Facts of the goal with a blank node.
-    patterns: Vec<Pattern>,
-    /// The patterns with this predicate. Under none: those with a blank node in it.
+    patterns:     Vec<Pattern>,
+    /// The patterns with this predicate. Under none: those with a blank node
+    /// in it.
     by_predicate: HashMap<Option<Term>, Vec<usize>>,
     /// Numbers for the terms that blank nodes may stand for.
-    terms: HashMap<Term, u32>,
-    kept: usize,
+    terms:        HashMap<Term, u32>,
+    kept:         usize,
 }
 
 /// Whether a goal follows.
@@ -30,15 +38,21 @@ pub struct GoalSearch {
 pub enum GoalResult {
     /// All of the goal is in the facts.
     Found,
-    /// These facts of the goal are not there, or not with one meaning for each blank node.
+    /// These facts of the goal are not there, or not with one meaning for each
+    /// blank node.
     Missing(Vec<Fact>),
 }
 
 impl GoalSearch {
-    /// A search for these facts. Blank nodes are private to the goal, whatever their labels.
+    /// A search for these facts. Blank nodes are private to the goal, whatever
+    /// their labels.
     #[must_use]
-    pub fn new(goal: impl IntoIterator<Item = Fact>, limit: ComparisonLimit) -> Self {
-        let (blank, open): (HashSet<_>, HashSet<_>) = goal.into_iter().partition(Fact::has_blank);
+    pub fn new(
+        goal: impl IntoIterator<Item = Fact>,
+        limit: ComparisonLimit,
+    ) -> Self {
+        let (blank, open): (HashSet<_>, HashSet<_>) =
+            goal.into_iter().partition(Fact::has_blank);
         let mut blank: Vec<_> = blank.into_iter().collect();
         blank.sort_unstable();
         let mut numbers = HashMap::new();

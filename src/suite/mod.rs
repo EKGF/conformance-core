@@ -8,7 +8,9 @@ mod source;
 #[cfg(test)]
 mod tests;
 
-pub use error::SuiteError;
-pub use open::Suite;
-pub use reader::DocumentReader;
-pub use source::EmbeddedFiles;
+pub use {
+    error::SuiteError,
+    open::Suite,
+    reader::DocumentReader,
+    source::EmbeddedFiles,
+};

@@ -1,12 +1,25 @@
 //! What a product can answer.
 
-use crate::index::CheckKind;
-use serde::{Deserialize, Serialize};
-use std::fmt;
-use std::time::Duration;
+use {
+    crate::index::CheckKind,
+    serde::{Deserialize, Serialize},
+    std::{fmt, time::Duration},
+};
 
-/// What a product is asked. Unlike the kind of a check, it does not tell the right answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// What a product is asked. Unlike the kind of a check, it does not tell the
+/// right answer.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+)]
 #[serde(rename_all = "kebab-case")]
 #[non_exhaustive]
 pub enum Task {
@@ -63,7 +76,8 @@ pub enum Answer {
     Proved,
     /// Entailment: the goal certainly does not follow.
     Refuted,
-    /// Entailment: the product found no proof. That says nothing about the goal.
+    /// Entailment: the product found no proof. That says nothing about the
+    /// goal.
     NotDerived,
     /// Consistency: the premise certainly has no contradiction.
     Consistent,
@@ -97,10 +111,7 @@ impl Answer {
     /// An error of the product.
     #[must_use]
     pub fn error(kind: ProductErrorKind, message: impl Into<String>) -> Self {
-        Self::Error(ProductError {
-            kind,
-            message: message.into(),
-        })
+        Self::Error(ProductError { kind, message: message.into() })
     }
 }
 
@@ -122,7 +133,9 @@ impl fmt::Display for Answer {
             Self::Unsupported(why) => write!(f, "not supported: {why}"),
             Self::Error(error) => write!(f, "error: {error}"),
             Self::Crash(what) => write!(f, "crash: {what}"),
-            Self::TimeLimit(limit) => write!(f, "no answer after {} s", limit.as_secs_f64()),
+            Self::TimeLimit(limit) => {
+                write!(f, "no answer after {} s", limit.as_secs_f64())
+            },
         }
     }
 }
@@ -132,7 +145,7 @@ impl fmt::Display for Answer {
 #[error("{kind}: {message}")]
 pub struct ProductError {
     /// The kind of error.
-    pub kind: ProductErrorKind,
+    pub kind:    ProductErrorKind,
     /// What the product says about it.
     pub message: String,
 }

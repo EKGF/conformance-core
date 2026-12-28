@@ -6,13 +6,13 @@ use crate::index::IriText;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fact {
     /// What the fact is about.
-    pub subject: Term,
+    pub subject:   Term,
     /// The property.
     pub predicate: Term,
     /// The value.
-    pub object: Term,
+    pub object:    Term,
     /// The graph, or none for the default graph.
-    pub graph: Option<Term>,
+    pub graph:     Option<Term>,
 }
 
 impl Fact {
@@ -25,9 +25,7 @@ impl Fact {
 
     /// Whether a blank node occurs anywhere in the fact.
     #[must_use]
-    pub fn has_blank(&self) -> bool {
-        self.terms().any(Term::has_blank)
-    }
+    pub fn has_blank(&self) -> bool { self.terms().any(Term::has_blank) }
 }
 
 /// A term of a fact.
@@ -55,11 +53,16 @@ impl Term {
     }
 
     /// Calls `see` for each blank node in the term.
-    pub(crate) fn for_each_blank<'t>(&'t self, see: &mut impl FnMut(&'t BlankLabel)) {
+    pub(crate) fn for_each_blank<'t>(
+        &'t self,
+        see: &mut impl FnMut(&'t BlankLabel),
+    ) {
         match self {
             Self::Blank(label) => see(label),
-            Self::Iri(_) | Self::Literal(_) => {}
-            Self::Triple(triple) => triple.terms().for_each(|term| term.for_each_blank(see)),
+            Self::Iri(_) | Self::Literal(_) => {},
+            Self::Triple(triple) => {
+                triple.terms().for_each(|term| term.for_each_blank(see));
+            },
         }
     }
 }
@@ -68,11 +71,11 @@ impl Term {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TripleTerm {
     /// The subject.
-    pub subject: Term,
+    pub subject:   Term,
     /// The predicate.
     pub predicate: Term,
     /// The object.
-    pub object: Term,
+    pub object:    Term,
 }
 
 impl TripleTerm {
@@ -87,15 +90,11 @@ impl TripleTerm {
 pub struct BlankLabel(String);
 
 impl BlankLabel {
-    pub(super) fn from_checked(label: &str) -> Self {
-        Self(label.to_owned())
-    }
+    pub(super) fn from_checked(label: &str) -> Self { Self(label.to_owned()) }
 
     /// The label.
     #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
+    pub fn as_str(&self) -> &str { &self.0 }
 }
 
 /// A literal, with its text exactly as written.
@@ -104,7 +103,7 @@ pub struct Literal {
     /// The text.
     pub lexical: String,
     /// The datatype or language.
-    pub kind: LiteralKind,
+    pub kind:    LiteralKind,
 }
 
 /// The datatype or language of a literal.
@@ -117,34 +116,35 @@ pub enum LiteralKind {
     /// A text in a language.
     Language {
         /// The language. Capitals don't count when tags are compared.
-        tag: LanguageTag,
+        tag:       LanguageTag,
         /// The direction of the text, from RDF 1.2.
         direction: Option<Direction>,
     },
 }
 
-/// A language tag. It keeps its spelling, but capitals don't count when tags are compared.
+/// A language tag. It keeps its spelling, but capitals don't count when tags
+/// are compared.
 #[derive(Debug, Clone)]
 pub struct LanguageTag(String);
 
 impl LanguageTag {
-    /// Checks a tag: groups of 1 to 8 letters and digits, the first only of letters.
+    /// Checks a tag: groups of 1 to 8 letters and digits, the first only of
+    /// letters.
     pub(super) fn parse(text: &str) -> Option<Self> {
         let mut parts = text.split('-');
         let first = parts.next()?;
-        let good = (1..=8).contains(&first.len())
-            && first.bytes().all(|b| b.is_ascii_alphabetic())
-            && parts.all(|part| {
-                (1..=8).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_alphanumeric())
+        let good = (1..=8).contains(&first.len()) &&
+            first.bytes().all(|b| b.is_ascii_alphabetic()) &&
+            parts.all(|part| {
+                (1..=8).contains(&part.len()) &&
+                    part.bytes().all(|b| b.is_ascii_alphanumeric())
             });
         good.then(|| Self(text.to_owned()))
     }
 
     /// The tag as it was written.
     #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
+    pub fn as_str(&self) -> &str { &self.0 }
 
     fn folded(&self) -> impl Iterator<Item = u8> {
         self.0.bytes().map(|b| b.to_ascii_lowercase())
@@ -152,9 +152,7 @@ impl LanguageTag {
 }
 
 impl PartialEq for LanguageTag {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_ignore_ascii_case(&other.0)
-    }
+    fn eq(&self, other: &Self) -> bool { self.0.eq_ignore_ascii_case(&other.0) }
 }
 
 impl Eq for LanguageTag {}

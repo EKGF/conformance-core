@@ -1,4 +1,5 @@
-//! Products in other languages, as a process that answers questions line by line.
+//! Products in other languages, as a process that answers questions line by
+//! line.
 //!
 //! `docs/process-protocol.md` describes the protocol for the other side.
 
@@ -11,5 +12,4 @@ mod session;
 #[cfg(test)]
 mod tests;
 
-pub use error::ProcessError;
-pub use product::ProcessProduct;
+pub use {error::ProcessError, product::ProcessProduct};

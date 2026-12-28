@@ -9,8 +9,10 @@ mod selection;
 mod settings;
 mod summary;
 
-pub use error::RunnerError;
-pub use outcome::{RunOutcome, SelectionResult};
-pub use record::{CheckResult, Record};
-pub use run::Runner;
-pub use selection::Selection;
+pub use {
+    error::RunnerError,
+    outcome::{RunOutcome, SelectionResult},
+    record::{CheckResult, Record},
+    run::Runner,
+    selection::Selection,
+};

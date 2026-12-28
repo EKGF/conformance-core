@@ -1,13 +1,17 @@
 //! Every kind of check with every answer.
 
-use super::*;
-use crate::index::{Check, CheckKind, CheckQuestion};
-use std::time::Duration;
+use {
+    super::*,
+    crate::index::{Check, CheckKind, CheckQuestion},
+    std::time::Duration,
+};
 
 /// Each answer with a letter for each kind, in the order of `CheckKind::ALL`:
-/// consistent, inconsistent, entails, not-entails, closure, read, refuse, same, write, member, not-member.
+/// consistent, inconsistent, entails, not-entails, closure, read, refuse, same,
+/// write, member, not-member.
 ///
-/// P passed, n passed with nothing found, W wrong answer, N nothing found, - answer to another question.
+/// P passed, n passed with nothing found, W wrong answer, N nothing found, -
+/// answer to another question.
 fn table() -> Vec<(Answer, &'static str)> {
     vec![
         (Answer::Consistent, "PW---------"),
@@ -23,10 +27,22 @@ fn table() -> Vec<(Answer, &'static str)> {
         (Answer::Member, "---------PW"),
         (Answer::NotMember, "---------WP"),
         (Answer::Unsupported(String::new()), "uuuuuuuuuuu"),
-        (Answer::error(ProductErrorKind::Syntax, ""), "sssssssssss"),
-        (Answer::error(ProductErrorKind::Limit, ""), "lllllllllll"),
-        (Answer::error(ProductErrorKind::Internal, ""), "iiiiiiiiiii"),
-        (Answer::error(ProductErrorKind::Protocol, ""), "ppppppppppp"),
+        (
+            Answer::error(ProductErrorKind::Syntax, ""),
+            "sssssssssss",
+        ),
+        (
+            Answer::error(ProductErrorKind::Limit, ""),
+            "lllllllllll",
+        ),
+        (
+            Answer::error(ProductErrorKind::Internal, ""),
+            "iiiiiiiiiii",
+        ),
+        (
+            Answer::error(ProductErrorKind::Protocol, ""),
+            "ppppppppppp",
+        ),
         (Answer::Crash(String::new()), "ccccccccccc"),
         (Answer::TimeLimit(Duration::ZERO), "ttttttttttt"),
     ]
@@ -53,47 +69,52 @@ const fn letter(grade: Grade) -> char {
 }
 
 fn check(kind: CheckKind, errata: bool, corrected: Option<CheckKind>) -> Check {
-    let choice = || crate::index::DocumentChoice {
-        normative: "d".parse().unwrap(),
-        alternatives: Vec::new(),
+    let choice = || {
+        crate::index::DocumentChoice {
+            normative:    "d".parse().unwrap(),
+            alternatives: Vec::new(),
+        }
     };
     let document = || "d".parse().unwrap();
     let profile = || "p".parse().unwrap();
     let question = match kind {
-        CheckKind::Consistent => CheckQuestion::Consistent { premise: choice() },
-        CheckKind::Inconsistent => CheckQuestion::Inconsistent { premise: choice() },
-        CheckKind::Entails => CheckQuestion::Entails {
-            premise: choice(),
-            goal: choice(),
+        CheckKind::Consistent => {
+            CheckQuestion::Consistent { premise: choice() }
         },
-        CheckKind::NotEntails => CheckQuestion::NotEntails {
-            premise: choice(),
-            goal: choice(),
+        CheckKind::Inconsistent => {
+            CheckQuestion::Inconsistent { premise: choice() }
         },
-        CheckKind::Closure => CheckQuestion::Closure {
-            premise: choice(),
-            goal: choice(),
+        CheckKind::Entails => {
+            CheckQuestion::Entails { premise: choice(), goal: choice() }
         },
-        CheckKind::Read => CheckQuestion::Read {
-            document: document(),
+        CheckKind::NotEntails => {
+            CheckQuestion::NotEntails { premise: choice(), goal: choice() }
         },
-        CheckKind::Refuse => CheckQuestion::Refuse {
-            document: document(),
+        CheckKind::Closure => {
+            CheckQuestion::Closure { premise: choice(), goal: choice() }
         },
-        CheckKind::Same => CheckQuestion::Same {
-            documents: [document(), document()],
+        CheckKind::Read => CheckQuestion::Read { document: document() },
+        CheckKind::Refuse => CheckQuestion::Refuse { document: document() },
+        CheckKind::Same => {
+            CheckQuestion::Same { documents: [document(), document()] }
         },
-        CheckKind::Write => CheckQuestion::Write {
-            document: document(),
-            write_as: "a/b".parse().unwrap(),
+        CheckKind::Write => {
+            CheckQuestion::Write {
+                document: document(),
+                write_as: "a/b".parse().unwrap(),
+            }
         },
-        CheckKind::Member => CheckQuestion::Member {
-            documents: vec![document()],
-            profile: profile(),
+        CheckKind::Member => {
+            CheckQuestion::Member {
+                documents: vec![document()],
+                profile:   profile(),
+            }
         },
-        CheckKind::NotMember => CheckQuestion::NotMember {
-            documents: vec![document()],
-            profile: profile(),
+        CheckKind::NotMember => {
+            CheckQuestion::NotMember {
+                documents: vec![document()],
+                profile:   profile(),
+            }
         },
     };
     Check {

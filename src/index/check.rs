@@ -1,41 +1,48 @@
 //! Checks: one question about a case.
 
-use super::check_record::CheckRecord;
-use super::{CheckId, CheckKind, DocumentName, ErratumId, MediaType};
-use crate::profile::ProfileToken;
-use serde::Deserialize;
+use {
+    super::{
+        CheckId,
+        CheckKind,
+        DocumentName,
+        ErratumId,
+        MediaType,
+        check_record::CheckRecord,
+    },
+    crate::profile::ProfileToken,
+    serde::Deserialize,
+};
 
 /// One question about a case, with the right answer in its kind.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "CheckRecord")]
 pub struct Check {
     /// The id of the check: the id of the case, a `/` and a name.
-    pub id: CheckId,
+    pub id:        CheckId,
     /// The question, with the fields of its kind.
-    pub question: CheckQuestion,
+    pub question:  CheckQuestion,
     /// The profiles that this check belongs to.
-    pub profiles: Vec<ProfileToken>,
+    pub profiles:  Vec<ProfileToken>,
     /// The semantics that it holds for. Empty when meaning plays no part.
     pub semantics: Vec<ProfileToken>,
     /// Known mistakes in this check.
-    pub errata: Vec<ErratumId>,
-    /// For a check with errata: the kind that is right, or none when nobody can say.
+    pub errata:    Vec<ErratumId>,
+    /// For a check with errata: the kind that is right, or none when nobody
+    /// can say.
     pub corrected: Option<CheckKind>,
 }
 
 impl Check {
     /// The kind of the check.
     #[must_use]
-    pub const fn kind(&self) -> CheckKind {
-        self.question.kind()
-    }
+    pub const fn kind(&self) -> CheckKind { self.question.kind() }
 }
 
 /// A document, and the same content in other syntaxes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentChoice {
     /// The document that counts.
-    pub normative: DocumentName,
+    pub normative:    DocumentName,
     /// The same content in other syntaxes, as the source claims.
     pub alternatives: Vec<DocumentName>,
 }
@@ -66,21 +73,22 @@ pub enum CheckQuestion {
         /// The facts and axioms.
         premise: DocumentChoice,
         /// What follows.
-        goal: DocumentChoice,
+        goal:    DocumentChoice,
     },
     /// The goal does not follow from the premise.
     NotEntails {
         /// The facts and axioms.
         premise: DocumentChoice,
         /// What does not follow.
-        goal: DocumentChoice,
+        goal:    DocumentChoice,
     },
-    /// The goal is exactly the set of facts that the product gives for the premise.
+    /// The goal is exactly the set of facts that the product gives for the
+    /// premise.
     Closure {
         /// The facts and axioms.
         premise: DocumentChoice,
         /// All facts, nothing more and nothing less.
-        goal: DocumentChoice,
+        goal:    DocumentChoice,
     },
     /// The document is right and can be read.
     Read {
@@ -109,14 +117,14 @@ pub enum CheckQuestion {
         /// All documents that the label covers.
         documents: Vec<DocumentName>,
         /// The profile.
-        profile: ProfileToken,
+        profile:   ProfileToken,
     },
     /// The documents are not in the profile.
     NotMember {
         /// All documents that the label covers.
         documents: Vec<DocumentName>,
         /// The profile.
-        profile: ProfileToken,
+        profile:   ProfileToken,
     },
 }
 
@@ -145,17 +153,20 @@ impl CheckQuestion {
         match self {
             Self::Consistent { premise } | Self::Inconsistent { premise } => {
                 premise.names().collect()
-            }
-            Self::Entails { premise, goal }
-            | Self::NotEntails { premise, goal }
-            | Self::Closure { premise, goal } => premise.names().chain(goal.names()).collect(),
-            Self::Read { document } | Self::Refuse { document } | Self::Write { document, .. } => {
+            },
+            Self::Entails { premise, goal } |
+            Self::NotEntails { premise, goal } |
+            Self::Closure { premise, goal } => {
+                premise.names().chain(goal.names()).collect()
+            },
+            Self::Read { document } |
+            Self::Refuse { document } |
+            Self::Write { document, .. } => {
                 vec![document]
-            }
+            },
             Self::Same { documents } => documents.iter().collect(),
-            Self::Member { documents, .. } | Self::NotMember { documents, .. } => {
-                documents.iter().collect()
-            }
+            Self::Member { documents, .. } |
+            Self::NotMember { documents, .. } => documents.iter().collect(),
         }
     }
 }

@@ -1,12 +1,20 @@
 //! Errors of the index.
 
-use super::{CaseId, CheckId, DocumentName, ErratumId, FormatVersion, SuitePath};
+use super::{
+    CaseId,
+    CheckId,
+    DocumentName,
+    ErratumId,
+    FormatVersion,
+    SuitePath,
+};
 
 /// Why an index can't be used.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum IndexError {
-    /// The file is not JSON, or it has an unknown field, an unknown kind or a wrong value.
+    /// The file is not JSON, or it has an unknown field, an unknown kind or a
+    /// wrong value.
     #[error("the index is not valid: {0}")]
     Invalid(#[from] serde_json::Error),
     /// The file has another format number than this crate reads.
@@ -33,7 +41,7 @@ pub enum Mistake {
         /// The first of the two cases in the file.
         before: CaseId,
         /// The case that follows it.
-        after: CaseId,
+        after:  CaseId,
     },
     /// Two cases have the same id, or ids that differ only in capitals.
     #[error("the id of case {0} is used twice (capitals don't count)")]
@@ -42,18 +50,21 @@ pub enum Mistake {
     #[error("the id of check {0} is used twice (capitals don't count)")]
     CheckTwice(CheckId),
     /// The id of a check does not start with the id of its case.
-    #[error("check {check} is in case {case}, so its id must start with \"{case}/\"")]
+    #[error(
+        "check {check} is in case {case}, so its id must start with \
+         \"{case}/\""
+    )]
     CheckOutsideCase {
         /// The check.
         check: CheckId,
         /// The case that it is in.
-        case: CaseId,
+        case:  CaseId,
     },
     /// Two documents of a case have the same name.
     #[error("case {case} has two documents with the name {document}")]
     DocumentTwice {
         /// The case.
-        case: CaseId,
+        case:     CaseId,
         /// The name.
         document: DocumentName,
     },
@@ -61,15 +72,18 @@ pub enum Mistake {
     #[error("case {case} has no document {document}")]
     NoSuchDocument {
         /// The case.
-        case: CaseId,
+        case:     CaseId,
         /// The missing document.
         document: DocumentName,
     },
-    /// A conversion names itself as its original, or another conversion of ours.
-    #[error("case {case}: {document} must be derived from an original document")]
+    /// A conversion names itself as its original, or another conversion of
+    /// ours.
+    #[error(
+        "case {case}: {document} must be derived from an original document"
+    )]
     NotDerivedFromOriginal {
         /// The case.
-        case: CaseId,
+        case:     CaseId,
         /// The conversion.
         document: DocumentName,
     },
@@ -82,7 +96,7 @@ pub enum Mistake {
         /// The case.
         case: CaseId,
         /// The IRI.
-        iri: super::IriText,
+        iri:  super::IriText,
     },
     /// A check names a profile or a semantics twice, or an erratum.
     #[error("check {0} names a profile, a semantics or an erratum twice")]
@@ -90,24 +104,30 @@ pub enum Mistake {
     /// A check belongs to no profile, so no run would ever select it.
     #[error("check {0} belongs to no profile")]
     NoProfile(CheckId),
-    /// Two paths differ only in capitals, which some file systems can't keep apart.
+    /// Two paths differ only in capitals, which some file systems can't keep
+    /// apart.
     #[error("the paths {first} and {second} differ only in capitals")]
     PathsDifferInCase {
         /// The first path.
-        first: SuitePath,
+        first:  SuitePath,
         /// The second path.
         second: SuitePath,
     },
     /// A check refers to an erratum that is not in the index.
-    #[error("check {check} refers to erratum {erratum}, which is not in the index")]
+    #[error(
+        "check {check} refers to erratum {erratum}, which is not in the index"
+    )]
     NoSuchErratum {
         /// The check.
-        check: CheckId,
+        check:   CheckId,
         /// The missing erratum.
         erratum: ErratumId,
     },
     /// A check has a corrected kind, but no erratum or not the opposite kind.
-    #[error("check {0}: a corrected kind needs an erratum, and must be the opposite of the kind")]
+    #[error(
+        "check {0}: a corrected kind needs an erratum, and must be the \
+         opposite of the kind"
+    )]
     Corrected(CheckId),
     /// Two errata have the same id.
     #[error("the id of erratum {0} is used twice")]

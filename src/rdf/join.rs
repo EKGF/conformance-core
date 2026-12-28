@@ -1,21 +1,25 @@
 //! Finds one meaning for the blank nodes of a goal.
 
-use super::limit::Steps;
-use super::{BlankLabel, ComparisonError, Fact, Term};
-use std::collections::{HashMap, HashSet};
+use {
+    super::{BlankLabel, ComparisonError, Fact, Term, limit::Steps},
+    std::collections::{HashMap, HashSet},
+};
 
 /// A fact of the goal with blank nodes, and what they can stand for.
 #[derive(Debug)]
 pub(super) struct Pattern {
-    fact: Fact,
+    fact:   Fact,
     /// The number of each blank node in the fact, without repeats.
     blanks: Vec<(BlankLabel, usize)>,
     /// Each row has one term for each blank node.
-    rows: HashSet<Box<[u32]>>,
+    rows:   HashSet<Box<[u32]>>,
 }
 
 impl Pattern {
-    pub(super) fn new(fact: Fact, numbers: &mut HashMap<BlankLabel, usize>) -> Self {
+    pub(super) fn new(
+        fact: Fact,
+        numbers: &mut HashMap<BlankLabel, usize>,
+    ) -> Self {
         let mut blanks: Vec<(BlankLabel, usize)> = Vec::new();
         for term in fact.terms() {
             term.for_each_blank(&mut |label| {
@@ -26,11 +30,7 @@ impl Pattern {
                 }
             });
         }
-        Self {
-            fact,
-            blanks,
-            rows: HashSet::new(),
-        }
+        Self { fact, blanks, rows: HashSet::new() }
     }
 
     /// The predicate, unless it has a blank node.
@@ -38,12 +38,14 @@ impl Pattern {
         Some(&self.fact.predicate).filter(|term| !term.has_blank())
     }
 
-    pub(super) fn into_fact(self) -> Fact {
-        self.fact
-    }
+    pub(super) fn into_fact(self) -> Fact { self.fact }
 
     /// Keeps what the blank nodes stand for in this fact. True if that is new.
-    pub(super) fn see(&mut self, fact: &Fact, terms: &mut HashMap<Term, u32>) -> bool {
+    pub(super) fn see(
+        &mut self,
+        fact: &Fact,
+        terms: &mut HashMap<Term, u32>,
+    ) -> bool {
         if self.fact.graph.is_some() != fact.graph.is_some() {
             return false;
         }
@@ -64,25 +66,35 @@ impl Pattern {
         self.rows.insert(row)
     }
 
-    fn fits<'t>(&self, pattern: &Term, term: &'t Term, meaning: &mut [Option<&'t Term>]) -> bool {
+    fn fits<'t>(
+        &self,
+        pattern: &Term,
+        term: &'t Term,
+        meaning: &mut [Option<&'t Term>],
+    ) -> bool {
         match (pattern, term) {
             (Term::Blank(label), _) => {
-                let Some(at) = self.blanks.iter().position(|(known, _)| known == label) else {
+                let Some(at) =
+                    self.blanks.iter().position(|(known, _)| known == label)
+                else {
                     return false;
                 };
                 *meaning[at].get_or_insert(term) == term
-            }
-            (Term::Triple(pattern), Term::Triple(term)) => pattern
-                .terms()
-                .zip(term.terms())
-                .all(|(p, t)| self.fits(p, t, meaning)),
+            },
+            (Term::Triple(pattern), Term::Triple(term)) => {
+                pattern
+                    .terms()
+                    .zip(term.terms())
+                    .all(|(p, t)| self.fits(p, t, meaning))
+            },
             _ => pattern == term,
         }
     }
 
     /// Puts patterns that share blank nodes, also through others, in one group.
     pub(super) fn groups(patterns: Vec<Self>) -> Vec<Vec<Self>> {
-        // `leader[b]` leads from a blank node to the one that stands for its group.
+        // `leader[b]` leads from a blank node to the one that stands for its
+        // group.
         let count = patterns
             .iter()
             .flat_map(|p| &p.blanks)
@@ -98,7 +110,10 @@ impl Pattern {
         };
         for pattern in &patterns {
             for pair in pattern.blanks.windows(2) {
-                let (a, b) = (find(&mut leader, pair[0].1), find(&mut leader, pair[1].1));
+                let (a, b) = (
+                    find(&mut leader, pair[0].1),
+                    find(&mut leader, pair[1].1),
+                );
                 leader[a] = b;
             }
         }
@@ -120,25 +135,26 @@ impl Pattern {
 struct Table {
     /// For each column: the number of its blank node, and the rows by value.
     columns: Vec<(usize, HashMap<u32, Vec<usize>>)>,
-    rows: Vec<Box<[u32]>>,
-    all: Vec<usize>,
+    rows:    Vec<Box<[u32]>>,
+    all:     Vec<usize>,
 }
 
 impl Table {
     fn new(pattern: &Pattern) -> Self {
         let mut rows: Vec<_> = pattern.rows.iter().cloned().collect();
         rows.sort_unstable();
-        let columns = pattern
-            .blanks
-            .iter()
-            .enumerate()
-            .map(|(column, &(_, blank))| {
-                let mut index: HashMap<u32, Vec<usize>> = HashMap::new();
-                for (at, row) in rows.iter().enumerate() {
-                    index.entry(row[column]).or_default().push(at);
-                }
-                (blank, index)
-            });
+        let columns =
+            pattern
+                .blanks
+                .iter()
+                .enumerate()
+                .map(|(column, &(_, blank))| {
+                    let mut index: HashMap<u32, Vec<usize>> = HashMap::new();
+                    for (at, row) in rows.iter().enumerate() {
+                        index.entry(row[column]).or_default().push(at);
+                    }
+                    (blank, index)
+                });
         let columns = columns.collect();
         let all = (0..rows.len()).collect();
         Self { columns, rows, all }
@@ -156,8 +172,8 @@ impl Table {
 
 /// One choice: a pattern, the rows to try, and what the current row settled.
 struct Choice<'j> {
-    table: usize,
-    rows: std::slice::Iter<'j, usize>,
+    table:   usize,
+    rows:    std::slice::Iter<'j, usize>,
     settled: Vec<usize>,
 }
 
@@ -168,14 +184,15 @@ pub(super) struct Join {
 
 impl Join {
     pub(super) fn new(patterns: &[Pattern]) -> Self {
-        Self {
-            tables: patterns.iter().map(Table::new).collect(),
-        }
+        Self { tables: patterns.iter().map(Table::new).collect() }
     }
 
     /// Tries rows, always for the pattern with the fewest that are left. It
     /// goes back when none fits. No recursion: a goal may have many facts.
-    pub(super) fn has_match(&self, steps: &mut Steps) -> Result<bool, ComparisonError> {
+    pub(super) fn has_match(
+        &self,
+        steps: &mut Steps,
+    ) -> Result<bool, ComparisonError> {
         let mut meaning = HashMap::new();
         let mut used = vec![false; self.tables.len()];
         let mut choices: Vec<Choice<'_>> = Vec::new();
@@ -215,7 +232,8 @@ impl Join {
         }
     }
 
-    /// Gives the blank nodes the values of a row, if they agree with what is known.
+    /// Gives the blank nodes the values of a row, if they agree with what is
+    /// known.
     fn settle(
         &self,
         choice: &mut Choice<'_>,
@@ -223,14 +241,15 @@ impl Join {
         meaning: &mut HashMap<usize, u32>,
     ) -> bool {
         let table = &self.tables[choice.table];
-        for ((blank, _), &value) in table.columns.iter().zip(&*table.rows[row]) {
+        for ((blank, _), &value) in table.columns.iter().zip(&*table.rows[row])
+        {
             match meaning.get(blank) {
                 Some(&known) if known != value => return false,
-                Some(_) => {}
+                Some(_) => {},
                 None => {
                     meaning.insert(*blank, value);
                     choice.settled.push(*blank);
-                }
+                },
             }
         }
         true

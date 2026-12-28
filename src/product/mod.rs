@@ -8,9 +8,13 @@ mod question;
 #[cfg(test)]
 mod tests;
 
-pub use adapter::{Product, ProductIdentity, Reply};
-pub(crate) use facts::Judged;
-pub use facts::{FactSink, SinkError};
-pub use input::{ImportedInput, Input};
-pub use question::{Asked, Question};
-pub(crate) use question::{Prepared, prepare};
+pub use {
+    adapter::{Product, ProductIdentity, Reply},
+    facts::{FactSink, SinkError},
+    input::{ImportedInput, Input},
+    question::{Asked, Question},
+};
+pub(crate) use {
+    facts::Judged,
+    question::{Prepared, prepare},
+};

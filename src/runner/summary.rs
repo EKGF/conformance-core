@@ -1,67 +1,81 @@
 //! The table of results. It has a row for each kind of check and no total,
 //! because a product that does nothing passes many checks of some kinds.
 
-use super::outcome::SelectionResult;
-use super::record::CheckResult;
-use crate::index::CheckKind;
-use crate::judge::{ErratumAnswer, Grade};
-use crate::product::ProductIdentity;
-use crate::profile::ProfileToken;
-use std::collections::BTreeMap;
-use std::fmt::{self, Display, Formatter};
+use {
+    super::{outcome::SelectionResult, record::CheckResult},
+    crate::{
+        index::CheckKind,
+        judge::{ErratumAnswer, Grade},
+        product::ProductIdentity,
+        profile::ProfileToken,
+    },
+    std::{
+        collections::BTreeMap,
+        fmt::{self, Display, Formatter},
+    },
+};
 
 pub(super) struct Summary<'r> {
     product: Option<&'r ProductIdentity>,
-    result: &'r SelectionResult,
-    rows: BTreeMap<CheckKind, Row>,
+    result:  &'r SelectionResult,
+    rows:    BTreeMap<CheckKind, Row>,
 }
 
 /// The numbers of one kind of check.
 #[derive(Default)]
 struct Row {
-    checks: usize,
-    passed: usize,
+    checks:        usize,
+    passed:        usize,
     nothing_found: usize,
-    failed: usize,
-    known: usize,
-    unsupported: usize,
-    as_corrected: usize,
+    failed:        usize,
+    known:         usize,
+    unsupported:   usize,
+    as_corrected:  usize,
     other_erratum: usize,
-    not_judged: usize,
+    not_judged:    usize,
 }
 
 impl<'r> Summary<'r> {
-    pub(super) fn new(product: Option<&'r ProductIdentity>, result: &'r SelectionResult) -> Self {
+    pub(super) fn new(
+        product: Option<&'r ProductIdentity>,
+        result: &'r SelectionResult,
+    ) -> Self {
         let mut rows: BTreeMap<CheckKind, Row> = BTreeMap::new();
         for record in &result.records {
             let row = rows.entry(record.kind).or_default();
             row.checks += 1;
             let number = match &record.result {
                 CheckResult::NotJudged(_) => &mut row.not_judged,
-                CheckResult::Graded { grade, .. } => match grade {
-                    Grade::Passed => &mut row.passed,
-                    Grade::PassedNothingFound => &mut row.nothing_found,
-                    Grade::Failed(_) if record.known.is_some() => &mut row.known,
-                    Grade::Failed(_) => &mut row.failed,
-                    Grade::Unsupported => &mut row.unsupported,
-                    Grade::Erratum(ErratumAnswer::AsCorrected) => &mut row.as_corrected,
-                    Grade::Erratum(_) => &mut row.other_erratum,
+                CheckResult::Graded { grade, .. } => {
+                    match grade {
+                        Grade::Passed => &mut row.passed,
+                        Grade::PassedNothingFound => &mut row.nothing_found,
+                        Grade::Failed(_) if record.known.is_some() => {
+                            &mut row.known
+                        },
+                        Grade::Failed(_) => &mut row.failed,
+                        Grade::Unsupported => &mut row.unsupported,
+                        Grade::Erratum(ErratumAnswer::AsCorrected) => {
+                            &mut row.as_corrected
+                        },
+                        Grade::Erratum(_) => &mut row.other_erratum,
+                    }
                 },
             };
             *number += 1;
         }
-        Self {
-            product,
-            result,
-            rows,
-        }
+        Self { product, result, rows }
     }
 }
 
 impl Display for Summary<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let result = self.result;
-        write!(f, "\n{}, profile {}", result.suite, result.profile)?;
+        write!(
+            f,
+            "\n{}, profile {}",
+            result.suite, result.profile
+        )?;
         if let Some(semantics) = &result.semantics {
             write!(f, ", {semantics}")?;
         }
@@ -113,7 +127,8 @@ impl Display for Summary<'_> {
         }
         writeln!(
             f,
-            "nothing found: passed, but a product that does nothing passes these too"
+            "nothing found: passed, but a product that does nothing passes \
+             these too"
         )?;
         writeln!(
             f,

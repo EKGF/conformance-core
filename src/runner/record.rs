@@ -1,27 +1,29 @@
 //! The result of one check.
 
-use crate::index::{CaseName, CheckId, CheckKind, DocumentName, IriText};
-use crate::judge::{Answer, Grade};
+use crate::{
+    index::{CaseName, CheckId, CheckKind, DocumentName, IriText},
+    judge::{Answer, Grade},
+};
 
 /// What happened with one check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
     /// The check.
-    pub check: CheckId,
+    pub check:     CheckId,
     /// The kind of the check.
-    pub kind: CheckKind,
+    pub kind:      CheckKind,
     /// The name of the case in its source.
     pub case_name: CaseName,
     /// The IRI of the case, if the source has one.
-    pub case_iri: Option<IriText>,
+    pub case_iri:  Option<IriText>,
     /// The result.
-    pub result: CheckResult,
+    pub result:    CheckResult,
     /// The versions that were used instead of the documents that count.
-    pub versions: Vec<DocumentName>,
+    pub versions:  Vec<DocumentName>,
     /// Why the product is known to fail this check.
-    pub known: Option<String>,
+    pub known:     Option<String>,
     /// Why the check is wrong, if it has errata.
-    pub errata: Vec<String>,
+    pub errata:    Vec<String>,
 }
 
 /// The result of one check.
@@ -30,7 +32,7 @@ pub enum CheckResult {
     /// The product answered, or failed to.
     Graded {
         /// What the answer is worth.
-        grade: Grade,
+        grade:  Grade,
         /// The answer.
         answer: Answer,
         /// More about the answer, such as the facts that are missing.

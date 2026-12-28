@@ -1,15 +1,17 @@
 //! Lines of a stream, with a limit on their length.
 
-use super::ReadErrorKind;
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use {
+    super::ReadErrorKind,
+    tokio::io::{AsyncBufReadExt, AsyncRead, BufReader},
+};
 
 /// Reads one line at a time. A line ends with LF, CR or both.
 #[derive(Debug)]
 pub(super) struct Lines<R> {
-    source: BufReader<R>,
-    line: Vec<u8>,
-    limit: usize,
-    number: u64,
+    source:   BufReader<R>,
+    line:     Vec<u8>,
+    limit:    usize,
+    number:   u64,
     /// The last line ended with CR, so an LF that follows belongs to it.
     after_cr: bool,
 }
@@ -27,9 +29,7 @@ impl<R: AsyncRead + Unpin> Lines<R> {
     }
 
     /// The number of the line that was read last, or is being read.
-    pub(super) const fn number(&self) -> u64 {
-        self.number
-    }
+    pub(super) const fn number(&self) -> u64 { self.number }
 
     /// The next line without its end, or none at the end of the stream.
     pub(super) async fn next(&mut self) -> Result<Option<&str>, ReadErrorKind> {

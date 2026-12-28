@@ -6,15 +6,12 @@ use crate::text::text_type;
 const MAX_LENGTH: usize = 120;
 
 fn is_segment(text: &str) -> bool {
-    text.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
-        && text
-            .bytes()
+    text.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') &&
+        text.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
-fn is_name(text: &str) -> bool {
-    text.len() <= MAX_LENGTH && is_segment(text)
-}
+fn is_name(text: &str) -> bool { text.len() <= MAX_LENGTH && is_segment(text) }
 
 text_type! {
     /// The id of a suite, such as `w3c-owl2-2009`.
@@ -190,8 +187,8 @@ text_type! {
 
 fn is_date(text: &str) -> bool {
     let bytes = text.as_bytes();
-    let shape = bytes.len() == 10
-        && bytes.iter().enumerate().all(|(at, b)| {
+    let shape = bytes.len() == 10 &&
+        bytes.iter().enumerate().all(|(at, b)| {
             if at == 4 || at == 7 {
                 *b == b'-'
             } else {
@@ -220,8 +217,7 @@ fn is_date(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::text::Examples;
+    use {super::*, crate::text::Examples};
 
     #[test]
     fn the_rules_and_the_patterns_agree() {
@@ -255,8 +251,13 @@ mod tests {
 
     #[test]
     fn the_extension_is_that_of_the_file() {
-        let extension = |path: &str| SuitePath::new(path).unwrap().extension().map(str::to_owned);
-        assert_eq!(extension("a.b/premise.rdf").as_deref(), Some("rdf"));
+        let extension = |path: &str| {
+            SuitePath::new(path).unwrap().extension().map(str::to_owned)
+        };
+        assert_eq!(
+            extension("a.b/premise.rdf").as_deref(),
+            Some("rdf")
+        );
         assert_eq!(extension("a.b/premise"), None);
     }
 }

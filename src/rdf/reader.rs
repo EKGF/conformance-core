@@ -1,9 +1,9 @@
 //! The reader of N-Triples and N-Quads.
 
-use super::lines::Lines;
-use super::parser::Parser;
-use super::{Fact, ReadError};
-use tokio::io::AsyncRead;
+use {
+    super::{Fact, ReadError, lines::Lines, parser::Parser},
+    tokio::io::AsyncRead,
+};
 
 /// The longest line that is read, in bytes.
 const MAX_LINE: usize = 1024 * 1024;
@@ -38,9 +38,9 @@ pub enum TermPlaces {
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Settings {
-    pub(super) syntax: FactSyntax,
+    pub(super) syntax:  FactSyntax,
     pub(super) version: RdfVersion,
-    pub(super) places: TermPlaces,
+    pub(super) places:  TermPlaces,
 }
 
 /// Reads facts from a stream, one at a time.
@@ -49,9 +49,9 @@ pub(super) struct Settings {
 /// error the reader gives nothing more.
 #[derive(Debug)]
 pub struct FactReader<R> {
-    lines: Lines<R>,
+    lines:    Lines<R>,
     settings: Settings,
-    done: bool,
+    done:     bool,
 }
 
 impl<R: AsyncRead + Unpin> FactReader<R> {
@@ -94,19 +94,16 @@ impl<R: AsyncRead + Unpin> FactReader<R> {
                 Ok(None) => {
                     self.done = true;
                     return Ok(None);
-                }
+                },
                 Err(kind) => Err(kind),
             };
             match result {
-                Ok(None) => {}
+                Ok(None) => {},
                 Ok(Some(fact)) => return Ok(Some(fact)),
                 Err(kind) => {
                     self.done = true;
-                    return Err(ReadError {
-                        line: self.lines.number(),
-                        kind,
-                    });
-                }
+                    return Err(ReadError { line: self.lines.number(), kind });
+                },
             }
         }
         Ok(None)

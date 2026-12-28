@@ -1,10 +1,23 @@
 //! Kinds of checks.
 
-use serde::{Deserialize, Serialize};
-use std::fmt;
+use {
+    serde::{Deserialize, Serialize},
+    std::fmt,
+};
 
 /// The kind of a check. The kind holds the right answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 #[non_exhaustive]
@@ -49,7 +62,8 @@ impl CheckKind {
         Self::NotMember,
     ];
 
-    /// The kind that asks the same with the other answer. Not every kind has one.
+    /// The kind that asks the same with the other answer. Not every kind has
+    /// one.
     #[must_use]
     pub const fn opposite(self) -> Option<Self> {
         match self {
