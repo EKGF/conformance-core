@@ -77,3 +77,41 @@ async fn an_expected_result_is_never_in_a_question_of_any_kind() {
         );
     }
 }
+
+/// A report that contradicts its check, or is none, is a mistake of the suite
+/// and never of the product.
+#[tokio::test]
+async fn a_wrong_expected_report_is_a_damaged_suite() {
+    let why = async |name: &str| {
+        let (_folder, suite) = changed("report-1", |case| {
+            case.checks
+                .retain(|check| check.kind() == CheckKind::Violates);
+            let CheckQuestion::Violates { report, .. } =
+                &mut case.checks[0].question
+            else {
+                panic!()
+            };
+            *report = name.parse().unwrap();
+        })
+        .await;
+        let case = &suite.index().cases[0];
+        let profile = "shacl12-core".parse().unwrap();
+        let prepared = prepare(
+            &suite,
+            case,
+            &case.checks[0],
+            (&profile, None),
+            |_| true,
+            ComparisonLimit::default(),
+        );
+        prepared.await.map(drop).map_err(|error| error.to_string())
+    };
+    assert_eq!(why("report").await, Ok(()));
+    let error = why("good-report").await.unwrap_err();
+    assert!(
+        error.contains("doesn't fit the kind violates"),
+        "{error}"
+    );
+    let error = why("good-data").await.unwrap_err();
+    assert!(error.contains("0 nodes of the type"), "{error}");
+}

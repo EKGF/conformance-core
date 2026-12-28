@@ -84,6 +84,17 @@ async fn each_way_to_answer_a_validation() {
     let right = report();
     let other_shape =
         right.replace("sourceShape> _:name", "sourceShape> _:friend");
+    // Paths inside paths, more than anybody needs.
+    let deep = (0..200).fold(
+        right.replace(
+            "resultPath> <urn:example:name>",
+            "resultPath> _:p0",
+        ),
+        |all, n| {
+            let step = "<http://www.w3.org/ns/shacl#inversePath>";
+            all + &format!("_:p{n} {step} _:p{} .\n", n + 1)
+        },
+    );
     let swapped = right.replace("\"false\"", "\"true\"");
     let fixed =
         |facts: &str, reply: Reply| Fixed { facts: facts.to_owned(), reply };
@@ -123,6 +134,11 @@ async fn each_way_to_answer_a_validation() {
             "nothing",
             fixed("", Reply::Report),
             failed(Failure::ErrorInternal),
+        ),
+        (
+            "a path without end",
+            fixed(&deep, Reply::Report),
+            failed(Failure::ErrorLimit),
         ),
         (
             "facts",

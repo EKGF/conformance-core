@@ -145,3 +145,35 @@ async fn many_equal_trees_are_no_problem() {
     );
     assert!((1..20).contains(&extra.len()), "{}", extra.len());
 }
+
+/// A network of 12 nodes with three lines at each node. All nodes look alike
+/// from nearby, but in the Frucht graph no two can be exchanged. So a wrong
+/// first choice is only seen later, and must be taken back.
+fn network(jumps: [i64; 12]) -> Edges {
+    let mut edges = Edges::new();
+    for (from, jump) in (0_i64..).zip(jumps) {
+        for to in [from + 1, from + jump] {
+            let ends = [from, to].map(|n| n.rem_euclid(12).unsigned_abs());
+            edges.push((ends[0], 0, ends[1]));
+            edges.push((ends[1], 0, ends[0]));
+        }
+    }
+    edges
+}
+
+#[tokio::test]
+async fn a_wrong_choice_is_taken_back() {
+    let frucht = network([-5, -2, -4, 2, 5, -2, 2, 5, -2, -5, 4, 2]);
+    let other = network([6; 12]);
+    let left = set(&frucht, |n| n).await;
+    // Each of these steps gives each node another number.
+    for step in [1, 5, 7, 11] {
+        for start in 0..12 {
+            let new = |n: u64| (n * step + start) % 12;
+            let right = set(&frucht, new).await;
+            assert_eq!(left.compare(&right).unwrap(), Comparison::Same);
+            let right = set(&other, new).await;
+            assert_ne!(left.compare(&right).unwrap(), Comparison::Same);
+        }
+    }
+}
