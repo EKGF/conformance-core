@@ -9,10 +9,10 @@ license = "Apache-2.0"
 readme = "README.md"
 keywords = ["conformance", "rdf", "owl", "testing", "earl"]
 categories = ["development-tools::testing"]
-include = ["/src", "/tests", "/schema", "/docs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
+include = ["/src", "/tests", "/examples", "/schema", "/docs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
 [features]
-# Also know the profiles whose name can still change, such as `owl2-rl`.
+# Also know the profiles whose name can still change.
 # Without it a suite can name them, but nothing more is known about them.
 drafts = ["conformance-profiles/drafts"]
 

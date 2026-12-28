@@ -3,9 +3,10 @@
 mod products;
 
 use conformance_core::Arguments;
-use conformance_core::index::CheckKind;
-use conformance_core::judge::{ErratumAnswer, Failure, Grade};
+use conformance_core::index::{CheckKind, MediaType};
+use conformance_core::judge::{Answer, ErratumAnswer, Failure, Grade};
 use conformance_core::process::ProcessProduct;
+use conformance_core::product::{FactSink, Product, ProductIdentity, Question, Reply};
 use conformance_core::runner::{CheckResult, RunOutcome, Runner, Selection};
 use products::{example, selections};
 use std::fs;
@@ -24,7 +25,7 @@ fn worker(script: &str, arguments: &[&str]) -> ProcessProduct {
     ProcessProduct::new(command)
 }
 
-async fn run(product: ProcessProduct, selection: Selection) -> RunOutcome {
+async fn run(product: impl Product, selection: Selection) -> RunOutcome {
     let runner = Runner::new(product)
         .time_limit(Duration::from_secs(2))
         .select(selection);
@@ -161,6 +162,46 @@ async fn a_line_that_comes_late_is_never_an_answer() {
                 && answer.contains("one more thing")),
         "{answer}"
     );
+}
+
+/// Waits before each question, so that a late line has arrived by then.
+struct Patient(ProcessProduct);
+
+impl Product for Patient {
+    fn identity(&self) -> Option<ProductIdentity> {
+        self.0.identity()
+    }
+
+    fn reads(&self, media_type: &MediaType) -> bool {
+        self.0.reads(media_type)
+    }
+
+    async fn answer(&self, question: &Question, facts: &mut FactSink) -> Reply {
+        self.0.answer(question, facts).await
+    }
+
+    async fn prepare(&self) -> Result<(), Answer> {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        self.0.prepare().await
+    }
+
+    fn one_at_a_time(&self) -> bool {
+        self.0.one_at_a_time()
+    }
+
+    async fn finish(&self) {
+        self.0.finish().await;
+    }
+}
+
+#[tokio::test]
+async fn a_late_line_between_two_questions_gives_a_new_process() {
+    let [logic, ..] = selections(&example().await);
+    let product = Patient(worker("trouble_worker.py", &["late-line", "unused"]));
+    let kinds = [CheckKind::Inconsistent, CheckKind::NotEntails];
+    let outcome = run(product, logic.kinds(kinds)).await;
+    let (grade, answer) = result(&outcome, "something-1/not-entails");
+    assert_eq!(grade, Grade::PassedNothingFound, "{answer}");
 }
 
 #[tokio::test]

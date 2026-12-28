@@ -10,9 +10,8 @@ use conformance_core::product::Product;
 use conformance_core::profile::Profile;
 use conformance_core::runner::{CheckResult, RunOutcome, Runner, RunnerError, Selection};
 use conformance_core::suite::Suite;
-use products::{Nothing, Table, Trouble, Troubled, example, selections};
+use products::{Nothing, Table, Trouble, Troubled, copy_example, example, selections};
 use std::fs;
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 fn arguments(more: &[&str]) -> Arguments {
@@ -231,24 +230,6 @@ async fn the_semantics_choose_the_checks() {
     assert_eq!(count("owl2-direct-semantics").await, 7);
 }
 
-/// A copy of the example suite, to damage.
-fn copy_example() -> tempfile::TempDir {
-    fn copy(from: &Path, to: &Path) {
-        fs::create_dir_all(to).unwrap();
-        for entry in fs::read_dir(from).unwrap().map(Result::unwrap) {
-            let target = to.join(entry.file_name());
-            if entry.file_type().unwrap().is_dir() {
-                copy(&entry.path(), &target);
-            } else {
-                fs::copy(entry.path(), target).unwrap();
-            }
-        }
-    }
-    let folder = tempfile::tempdir().unwrap();
-    copy(Path::new("tests/suites/example"), folder.path());
-    folder
-}
-
 #[tokio::test]
 async fn listing_opens_no_document() {
     let folder = copy_example();
@@ -329,7 +310,7 @@ async fn reports_are_written_only_for_complete_runs_and_are_always_the_same() {
         fs::write(expected, &written).unwrap();
     }
     let mut expected = fs::read_to_string(expected).unwrap();
-    // This profile is a draft, and only with the feature `drafts` its address is known.
+    // Only a profile in the list has an address.
     if let Ok(profile) = Profile::from_token("owl2-rl") {
         let address = format!("conf:profile <{}>", profile.iri());
         expected = expected.replace("conf:profile [ dct:identifier \"owl2-rl\" ]", &address);

@@ -1,10 +1,13 @@
 //! Tests of the messages and of the document that describes them.
 
 use super::ProcessError;
+use super::files::Files;
 use super::message::{AnswerMessage, Hello, Request};
 use crate::index::CheckKind;
 use crate::judge::{Answer, Task};
-use crate::product::Reply;
+use crate::product::{Prepared, Reply, prepare};
+use crate::rdf::ComparisonLimit;
+use crate::suite::Suite;
 use serde::de::IgnoredAny;
 use std::collections::BTreeMap;
 
@@ -138,4 +141,36 @@ fn long_texts_are_cut() {
         panic!("another answer");
     };
     assert_eq!(short.chars().count(), 503);
+}
+
+#[tokio::test]
+async fn a_document_is_written_once_and_its_name_tells_nothing() {
+    let suite = Suite::open_folder("tests/suites/example").await.unwrap();
+    let case = suite.index().case(&"chain-1".parse().unwrap()).unwrap();
+    let mut files = Files::new().unwrap();
+    let mut paths = Vec::new();
+    for (id, check) in (1..).zip(&case.checks) {
+        let profile = "owl2-rl".parse().unwrap();
+        let prepared = prepare(
+            &suite,
+            case,
+            check,
+            (&profile, None),
+            |media_type| media_type.as_str() == "application/n-triples",
+            ComparisonLimit::default(),
+        );
+        let Ok(Prepared::Ask(question, _)) = prepared.await else {
+            panic!("{} has no question", check.id);
+        };
+        let request = files.request(id, &question).await.unwrap();
+        paths.push(request.premise.unwrap().path);
+        let message = serde_json::to_string(&paths).unwrap();
+        assert!(!message.contains("chain"), "{message}");
+        assert!(!message.contains("premise"), "{message}");
+    }
+    assert_eq!(paths.len(), 3);
+    assert!(paths.iter().all(|path| *path == paths[0]), "{paths:?}");
+    let folder = paths[0].parent().unwrap().to_owned();
+    drop(files);
+    assert!(!folder.exists());
 }

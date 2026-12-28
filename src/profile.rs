@@ -79,6 +79,7 @@ impl std::error::Error for UnlistedProfile {}
 mod tests {
     use super::{Profile, ProfileToken};
     use crate::text::Examples;
+    use conformance_profiles::Stability;
 
     #[test]
     fn the_rule_and_the_pattern_agree() {
@@ -103,13 +104,11 @@ mod tests {
     }
 
     #[test]
-    fn a_draft_is_listed_only_with_the_feature() {
-        let token = ProfileToken::new("owl2-rl").unwrap();
-        assert_eq!(token.resolve().is_ok(), cfg!(feature = "drafts"));
+    fn drafts_are_listed_only_with_the_feature() {
+        let mut all = Profile::all().iter();
+        let has_drafts = all.any(|profile| profile.stability() == Stability::Draft);
+        assert_eq!(has_drafts, cfg!(feature = "drafts"));
         let hint = ProfileToken::new("x").unwrap().resolve().unwrap_err();
-        assert_eq!(
-            hint.to_string().contains("feature `drafts`"),
-            !cfg!(feature = "drafts")
-        );
+        assert_eq!(hint.to_string().contains("feature `drafts`"), !has_drafts);
     }
 }

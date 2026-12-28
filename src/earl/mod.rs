@@ -4,3 +4,6 @@ mod report;
 mod turtle;
 
 pub(crate) use report::EarlReport;
+
+#[cfg(test)]
+mod tests;
