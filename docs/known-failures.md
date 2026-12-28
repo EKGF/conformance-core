@@ -1,6 +1,6 @@
 ---
 title: Known failures
-nav_order: 4
+nav_order: 5
 permalink: /known-failures/
 description: A list of checks that a product fails for now, so that a change is seen at once.
 ---

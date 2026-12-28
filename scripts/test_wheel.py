@@ -1,0 +1,61 @@
+"""Build the Python wheel, install it in fresh environments, and test it there.
+
+It needs `uv`. With an argument, the wheel is also copied into that folder.
+"""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ("mypy>=1.15,<3", "pytest-xdist>=3.6,<4", "ruff>=0.12")
+# The oldest one that we promise, and the newest one that is out.
+PYTHONS = ("3.11", "3.15")
+SOURCES = ("python", "tests/python", "tests/worker/example_class.py")
+
+
+def run(*arguments: str | Path) -> None:
+    subprocess.run(arguments, cwd=ROOT, check=True)
+
+
+def check_content(wheel: Path) -> None:
+    names = zipfile.ZipFile(wheel).namelist()
+    expected = {
+        str(path.relative_to(ROOT / "python"))
+        for path in (ROOT / "python").rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+    if missing := expected - set(names):
+        raise RuntimeError(f"the wheel omits files: {sorted(missing)}")
+    if not any("/scripts/conformance" in name for name in names):
+        raise RuntimeError("the wheel has no command")
+
+
+def test_wheel(wheel: Path, version: str, environment: Path) -> None:
+    run("uv", "venv", "--python", version, environment)
+    programs = environment / ("Scripts" if os.name == "nt" else "bin")
+    python = programs / "python"
+    run("uv", "pip", "install", "--python", python, f"conformance-core[pytest] @ {wheel.as_uri()}",
+        *TOOLS)
+    run(programs / "ruff", "check", *SOURCES)
+    run(programs / "mypy", "--python-executable", python)
+    run(programs / "pytest")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="wheel-") as temporary:
+        folder = Path(temporary)
+        run("uv", "build", "--wheel", "--out-dir", folder / "dist")
+        (wheel,) = (folder / "dist").glob("*.whl")
+        check_content(wheel)
+        for version in PYTHONS:
+            test_wheel(wheel, version, folder / version)
+        if len(sys.argv) > 1:
+            shutil.copy(wheel, sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()

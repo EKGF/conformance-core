@@ -1,0 +1,104 @@
+"""The questions that a worker gets. No question tells the name of a case or the right answer."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import NewType
+
+MediaType = NewType("MediaType", str)
+"""A media type without parameters, such as `text/turtle`."""
+ProfileToken = NewType("ProfileToken", str)
+"""The name of a profile or of a semantics, such as `owl2-rl`."""
+Iri = NewType("Iri", str)
+"""An absolute IRI."""
+
+
+@dataclass(frozen=True, slots=True)
+class Document:
+    """A document. Do not change the file."""
+
+    path: Path
+    media_type: MediaType
+    base: Iri | None
+    """The address for relative names in the document."""
+    declared_encoding: str | None
+    """What the document says about its encoding. The file is always in UTF-8."""
+
+
+@dataclass(frozen=True, slots=True)
+class Import:
+    """A document that a premise imports. Never load anything from the web."""
+
+    iri: Iri
+    document: Document
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Question:
+    """What every question has."""
+
+    profile: ProfileToken
+    semantics: ProfileToken | None
+    """None if the meaning plays no part."""
+    imports: tuple[Import, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PremiseQuestion(Question):
+    """A question about given facts. One method can answer all questions of this type."""
+
+    premise: Document
+
+    @property
+    def sources(self) -> tuple[Document, ...]:
+        """The premise and everything that it imports. Blank nodes are local to each document."""
+        return (self.premise, *(item.document for item in self.imports))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ConsistencyQuestion(PremiseQuestion):
+    """Do the facts contradict each other?"""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class EntailmentQuestion(PremiseQuestion):
+    """Does the goal follow?"""
+
+    goal: Document | None
+    """None if the worker reads no format that the goal has. Then only `Facts` can answer."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClosureQuestion(PremiseQuestion):
+    """What follows?"""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadingQuestion(Question):
+    """Is the document right?"""
+
+    document: Document
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class WritingQuestion(Question):
+    """Read the document, write it as `write_as`, and read that again. What does it say then?"""
+
+    document: Document
+    write_as: MediaType
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SamenessQuestion(Question):
+    """Do both documents say the same?"""
+
+    first: Document
+    second: Document
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MembershipQuestion(Question):
+    """Is each of the documents in this profile? Judge them one by one."""
+
+    documents: tuple[Document, ...]
+    member_of: ProfileToken

@@ -4,3 +4,6 @@ rustc-ice-*.txt
 __pycache__/
 /output/
 .grapharch/output/
+/dist/
+/uv.lock
+.*_cache/

@@ -1,6 +1,6 @@
 ---
 title: The protocol for processes
-nav_order: 3
+nav_order: 4
 permalink: /process-protocol/
 description: How a product in Python or any other language takes part, as a process that answers questions line by line.
 ---
@@ -11,6 +11,7 @@ A product that is not written in Rust can take part as a process, the *worker*. 
 and judges the answers. The worker never judges: it does not hear the name of a case or the expected result.
 
 This is version 1 of the protocol. A complete small worker is in `tests/worker/example_worker.py`.
+In Python you don't need to know this protocol: the [Python package](python.md) has a base class that speaks it.
 
 ## The channel
 

@@ -16,7 +16,8 @@ share: it reads the suite, asks your product, judges the answers and writes a re
 | I want to… | Read |
 | --- | --- |
 | see it work | [Test your product in ten minutes](ten-minutes.md) |
-| test a product that is not written in Rust | [The protocol for processes](process-protocol.md) |
+| test a product in Python | [Test a Python product](python.md) |
+| test a product in another language | [The protocol for processes](process-protocol.md) |
 | keep a list of what fails for now | [Known failures](known-failures.md) |
 | write a suite, or read one in another language | [The format of a suite](index-format.md) |
 | look up a function | [The documentation of the crate](https://docs.rs/conformance-core) |

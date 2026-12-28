@@ -1,6 +1,6 @@
 ---
 title: The format of a suite
-nav_order: 5
+nav_order: 6
 permalink: /index-format/
 description: The file index.json, with the cases and checks of a suite, for tools in every language.
 ---

@@ -19,7 +19,8 @@ SPARQL and rules have in common. It has no cases of its own.
 | --- | --- |
 | See it work | [Test your product in ten minutes](https://ekgf.org/conformance-core/ten-minutes/) |
 | Test a product in Rust | the example below |
-| Test a product in Python or another language | [The protocol for processes](https://ekgf.org/conformance-core/process-protocol/) |
+| Test a product in Python | [Test a Python product](https://ekgf.org/conformance-core/python/) |
+| Test a product in another language | [The protocol for processes](https://ekgf.org/conformance-core/process-protocol/) |
 | Keep a list of checks that fail for now | [Known failures](https://ekgf.org/conformance-core/known-failures/) |
 | Write a suite, or read one in another language | [The format of a suite](https://ekgf.org/conformance-core/index-format/) |
 
