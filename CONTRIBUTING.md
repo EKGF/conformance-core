@@ -2,6 +2,19 @@
 
 You need Rust, and Python 3.11 or later for the workers in the tests. The toolchain is in `rust-toolchain.toml`.
 
+## Until `conformance-profiles` is on crates.io
+
+`Cargo.toml` asks crates.io for `conformance-profiles`. Until it is published there, Cargo needs a local copy. Clone
+[it](https://github.com/EKGF/conformance-profiles) next to this folder, and write `.cargo/config.toml` here:
+
+```toml
+[patch.crates-io]
+conformance-profiles.path = "../conformance-profiles"
+```
+
+This is the only way that we use. Git ignores the file, so it never gets into a commit or a package. A crate next to this one that uses
+`conformance-core` by its path needs the same file, with the path from its own folder. Remove the file after the release.
+
 ## Test
 
 ```sh
@@ -51,10 +64,8 @@ that passes CI becomes the next patch release, without a stored key: crates.io t
 that only for a crate that exists, and this crate needs `conformance-profiles`. So an owner does this once, in this order:
 
 1. Release `conformance-profiles`, with the steps in its own `CONTRIBUTING.md`. Wait until crates.io has it.
-2. Here, on `main` and before the first push: remove `path` from `conformance-profiles` in `Cargo.toml`, and make the version
-   `">=0.0.1, <0.1.0"`. Run `cargo update --workspace` and `python3 scripts/test_package.py`, and commit. Crates in
-   folders next to this one that use both crates must change in the same way at the same time. Otherwise they get two different types
-   `Profile`.
+2. Here, on `main` and before the first push: remove `.cargo/config.toml`, and run `cargo update conformance-profiles` and
+   `python3 scripts/test_package.py`. `Cargo.lock` now has the source and the checksum of `conformance-profiles`. Commit it.
 3. Make the repository `EKGF/conformance-core`, push `main`, and set Pages to "GitHub Actions". Make the environments
    `github-pages` and `crates-io`, both only for `main`. The rules of `main` must allow the release workflow to add its signed
    commit with the version. Wait until CI passes on Linux, macOS and Windows. The gate is still closed.

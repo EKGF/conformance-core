@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WARN_BYTES = 5_000_000
 MAX_BYTES = 9_000_000
 # The tests need the example suite and the workers too, not only the Rust files.
-PACKED = ('src', 'tests', 'examples', 'schema', 'docs')
+PACKED = ('src', 'tests', 'examples', 'schema', 'docs', ':!tests/python')
 
 
 def size_problem(size: int) -> str | None:

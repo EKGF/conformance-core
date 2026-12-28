@@ -6,4 +6,6 @@ __pycache__/
 .grapharch/output/
 /dist/
 /uv.lock
+# Where the local copies of other crates are. See CONTRIBUTING.md.
+/.cargo/config.toml
 .*_cache/
