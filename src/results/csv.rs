@@ -8,14 +8,14 @@ use {
         FormatError,
         result_set::{ResultSet, blank},
     },
-    crate::rdf::{ComparisonLimit, Literal, Term, TripleTerm},
+    crate::rdf::{ComparisonError, ComparisonLimit, Literal, Term, TripleTerm},
 };
 
 pub(super) fn read(
     text: &str,
     limit: ComparisonLimit,
 ) -> Result<ResultSet, FormatError> {
-    let mut records = Records { rest: text, line: 1 };
+    let mut records = Records { rest: text, line: 1, most: limit.facts };
     let head = records.next()?.ok_or_else(|| {
         FormatError::wrong("it needs a first line with the variables")
     })?;
@@ -54,6 +54,8 @@ pub(super) fn read(
 struct Records<'t> {
     rest: &'t str,
     line: usize,
+    /// The most fields of a record.
+    most: usize,
 }
 
 impl Records<'_> {
@@ -64,6 +66,9 @@ impl Records<'_> {
         let start = self.line;
         let mut record = Vec::new();
         loop {
+            if record.len() >= self.most {
+                return Err(ComparisonError::Facts { limit: self.most }.into());
+            }
             record.push(self.field().map_err(|error| error.at_line(start))?);
             if let Some(rest) = self.rest.strip_prefix(',') {
                 self.rest = rest;
@@ -155,7 +160,7 @@ fn part(rest: &mut &str, depth: usize) -> Option<Term> {
         return triple(rest, depth + 1);
     }
     if rest.starts_with('"') {
-        let mut records = Records { rest, line: 1 };
+        let mut records = Records { rest, line: 1, most: 1 };
         let text = records.field().ok()?;
         let after = records.rest;
         *rest = after;

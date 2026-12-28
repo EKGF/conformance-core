@@ -94,6 +94,9 @@ fn too_many_rows_stop_each_reader() {
         (ResultFormat::Xml, xml),
         (ResultFormat::Csv, many("\n") + "\"wrong"),
         (ResultFormat::Tsv, many("\n") + "wrong"),
+        // A line with too many fields.
+        (ResultFormat::Csv, many(",") + "\"wrong"),
+        (ResultFormat::Tsv, many("\t") + "wrong"),
     ] {
         assert_eq!(
             format.read(text.as_bytes(), small),

@@ -2,7 +2,7 @@
 
 use {
     super::{FormatError, result_set::ResultSet, tsv_term},
-    crate::rdf::ComparisonLimit,
+    crate::rdf::{ComparisonError, ComparisonLimit},
 };
 
 pub(super) fn read(
@@ -20,6 +20,9 @@ pub(super) fn read(
         .split('\n')
         .map(|line| line.strip_suffix('\r').unwrap_or(line));
     let head = lines.next().unwrap_or_default();
+    if cells(head).count() > limit.facts {
+        return Err(ComparisonError::Facts { limit: limit.facts }.into());
+    }
     let columns: Vec<String> = cells(head)
         .map(|name| {
             match name.strip_prefix('?') {
@@ -38,22 +41,20 @@ pub(super) fn read(
         .map(|name| result.column(name))
         .collect::<Result<Vec<_>, _>>()?;
     for (line, number) in lines.zip(2..) {
-        let given: Vec<&str> = if columns.len() == 1 {
-            line.split('\t').collect()
-        } else {
-            cells(line).collect()
-        };
-        if given.len() != columns.len() {
+        // With one column, an empty line is a row without a value.
+        let is_row = columns.len() == 1 && line.is_empty();
+        let count = if is_row { 1 } else { cells(line).count() };
+        if count != columns.len() {
             return Err(FormatError::Wrong(format!(
                 "{} fields and not {}",
-                given.len(),
+                count,
                 columns.len()
             ))
             .at_line(number));
         }
         let row: Result<Vec<_>, FormatError> = columns
             .iter()
-            .zip(given)
+            .zip(cells(line))
             .filter(|(_, cell)| !cell.is_empty())
             .map(|(column, cell)| Ok((*column, tsv_term::read(cell)?)))
             .collect();
