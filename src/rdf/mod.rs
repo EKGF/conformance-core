@@ -15,6 +15,7 @@ mod literal;
 mod parser;
 mod reader;
 mod renaming;
+mod shapes;
 mod term;
 mod write;
 

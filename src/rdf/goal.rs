@@ -105,14 +105,31 @@ impl GoalSearch {
     /// The result, after the last fact.
     ///
     /// # Errors
-    /// When the search takes too many steps.
+    /// When the search takes too many steps, and nothing else is missing.
     pub fn finish(self) -> Result<GoalResult, ComparisonError> {
         let mut missing: Vec<_> = self.open.into_iter().collect();
         let mut steps = Steps::new(self.limit);
+        let mut unknown = None;
         for group in Pattern::groups(self.patterns) {
-            if !Join::new(&group).has_match(&mut steps)? {
-                missing.extend(group.into_iter().map(Pattern::into_fact));
+            let found = if group.iter().any(Pattern::has_no_match) {
+                Ok(false)
+            } else {
+                Join::new(&group).has_match(&mut steps)
+            };
+            match found {
+                Ok(true) => {},
+                Ok(false) => {
+                    missing.extend(group.into_iter().map(Pattern::into_fact));
+                },
+                Err(error) => unknown = Some(error),
             }
+        }
+        // What is missing is missing, also when the search for another part
+        // takes too long.
+        if missing.is_empty() &&
+            let Some(error) = unknown
+        {
+            return Err(error);
         }
         missing.sort_unstable();
         Ok(if missing.is_empty() {

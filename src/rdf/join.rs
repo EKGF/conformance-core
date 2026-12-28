@@ -38,6 +38,9 @@ impl Pattern {
         Some(&self.fact.predicate).filter(|term| !term.has_blank())
     }
 
+    /// Whether no fact fits, so that the goal can't follow.
+    pub(super) fn has_no_match(&self) -> bool { self.rows.is_empty() }
+
     pub(super) fn into_fact(self) -> Fact { self.fact }
 
     /// Keeps what the blank nodes stand for in this fact. True if that is new.

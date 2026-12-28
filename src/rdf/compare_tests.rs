@@ -184,6 +184,15 @@ async fn a_search_that_explodes_stops_with_an_error() {
         result,
         Err(ComparisonError::Steps { limit: 200_000 })
     );
+    // Something else that is missing is missing anyway.
+    for more in ["; a q b", "; _:q q b", "; a p _:n10; _:n10 q b"] {
+        let goal = network("_:n", 10, 10) + more;
+        let result = search(&network("n", 45, 9), &goal, limit).await;
+        assert!(
+            matches!(result, Ok(GoalResult::Missing(_))),
+            "{more}: {result:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -256,18 +265,41 @@ async fn many_nodes_that_look_alike_are_no_problem() {
 #[tokio::test]
 async fn a_comparison_that_explodes_stops_with_an_error() {
     let limit = ComparisonLimit { steps: 50_000, ..ComparisonLimit::default() };
-    let mut sets = Vec::new();
-    for label in ["_:a", "_:b"] {
-        let mut set = FactSet::new(limit);
-        for fact in facts(&long(&network(label, 40, 20))).await {
-            set.insert(fact).unwrap();
+    let compare = async |left: &str, right: &str| {
+        let mut sets = Vec::new();
+        for (label, more) in [("_:a", left), ("_:b", right)] {
+            let mut set = FactSet::new(limit);
+            let text = network(label, 40, 20) + more;
+            for fact in facts(&long(&text)).await {
+                set.insert(fact).unwrap();
+            }
+            sets.push(set);
         }
-        sets.push(set);
+        sets[0].compare(&sets[1])
+    };
+    let unknown = Err(ComparisonError::Steps { limit: 50_000 });
+    assert_eq!(compare("", "").await, unknown);
+    assert_eq!(compare("a q _:x", "a q _:y").await, unknown);
+    // Some differences are certain without a search.
+    for (left, right, sizes) in [
+        ("a q b", "", (1, 0)),
+        ("a q b", "a q c", (1, 1)),
+        ("a q _:x", "", (1, 0)),
+        ("a q _:x", "b q _:x", (1, 1)),
+        ("_:x q _:x", "_:x q _:y", (1, 1)),
+        ("a q _:x", "a q _:x; a q _:y", (0, 1)),
+    ] {
+        let Ok(Comparison::Different { missing, extra }) =
+            compare(left, right).await
+        else {
+            panic!("{left} and {right} differ")
+        };
+        assert_eq!(
+            (missing.len(), extra.len()),
+            sizes,
+            "{left} {right}"
+        );
     }
-    assert_eq!(
-        sets[0].compare(&sets[1]),
-        Err(ComparisonError::Steps { limit: 50_000 })
-    );
 }
 
 #[tokio::test]

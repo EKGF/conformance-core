@@ -6,7 +6,8 @@ use {
         ComparisonLimit,
         Fact,
         limit::Steps,
-        renaming::Renaming,
+        renaming::{Renaming, Unmatched},
+        shapes::odd_shapes,
     },
     std::collections::HashSet,
 };
@@ -68,14 +69,29 @@ impl FactSet {
     /// one other.
     ///
     /// # Errors
-    /// When matching the blank nodes takes too many steps.
+    /// When matching the blank nodes takes too many steps, and nothing else
+    /// shows a difference.
     pub fn compare(&self, given: &Self) -> Result<Comparison, ComparisonError> {
         let (expected_blank, mut missing) = self.split(given);
         let (given_blank, mut extra) = given.split(self);
         let mut steps = Steps::new(self.limit);
-        if let Some([only_expected, only_given]) =
-            Renaming::difference(&expected_blank, &given_blank, &mut steps)?
-        {
+        let found =
+            Renaming::difference(&expected_blank, &given_blank, &mut steps);
+        let unmatched: Option<Unmatched> = match found {
+            Ok(unmatched) => unmatched,
+            Err(error) => {
+                // Some differences are certain without a search.
+                let odd = odd_shapes(&expected_blank, &given_blank);
+                if missing.is_empty() &&
+                    extra.is_empty() &&
+                    odd.iter().all(Vec::is_empty)
+                {
+                    return Err(error);
+                }
+                Some(odd)
+            },
+        };
+        if let Some([only_expected, only_given]) = unmatched {
             let pick = |facts: &[&Fact], numbers: Vec<usize>| {
                 numbers
                     .into_iter()
