@@ -287,7 +287,8 @@
       "imports": [
         {
           "iri": "http://example.org/cats",
-          "document": "cats"
+          "document": "cats",
+          "reason": null
         }
       ],
       "checks": [
@@ -537,6 +538,7 @@
           "sha256": "b6ab3086f0502be3600a7bd91746dd1f600b1513bcb5eeb15e04133ec67c8e74",
           "derived_from": {
             "document": "good",
+            "part": null,
             "tool": "by hand",
             "version": "1"
           }

@@ -71,6 +71,7 @@ impl fmt::Display for Task {
 
 /// The answer of a product, or what happened instead of one.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Answer {
     /// Entailment: the goal follows.
     Proved,
@@ -152,6 +153,7 @@ pub struct ProductError {
 
 /// The kind of an error of a product.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ProductErrorKind {
     /// A document that the product must read is wrong in its eyes. In a check
     /// on reading, the answer is [`Answer::Refused`] instead.

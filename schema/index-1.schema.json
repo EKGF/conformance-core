@@ -1137,6 +1137,17 @@
           "description": "The original document.",
           "$ref": "#/$defs/DocumentName"
         },
+        "part": {
+          "description": "The part of the original that this document holds. Null when it is the whole document in another syntax.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentPart"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "tool": {
           "description": "The program that made the conversion.",
           "type": "string"
@@ -1149,6 +1160,7 @@
       "additionalProperties": false,
       "required": [
         "document",
+        "part",
         "tool",
         "version"
       ]
@@ -1228,6 +1240,26 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,119}$"
     },
+    "DocumentPart": {
+      "description": "A part of a document. It holds the right answer to a check, so it is never in a question.",
+      "oneOf": [
+        {
+          "description": "The validation report that is expected.",
+          "type": "string",
+          "const": "expected-report"
+        },
+        {
+          "description": "The facts that are expected.",
+          "type": "string",
+          "const": "expected-facts"
+        },
+        {
+          "description": "The nodes that are expected.",
+          "type": "string",
+          "const": "expected-nodes"
+        }
+      ]
+    },
     "Encoding": {
       "description": "a letter, and then letters, digits and . _ -",
       "type": "string",
@@ -1301,18 +1333,37 @@
       "type": "object",
       "properties": {
         "document": {
-          "description": "The document with the imported content.",
-          "$ref": "#/$defs/DocumentName"
+          "description": "The document with the imported content. Null when it exists, but is not in the suite: then a product goes on without it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentName"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "iri": {
           "description": "The IRI in the import statement.",
           "$ref": "#/$defs/IriText"
+        },
+        "reason": {
+          "description": "Why the document is not in the suite. Null when it is.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
       "required": [
         "iri",
-        "document"
+        "document",
+        "reason"
       ]
     },
     "IriText": {

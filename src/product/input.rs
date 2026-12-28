@@ -1,37 +1,40 @@
 //! Documents as a product gets them.
 
-use crate::{
-    index::{Document, Encoding, IriText, MediaType},
-    suite::{DocumentReader, Suite, SuiteError},
+use {
+    crate::{
+        index::{Document, Encoding, IriText, MediaType},
+        suite::{DocumentReader, Suite, SuiteError},
+    },
+    std::sync::Arc,
 };
 
 /// A document that a product reads. It does not tell from which case it is.
 #[derive(Debug, Clone)]
 pub struct Input {
     suite:    Suite,
-    document: Document,
+    document: Arc<Document>,
 }
 
 impl Input {
     pub(super) fn new(suite: &Suite, document: &Document) -> Self {
         Self {
             suite:    suite.clone(),
-            document: document.clone(),
+            document: Arc::new(document.clone()),
         }
     }
 
     /// The syntax.
     #[must_use]
-    pub const fn media_type(&self) -> &MediaType { &self.document.media_type }
+    pub fn media_type(&self) -> &MediaType { &self.document.media_type }
 
     /// The address that relative IRIs start from.
     #[must_use]
-    pub const fn base(&self) -> Option<&IriText> { self.document.base.as_ref() }
+    pub fn base(&self) -> Option<&IriText> { self.document.base.as_ref() }
 
     /// The encoding that the document names itself. The content is always
     /// UTF-8.
     #[must_use]
-    pub const fn declared_encoding(&self) -> Option<&Encoding> {
+    pub fn declared_encoding(&self) -> Option<&Encoding> {
         self.document.declared_encoding.as_ref()
     }
 
@@ -50,7 +53,7 @@ impl Input {
             self.document.base == other.document.base
     }
 
-    pub(crate) const fn document(&self) -> &Document { &self.document }
+    pub(crate) fn document(&self) -> &Document { &self.document }
 }
 
 /// A document that others import.

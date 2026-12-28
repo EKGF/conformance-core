@@ -74,7 +74,23 @@ impl<'i> Validator<'i> {
             .try_for_each(|document| Self::conversion(case, document))?;
         let mut iris = HashSet::new();
         for import in &case.imports {
-            Self::exists(case, &import.document)?;
+            if let Some(document) = &import.document &&
+                Self::exists(case, document)?.part().is_some()
+            {
+                return Err(Mistake::ImportOfPart {
+                    case:     case.id.clone(),
+                    document: document.clone(),
+                });
+            }
+            let reason = import.reason.as_deref().map(str::trim);
+            if import.document.is_some() == reason.is_some() ||
+                reason == Some("")
+            {
+                return Err(Mistake::ImportReason {
+                    case: case.id.clone(),
+                    iri:  import.iri.clone(),
+                });
+            }
             if !iris.insert(&import.iri) {
                 return Err(Mistake::ImportTwice {
                     case: case.id.clone(),
@@ -141,7 +157,12 @@ impl<'i> Validator<'i> {
     fn check(&self, case: &Case, check: &Check) -> Result<(), Mistake> {
         let documents = check.question.documents();
         for name in &documents {
-            Self::exists(case, name)?;
+            if Self::exists(case, name)?.part().is_some() {
+                return Err(Mistake::AnswerInQuestion {
+                    check:    check.id.clone(),
+                    document: (*name).clone(),
+                });
+            }
         }
         // Premise and goal may be the same document; everything else is a list
         // without repeats.

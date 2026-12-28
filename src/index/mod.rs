@@ -25,7 +25,7 @@ use nullable::nullable;
 pub use {
     case::{Case, Origin},
     check::{Check, CheckQuestion, DocumentChoice},
-    document::{Conversion, Document, Import},
+    document::{Conversion, Document, DocumentPart, Import},
     erratum::{Erratum, ErratumClass},
     error::{IndexError, Mistake},
     file::Index,

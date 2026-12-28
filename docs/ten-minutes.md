@@ -160,7 +160,7 @@ It has three parts:
 
 - `TinyRules` is the product. It knows nothing about tests.
 - `Plugin` gives the documents to the product, and sends the facts that come out back to the runner. The runner looks for the
-  goal in the facts, so the plug-in never sees the expected answer.
+  goal in the facts, so the question never points to the expected answer.
 - `main` chooses the checks: those of the profile `owl2-rl`, with the meaning of RDF-Based Semantics.
 
 ## 4. Run it

@@ -62,6 +62,7 @@ pub struct ProductIdentity {
 
 /// What a product gives back.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Reply {
     /// An answer.
     Answer(Answer),

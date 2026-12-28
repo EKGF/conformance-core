@@ -1,4 +1,4 @@
-"""The questions that a worker gets. No question tells the name of a case or the right answer."""
+"""The questions that a worker gets. No question names the case or points to the right answer."""
 from __future__ import annotations
 
 from dataclasses import dataclass

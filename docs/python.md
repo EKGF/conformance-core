@@ -66,7 +66,7 @@ There is one method for each task. A task without a method counts as *unsupporte
   [the table](process-protocol.md#recognized-datatypes) says when.
 - Import the product in the constructor, not at the top of the file. Then nothing that it prints at the start disturbs
   the questions. After that, your product can print what it likes: it goes to stderr.
-- The question never tells the name of the case or the right answer.
+- The question never tells the name of the case, and never points to the right answer.
 - If your product starts other processes, let it end them too. After a crash or a time limit the runner stops them on Linux
   and macOS, but on Windows it stops only the worker.
 

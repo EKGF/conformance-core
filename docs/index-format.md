@@ -50,7 +50,7 @@ Every field must be there. A value that may be missing is `null`.
 | `title` | For people |
 | `origin` | `w3c-approved`, `w3c-draft`, `own`, or `product` (recorded from a product) |
 | `documents` | See below |
-| `imports` | Pairs of `iri` and `document`. A product never uses the network: every import that a case needs is here, and the premise of each check reaches all of them |
+| `imports` | See below |
 | `checks` | See below |
 
 | Document | Value |
@@ -61,7 +61,21 @@ Every field must be there. A value that may be missing is `null`.
 | `base` | The address at which the document was published, for relative IRIs, or null |
 | `declared_encoding` | What the XML declaration of the file says, or null. The file itself is always UTF-8 |
 | `sha256` | Checksum of the file |
-| `derived_from` | null, or `document`, `tool` and `version` when the file is a conversion of another document |
+| `derived_from` | null, or `document`, `part`, `tool` and `version` when the file is made from another document |
+
+`part` says which part of the other document the file holds. null is the whole document, in another syntax. The parts are
+`expected-report`, `expected-facts` and `expected-nodes`: they hold the right answer to a check. A question never has such a document,
+and it never stands for the document that it was made from.
+
+| Import | Value |
+| --- | --- |
+| `iri` | The address in the import statement |
+| `document` | The document with the content, or null |
+| `reason` | null, or why there is no document |
+
+A product never uses the network. So every import that a case needs is here, and the premise of each check reaches all of them. When
+`document` is null, the document exists, but the suite doesn't have it, for instance because of its licence. A product goes on without it, and the
+right answers are those without it.
 
 ## Checks
 
@@ -116,6 +130,8 @@ product read with that file, so that a product does not have to judge itself.
 - `recognized_datatypes` is sorted byte by byte, without repeats. Only a kind with a premise can have a list.
 - `corrected` needs an erratum.
 - A conversion is made from an original, not from another conversion.
+- An import has a `document` or a `reason`, never both and never neither.
+- No check asks about a document that is a `part`, and no import names one.
 - `errata`: `id`, `class` (`wrong-label`, `wrong-file` or `limit-of-syntax`), `reason` and `reference` (an IRI).
 
 ## Changes

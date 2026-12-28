@@ -64,6 +64,7 @@
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "derived_from": {
             "document": "premise",
+            "part": null,
             "tool": "example-converter",
             "version": "1.0.0"
           }
@@ -72,7 +73,13 @@
       "imports": [
         {
           "iri": "http://example.org/people",
-          "document": "import-1"
+          "document": "import-1",
+          "reason": null
+        },
+        {
+          "iri": "http://example.org/pets",
+          "document": null,
+          "reason": "Its licence does not let us copy it."
         }
       ],
       "checks": [

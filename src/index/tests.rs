@@ -2,7 +2,15 @@
 //! wrong.
 
 use {
-    super::{Check, CheckKind, CheckQuestion, Index, IndexError, Mistake},
+    super::{
+        Check,
+        CheckKind,
+        CheckQuestion,
+        DocumentPart,
+        Index,
+        IndexError,
+        Mistake,
+    },
     std::fmt::Write as _,
 };
 
@@ -146,6 +154,17 @@ fn wrong_shapes_are_refused_by_the_reader_and_by_the_schema() {
             "\"recognized_datatypes\": null",
             "\"recognized_datatypes\": [\"xsd integer\"]",
         ),
+        ("no part", "\"part\": null,", ""),
+        (
+            "an unknown part",
+            "\"part\": null",
+            "\"part\": \"expected-raport\"",
+        ),
+        (
+            "no reason field",
+            ",\n          \"reason\": null",
+            "",
+        ),
         ("no kind", "\"kind\": \"consistent\",", ""),
         (
             "an unknown origin",
@@ -268,16 +287,16 @@ fn references_must_exist() {
         Mistake::NoSuchDocument { .. }
     ));
     let origin = changed(
-        "\"document\": \"premise\",\n            \"tool\"",
-        "\"document\": \"nothing\",\n            \"tool\"",
+        "\"document\": \"premise\",\n            \"part\"",
+        "\"document\": \"nothing\",\n            \"part\"",
     );
     assert!(matches!(
         mistake(&origin),
         Mistake::NoSuchDocument { .. }
     ));
     let itself = changed(
-        "\"document\": \"premise\",\n            \"tool\"",
-        "\"document\": \"premise-nt\",\n            \"tool\"",
+        "\"document\": \"premise\",\n            \"part\"",
+        "\"document\": \"premise-nt\",\n            \"part\"",
     );
     assert!(matches!(
         mistake(&itself),
@@ -400,6 +419,58 @@ fn recognized_datatypes_are_a_sorted_list_of_a_check_with_a_premise() {
             Err(Mistake::DatatypesNotSorted(_))
         ));
     }
+}
+
+#[test]
+fn an_import_has_a_document_or_a_reason() {
+    let index = read(EXAMPLE).unwrap();
+    for (document, reason, good) in [
+        (true, None, true),
+        (false, Some("not free"), true),
+        (true, Some("not free"), false),
+        (false, None, false),
+        (false, Some(" "), false),
+    ] {
+        let mut index = index.clone();
+        let import = &mut index.cases[0].imports[0];
+        if !document {
+            import.document = None;
+        }
+        import.reason = reason.map(str::to_owned);
+        match index.validate() {
+            Ok(()) => assert!(good, "{document} {reason:?}"),
+            Err(Mistake::ImportReason { .. }) => {
+                assert!(!good, "{document} {reason:?}");
+            },
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_part_is_in_no_question_and_in_no_import() {
+    let mut index = read(EXAMPLE).unwrap();
+    let case = &mut index.cases[0];
+    let version = case
+        .documents
+        .iter_mut()
+        .find(|document| document.derived_from.is_some())
+        .unwrap();
+    version.derived_from.as_mut().unwrap().part =
+        Some(DocumentPart::ExpectedFacts);
+    let name = version.name.clone();
+    // It is one of the alternatives of a premise.
+    assert!(matches!(
+        index.validate(),
+        Err(Mistake::AnswerInQuestion { .. })
+    ));
+    index.cases[0].checks.clear();
+    assert_eq!(index.validate(), Ok(()));
+    index.cases[0].imports[0].document = Some(name);
+    assert!(matches!(
+        index.validate(),
+        Err(Mistake::ImportOfPart { .. })
+    ));
 }
 
 #[test]

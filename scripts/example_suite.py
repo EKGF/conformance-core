@@ -87,7 +87,7 @@ def build() -> None:
         document("import-1", "cats", TRIPLES, lines("Cat sub Animal"), base="http://example.org/cats"),
         document("import-1", "conclusion", TRIPLES, lines("Tom type Animal")),
     ], [check("entails", semantics=both, premise="premise", goal="conclusion")],
-         [{"iri": "http://example.org/cats", "document": "cats"}], name="Import 1: cats")
+         [{"iri": "http://example.org/cats", "document": "cats", "reason": None}], name="Import 1: cats")
     integer = "http://www.w3.org/2001/XMLSchema#integer"
     one = f'Tom age "%s"^^<{integer}>'
     rdfs = {"profiles": ["rdfs11"], "semantics": ["rdfs11"], "premise": "premise", "goal": "conclusion"}
@@ -110,7 +110,7 @@ def build() -> None:
     case("syntax-1", "Turtle that is right", [
         document("syntax-1", "good", TURTLE, good),
         document("syntax-1", "good-nt", TRIPLES, lines("Tom likes Fish\nTom likes Milk"),
-                 derived_from={"document": "good", "tool": "by hand", "version": "1"}),
+                 derived_from={"document": "good", "part": None, "tool": "by hand", "version": "1"}),
     ], [check("read", profiles=["rdf11-turtle"], document="good"),
         check("same", profiles=["rdf11-turtle"], documents=["good", "good-nt"]),
         check("write", profiles=["rdf11-turtle"], document="good", write_as=TRIPLES)])

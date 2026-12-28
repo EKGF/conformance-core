@@ -8,7 +8,8 @@ description: How a product in Python or any other language takes part, as a proc
 # The protocol for products in other languages
 
 A product that is not written in Rust can take part as a process, the *worker*. The runner starts it, asks questions,
-and judges the answers. The worker never judges: it does not hear the name of a case or the expected result.
+and judges the answers. The worker never judges. A question never names the case, and never points to the
+expected result. In some suites a document that the worker has to read also holds that result: a worker must not look for it.
 
 This is version 1 of the protocol. A complete small worker is in `tests/worker/example_worker.py`.
 In Python you don't need to know this protocol: the [Python package](python.md) has a base class that speaks it.
@@ -73,7 +74,8 @@ Every field is always there. A field that has no meaning for the task is `null` 
 - `path` is a file on this computer. Its name says nothing about the case. Do not change it.
 - `base` is the address for relative names in the document. `declared_encoding` is the encoding that the document
   names itself; the file is always in UTF-8.
-- `imports` are the documents that are imported, each with its `iri` and `document`. Do not load anything from the web. If there is a premise,
+- `imports` are the documents that are imported, each with its `iri` and `document`. Do not load anything from the web. If an import
+  statement names something that is not in `imports`, the document exists, but the suite doesn't have it: go on without it. If there is a premise,
   it reaches all of them, directly or through another import. So read the premise and each document in `imports`, and you have everything: you need
   not follow the import statements. An import can lead back to the premise. Then it has the same `path` and `base`, and you read it only once.
   Blank nodes of two documents are never the same. For `membership`, look at the import statements of each document yourself.

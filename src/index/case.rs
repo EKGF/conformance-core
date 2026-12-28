@@ -47,12 +47,10 @@ impl Case {
         let readable =
             |document: &&Document| document.media_type.is_line_based_rdf();
         self.document(name).filter(readable).or_else(|| {
-            self.documents.iter().filter(readable).find(|document| {
-                document
-                    .derived_from
-                    .as_ref()
-                    .is_some_and(|from| from.document == *name)
-            })
+            self.documents
+                .iter()
+                .filter(readable)
+                .find(|document| document.is_version_of(name))
         })
     }
 }

@@ -9,6 +9,7 @@ use {
 
 /// The result of a check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Grade {
     /// The right answer.
     Passed,
@@ -26,6 +27,7 @@ pub enum Grade {
 /// The way in which a check failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
 pub enum Failure {
     /// The opposite of the right answer.
     WrongAnswer,
@@ -49,6 +51,7 @@ pub enum Failure {
 
 /// The answer to a check that is wrong itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ErratumAnswer {
     /// The answer that is right according to the erratum.
     AsCorrected,

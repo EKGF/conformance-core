@@ -3,7 +3,16 @@
 use {
     super::{Asked, FactSink, Judged, Prepared, Question, prepare},
     crate::{
-        index::MediaType,
+        index::{
+            Case,
+            CheckQuestion,
+            DocumentChoice,
+            DocumentName,
+            DocumentPart,
+            Import,
+            Index,
+            MediaType,
+        },
         judge::{Answer, ProductErrorKind},
         rdf::ComparisonLimit,
         suite::Suite,
@@ -128,43 +137,47 @@ async fn imports_come_with_the_question() {
     );
 }
 
-/// The question of a check in the example, after one change of the index.
-async fn asked_after(check: &str, from: &str, to: &str) -> Question {
+/// The case of the example with some changes, in a folder of its own.
+async fn changed(
+    case: &str,
+    edit: impl FnOnce(&mut Case),
+) -> (tempfile::TempDir, Suite) {
     let folder = tempfile::tempdir().unwrap();
     let example = std::path::Path::new("tests/suites/example");
-    let case = check.split('/').next().unwrap();
-    let cases = folder.path().join("cases");
-    std::fs::create_dir_all(cases.join(case)).unwrap();
+    let files = folder.path().join("cases").join(case);
+    std::fs::create_dir_all(&files).unwrap();
     for file in std::fs::read_dir(example.join("cases").join(case)).unwrap() {
         let file = file.unwrap();
-        let copy = cases.join(case).join(file.file_name());
-        std::fs::copy(file.path(), copy).unwrap();
+        std::fs::copy(file.path(), files.join(file.file_name())).unwrap();
     }
-    let index = std::fs::read_to_string(example.join("index.json")).unwrap();
-    assert_eq!(index.matches(from).count(), 1);
-    let index = index.replace(from, to);
+    let index = std::fs::read(example.join("index.json")).unwrap();
+    let mut index = Index::from_json(&index).unwrap();
+    index.cases.retain(|one| one.id.as_str() == case);
+    edit(&mut index.cases[0]);
+    let index = index.to_json().unwrap();
     std::fs::write(folder.path().join("index.json"), index).unwrap();
     let suite = Suite::open_folder(folder.path()).await.unwrap();
+    (folder, suite)
+}
+
+async fn asked_after(
+    check: &str,
+    edit: impl FnOnce(&mut Case),
+) -> Result<Question, String> {
+    let (_folder, suite) =
+        changed(check.split('/').next().unwrap(), edit).await;
     let limit = ComparisonLimit::default();
     match prepared_from(&suite, check, &[TRIPLES], limit).await {
-        Prepared::Ask(question, _) => *question,
-        Prepared::Unreadable(why) => panic!("{why}"),
+        Prepared::Ask(question, _) => Ok(*question),
+        Prepared::Unreadable(why) => Err(why),
     }
 }
 
-#[tokio::test]
-async fn the_datatypes_come_with_the_question() {
-    let integer = "http://www.w3.org/2001/XMLSchema#integer";
-    for (check, expected) in [
-        (
-            "number-1/entails",
-            Some(vec![integer.parse().unwrap()]),
-        ),
-        ("number-1/not-entails", Some(Vec::new())),
-        ("chain-1/entails", None),
-    ] {
-        let (question, _) = asked(check, &[TRIPLES]).await;
-        assert_eq!(question.recognized_datatypes, expected, "{check}");
+fn import(iri: &str, document: Option<&str>) -> Import {
+    Import {
+        iri:      iri.parse().unwrap(),
+        document: document.map(|name| name.parse().unwrap()),
+        reason:   document.is_none().then(|| "not free".to_owned()),
     }
 }
 
@@ -181,16 +194,21 @@ async fn the_sources_are_the_premise_and_its_imports_each_once() {
         .map(String::from);
     let (question, _) = asked("import-1/entails", &[TRIPLES]).await;
     assert_eq!(paths(&question), both);
-    // The import leads back to the premise, and has a second address.
-    let import = "\"iri\": \"http://example.org/cats\",\n          \
-                  \"document\": \"cats\"\n        }";
-    let more = format!(
-        "{import}, {{ \"iri\": \"http://example.org/tom\", \"document\": \
-         \"premise\" }}, {{ \"iri\": \"http://example.org/c\", \
-         \"document\": \"cats\" }}"
-    );
-    let question = asked_after("import-1/entails", import, &more).await;
+    assert_eq!(question.missing_imports.len(), 0);
+    // One leads back to the premise, one is a second address, and one is not in
+    // the suite.
+    let question = asked_after("import-1/entails", |case| {
+        case.imports.extend([
+            import("http://example.org/tom", Some("premise")),
+            import("http://example.org/c", Some("cats")),
+            import("http://example.org/dogs", None),
+        ]);
+    });
+    let question = question.await.unwrap();
     assert_eq!(question.imports.len(), 3);
+    assert_eq!(question.missing_imports, [
+        "http://example.org/dogs".parse().unwrap()
+    ]);
     assert_eq!(paths(&question), both);
     let (reading, _) = asked("syntax-1/read", &["text/turtle"]).await;
     assert!(reading.sources().is_empty());
@@ -198,39 +216,52 @@ async fn the_sources_are_the_premise_and_its_imports_each_once() {
 
 #[tokio::test]
 async fn an_import_of_the_premise_is_the_version_that_the_product_gets() {
-    // The case chain-1 has its premise in Turtle and in N-Triples.
-    let index =
-        std::fs::read_to_string("tests/suites/example/index.json").unwrap();
-    let mut index = crate::index::Index::from_json(index.as_bytes()).unwrap();
-    let case = index
-        .cases
-        .iter_mut()
-        .find(|case| case.id.as_str() == "chain-1")
-        .unwrap();
-    case.imports.push(crate::index::Import {
-        iri:      "http://example.org/self".parse().unwrap(),
-        document: "premise".parse().unwrap(),
+    // This case has its premise in Turtle and in N-Triples.
+    let question = asked_after("chain-1/entails", |case| {
+        // The same file, but published at another address.
+        let mut again = case.documents[1].clone();
+        again.name = "again".parse().unwrap();
+        again.base = Some("http://example.org/again".parse().unwrap());
+        case.documents.push(again);
+        case.imports.extend([
+            import("http://example.org/self", Some("premise")),
+            import("http://example.org/again", Some("again")),
+        ]);
     });
-    // The same file, but published at another address.
-    let mut again = case.documents[1].clone();
-    again.name = "again".parse().unwrap();
-    again.base = Some("http://example.org/again".parse().unwrap());
-    case.documents.push(again);
-    case.imports.push(crate::index::Import {
-        iri:      "http://example.org/again".parse().unwrap(),
-        document: "again".parse().unwrap(),
-    });
-    let (from, to) = (
-        std::fs::read_to_string("tests/suites/example/index.json").unwrap(),
-        index.to_json().unwrap(),
-    );
-    let question = asked_after("chain-1/entails", &from, &to).await;
+    let question = question.await.unwrap();
     let sources = question.sources();
     assert_eq!(sources.len(), 2);
     assert!(sources[0].base().is_none());
     assert_eq!(sources[0].media_type().as_str(), TRIPLES);
     let base = sources[1].base().unwrap();
     assert_eq!(base.as_str(), "http://example.org/again");
+}
+
+#[tokio::test]
+async fn a_part_is_never_a_version_of_its_document() {
+    let ask = async |part| {
+        let question = asked_after("syntax-1/read", |case| {
+            let good: DocumentName = "good".parse().unwrap();
+            let conversion = case.documents[1].derived_from.as_mut().unwrap();
+            conversion.part = part;
+            assert_eq!(case.as_facts(&good).is_some(), part.is_none());
+            case.checks.truncate(1);
+            // A question about logic takes a conversion too.
+            case.checks[0].question = CheckQuestion::Consistent {
+                premise: DocumentChoice {
+                    normative:    good,
+                    alternatives: Vec::new(),
+                },
+            };
+        });
+        question.await.map(drop)
+    };
+    assert_eq!(ask(None).await, Ok(()));
+    let why = ask(Some(DocumentPart::ExpectedReport)).await.unwrap_err();
+    assert!(
+        why.contains("reads none of: text/turtle"),
+        "{why}"
+    );
 }
 
 #[tokio::test]

@@ -98,6 +98,37 @@ pub enum Mistake {
         /// The IRI.
         iri:  super::IriText,
     },
+    /// An import has neither a document nor a reason why it has none, or it has
+    /// both.
+    #[error(
+        "case {case}: the import <{iri}> needs either a document or a reason \
+         why it has none"
+    )]
+    ImportReason {
+        /// The case.
+        case: CaseId,
+        /// The IRI.
+        iri:  super::IriText,
+    },
+    /// An import names a document that holds a right answer.
+    #[error("case {case} imports {document}, which holds a right answer")]
+    ImportOfPart {
+        /// The case.
+        case:     CaseId,
+        /// The document.
+        document: DocumentName,
+    },
+    /// A check asks about a document that holds the right answer.
+    #[error(
+        "check {check} gives the product {document}, which holds a right \
+         answer"
+    )]
+    AnswerInQuestion {
+        /// The check.
+        check:    CheckId,
+        /// The document.
+        document: DocumentName,
+    },
     /// A check names a profile or a semantics twice, or an erratum.
     #[error("check {0} names a profile, a semantics or an erratum twice")]
     LabelTwice(CheckId),

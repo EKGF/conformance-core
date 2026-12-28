@@ -40,6 +40,20 @@ pub struct Document {
     pub derived_from:      Option<Conversion>,
 }
 
+impl Document {
+    /// Whether this is the whole content of `name` in another syntax.
+    pub(crate) fn is_version_of(&self, name: &DocumentName) -> bool {
+        self.derived_from
+            .as_ref()
+            .is_some_and(|from| from.part.is_none() && from.document == *name)
+    }
+
+    /// The part of another document that this one holds, if it is a part.
+    pub(crate) fn part(&self) -> Option<DocumentPart> {
+        self.derived_from.as_ref().and_then(|from| from.part)
+    }
+}
+
 /// How a document was made from another document of the same case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
@@ -47,10 +61,33 @@ pub struct Document {
 pub struct Conversion {
     /// The original document.
     pub document: DocumentName,
+    /// The part of the original that this document holds. Null when it is the
+    /// whole document in another syntax.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(
+        test,
+        schemars(with = "super::nullable::Nullable<DocumentPart>")
+    )]
+    pub part:     Option<DocumentPart>,
     /// The program that made the conversion.
     pub tool:     String,
     /// The version of that program.
     pub version:  String,
+}
+
+/// A part of a document. It holds the right answer to a check, so it is never
+/// in a question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub enum DocumentPart {
+    /// The validation report that is expected.
+    ExpectedReport,
+    /// The facts that are expected.
+    ExpectedFacts,
+    /// The nodes that are expected.
+    ExpectedNodes,
 }
 
 /// A document that other documents of the case import by its IRI.
@@ -60,6 +97,16 @@ pub struct Conversion {
 pub struct Import {
     /// The IRI in the import statement.
     pub iri:      IriText,
-    /// The document with the imported content.
-    pub document: DocumentName,
+    /// The document with the imported content. Null when it exists, but is not
+    /// in the suite: then a product goes on without it.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(
+        test,
+        schemars(with = "super::nullable::Nullable<DocumentName>")
+    )]
+    pub document: Option<DocumentName>,
+    /// Why the document is not in the suite. Null when it is.
+    #[serde(deserialize_with = "super::nullable")]
+    #[cfg_attr(test, schemars(with = "super::nullable::Nullable<String>"))]
+    pub reason:   Option<String>,
 }

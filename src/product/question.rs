@@ -20,8 +20,11 @@ use {
     },
 };
 
-/// A question to a product. It never tells the case or the expected result.
+/// A question to a product. It never names the case, and never points to the
+/// expected result. In some suites a document that the product has to read
+/// also holds that result. A product must not look for it.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Question {
     /// The profile of the run.
     pub profile:              ProfileToken,
@@ -40,6 +43,9 @@ pub struct Question {
     /// not use the network. For the documents of a premise, use
     /// [`Question::sources`].
     pub imports:              Vec<ImportedInput>,
+    /// Imports whose document exists, but is not in the suite. A product goes
+    /// on without them.
+    pub missing_imports:      Vec<IriText>,
 }
 
 /// What is asked, with the documents.
@@ -171,6 +177,8 @@ pub(crate) async fn prepare(
         Ok(imports) => imports,
         Err(why) => return Ok(Prepared::Unreadable(why)),
     };
+    let missing = case.imports.iter().filter(|i| i.document.is_none());
+    let missing_imports = missing.map(|i| i.iri.clone()).collect();
     let profile = profile.clone();
     let question = Question {
         profile,
@@ -178,6 +186,7 @@ pub(crate) async fn prepare(
         recognized_datatypes: check.recognized_datatypes.clone(),
         asked,
         imports,
+        missing_imports,
     };
     // Looked at before the product gets them, so that a damaged suite is not
     // its fault.
@@ -277,9 +286,12 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
         self.case
             .imports
             .iter()
-            .map(|import| {
-                let iri = import.iri.clone();
-                Ok(ImportedInput { iri, input: input(&import.document)? })
+            .filter_map(|import| Some((&import.iri, import.document.as_ref()?)))
+            .map(|(iri, document)| {
+                Ok(ImportedInput {
+                    iri:   iri.clone(),
+                    input: input(document)?,
+                })
             })
             .collect()
     }
@@ -293,10 +305,7 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
         let names: Vec<_> = names.collect();
         let direct = names.iter().filter_map(|name| self.case.document(name));
         let converted = self.case.documents.iter().filter(|document| {
-            document
-                .derived_from
-                .as_ref()
-                .is_some_and(|from| names.contains(&&from.document))
+            names.iter().any(|name| document.is_version_of(name))
         });
         let versions: Vec<&Document> = direct.chain(converted).collect();
         self.first(&versions)
