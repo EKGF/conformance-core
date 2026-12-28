@@ -133,6 +133,14 @@ pub(crate) async fn prepare(
         asked,
         imports,
     };
+    // Looked at before the product gets them, so that a damaged suite is not its fault.
+    for input in question
+        .inputs()
+        .into_iter()
+        .chain(question.imports.iter().map(|i| &i.input))
+    {
+        input.open().await?;
+    }
     let sink = FactSink::for_check(suite, case, check, limit).await?;
     Ok(Prepared::Ask(Box::new(question), sink))
 }

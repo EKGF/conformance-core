@@ -6,6 +6,7 @@ mod earl;
 pub mod index;
 pub mod judge;
 pub mod known;
+pub mod process;
 pub mod product;
 pub mod profile;
 pub mod rdf;

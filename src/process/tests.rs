@@ -1,0 +1,141 @@
+//! Tests of the messages and of the document that describes them.
+
+use super::ProcessError;
+use super::message::{AnswerMessage, Hello, Request};
+use crate::index::CheckKind;
+use crate::judge::{Answer, Task};
+use crate::product::Reply;
+use serde::de::IgnoredAny;
+use std::collections::BTreeMap;
+
+const DOCUMENT: &str = include_str!("../../docs/process-protocol.md");
+
+/// The line in the document that starts like this.
+fn example(start: &str) -> &'static str {
+    DOCUMENT
+        .lines()
+        .find(|line| line.starts_with(start))
+        .unwrap()
+}
+
+#[test]
+fn the_first_line_of_the_document_is_right() {
+    let hello = Hello::parse(example(r#"{"protocol""#).as_bytes()).unwrap();
+    assert_eq!(hello.product, "example");
+    assert_eq!(hello.tasks, [Task::Consistency, Task::Entailment]);
+}
+
+#[test]
+fn a_newer_protocol_is_named_even_if_all_else_is_new() {
+    let error = Hello::parse(br#"{"protocol": 2, "new": 1}"#).unwrap_err();
+    assert!(matches!(
+        error,
+        ProcessError::OtherProtocol {
+            found: 2,
+            supported: 1
+        }
+    ));
+}
+
+#[test]
+fn every_answer_in_the_document_is_read() {
+    let line = example(r#"{"id": 7, "answer""#);
+    let reply = AnswerMessage::parse(line.as_bytes(), 7).unwrap();
+    assert!(matches!(
+        reply,
+        Reply::Facts {
+            contradiction: false
+        }
+    ));
+    let table = DOCUMENT.split("| Answer | Meaning").nth(1).unwrap();
+    let rows = table
+        .lines()
+        .skip(2)
+        .take_while(|line| line.starts_with('|'));
+    let mut count = 0;
+    for row in rows {
+        let cells: Vec<_> = row.split('|').collect();
+        for name in cells[1].split('`').skip(1).step_by(2) {
+            let more = match name {
+                "facts" => r#","contradiction":true"#,
+                "different" | "unsupported" => r#","reason":"why""#,
+                "error" => r#","error":"limit","reason":"why""#,
+                _ => "",
+            };
+            for field in more
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .filter(|field| field.len() > 5)
+            {
+                assert!(cells[3].contains(field), "{field} of {name}");
+            }
+            let line = format!(r#"{{"id":1,"answer":"{name}"{more}}}"#);
+            AnswerMessage::parse(line.as_bytes(), 1).unwrap();
+            // A field too many or too few is an error.
+            let other = if more.is_empty() {
+                r#","reason":"why""#
+            } else {
+                ""
+            };
+            let line = format!(r#"{{"id":1,"answer":"{name}"{other}}}"#);
+            assert!(AnswerMessage::parse(line.as_bytes(), 1).is_err(), "{line}");
+            count += 1;
+        }
+    }
+    assert_eq!(count, 15);
+}
+
+#[test]
+fn the_document_has_every_task() {
+    let table = DOCUMENT.split("| Task | The question").nth(1).unwrap();
+    let rows = table
+        .lines()
+        .skip(2)
+        .take_while(|line| line.starts_with('|'));
+    let tasks: Vec<Task> = rows
+        .map(|row| {
+            serde_json::from_str(&row.split('`').nth(1).map(|t| format!("\"{t}\"")).unwrap())
+        })
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let mut all: Vec<Task> = CheckKind::ALL.into_iter().map(CheckKind::task).collect();
+    all.retain(|task| !tasks.contains(task));
+    assert!(all.is_empty(), "{all:?}");
+}
+
+#[test]
+fn a_question_has_the_fields_of_the_document() {
+    let profile = "owl2-rl".parse().unwrap();
+    let request = Request {
+        id: 7,
+        task: Task::Entailment,
+        profile: &profile,
+        semantics: None,
+        premise: None,
+        goal: None,
+        documents: Vec::new(),
+        write_as: None,
+        member_of: None,
+        imports: Vec::new(),
+        facts: "/tmp/x/facts-7.nq".into(),
+    };
+    let names = |line: &str| -> Vec<String> {
+        let fields: BTreeMap<String, IgnoredAny> = serde_json::from_str(line).unwrap();
+        fields.into_keys().collect()
+    };
+    let written = serde_json::to_string(&request).unwrap();
+    assert_eq!(names(&written), names(example(r#"{"id": 7, "task""#)));
+}
+
+#[test]
+fn long_texts_are_cut() {
+    let reason = "é".repeat(5000);
+    let line = format!(r#"{{"id":1,"answer":"unsupported","reason":"{reason}"}}"#);
+    let Reply::Answer(Answer::Unsupported(short)) =
+        AnswerMessage::parse(line.as_bytes(), 1).unwrap()
+    else {
+        panic!("another answer");
+    };
+    assert_eq!(short.chars().count(), 503);
+}

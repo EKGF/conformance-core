@@ -277,6 +277,20 @@ async fn a_damaged_suite_is_not_the_fault_of_the_product() {
 }
 
 #[tokio::test]
+async fn a_damaged_document_is_found_before_the_product_gets_it() {
+    let folder = copy_example();
+    fs::write(folder.path().join("cases/clash-1/premise.nt"), "").unwrap();
+    let suite = Suite::open_folder(folder.path()).await.unwrap();
+    let [logic, ..] = selections(&suite);
+    let runner = Runner::new(Table).select(logic.kinds([CheckKind::Inconsistent]));
+    let outcome = runner.run(&arguments(&[])).await.unwrap();
+    assert!(matches!(
+        outcome.results()[0].records[0].result,
+        CheckResult::NotJudged(_)
+    ));
+}
+
+#[tokio::test]
 async fn reports_are_written_only_for_complete_runs_and_are_always_the_same() {
     let folder = tempfile::tempdir().unwrap();
     let suite = example().await;
