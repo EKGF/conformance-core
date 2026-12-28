@@ -92,7 +92,8 @@ pub enum Asked {
         profile:   ProfileToken,
     },
     /// Does the data conform to the shapes? Send the report. When both are the
-    /// same document, read it once, so that its blank nodes stay the same.
+    /// [same document](Input::is_same), read it once, so that its blank nodes
+    /// stay the same.
     Validation {
         /// The data. Its own import statements don't count.
         data:                  Input,

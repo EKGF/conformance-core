@@ -46,9 +46,26 @@ impl Input {
         self.suite.open(&self.document).await
     }
 
-    /// Whether both are the same document of the suite. With another base, the
-    /// same file can say something else.
-    pub(super) fn is_same(&self, other: &Self) -> bool {
+    /// Whether both are the same document. Both have to come from the same
+    /// question.
+    ///
+    /// Read the same document only once: then its blank nodes stay the same.
+    /// With another base, the same file is another document, as it can say
+    /// something else.
+    ///
+    /// ```
+    /// use conformance_core::product::{Asked, Question};
+    ///
+    /// /// Whether the shapes are in the data itself.
+    /// fn has_its_own_shapes(question: &Question) -> bool {
+    ///     match &question.asked {
+    ///         Asked::Validation { data, shapes, .. } => data.is_same(shapes),
+    ///         _ => false,
+    ///     }
+    /// }
+    /// ```
+    #[must_use]
+    pub fn is_same(&self, other: &Self) -> bool {
         self.document.path == other.document.path &&
             self.document.base == other.document.base
     }

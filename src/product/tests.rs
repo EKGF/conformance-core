@@ -20,6 +20,7 @@ use {
 };
 
 mod roles;
+mod same_input;
 
 const TRIPLES: &str = "application/n-triples";
 

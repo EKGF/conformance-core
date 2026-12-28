@@ -62,7 +62,7 @@ at that.
 
 A shape often has no name. Then a report says that a violation comes from "a blank node", and two shapes can't be told apart. So a product
 gives its input back together with its result: the data in the graph `urn:conformance:data`, and the shapes or rules in the
-graph `urn:conformance:shapes`, if they are another document. The same label means the same blank node in all these graphs. The
+graph `urn:conformance:shapes`, if they are another document (`Input::is_same` tells). The same label means the same blank node in all these graphs. The
 runner then looks whether the node has the same place in the input.
 
 - Only the documents of the question belong in these graphs, without imports and without anything that the product added.
