@@ -1,0 +1,110 @@
+//! Sets of facts, and whether two are the same.
+
+use super::colours::Colours;
+use super::limit::Steps;
+use super::{ComparisonError, ComparisonLimit, Fact};
+use std::collections::HashSet;
+
+/// A set of facts in memory, up to a limit.
+#[derive(Debug, Clone)]
+pub struct FactSet {
+    facts: HashSet<Fact>,
+    limit: ComparisonLimit,
+}
+
+/// How two sets of facts differ.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Comparison {
+    /// They are the same, apart from the labels of blank nodes.
+    Same,
+    /// They differ. For facts with blank nodes the lists can be longer than
+    /// the smallest difference.
+    Different {
+        /// Expected, but not there.
+        missing: Vec<Fact>,
+        /// There, but not expected.
+        extra: Vec<Fact>,
+    },
+}
+
+impl FactSet {
+    /// An empty set.
+    #[must_use]
+    pub fn new(limit: ComparisonLimit) -> Self {
+        Self {
+            facts: HashSet::new(),
+            limit,
+        }
+    }
+
+    /// Adds a fact.
+    ///
+    /// # Errors
+    /// When the set is full.
+    pub fn insert(&mut self, fact: Fact) -> Result<(), ComparisonError> {
+        self.facts.insert(fact);
+        if self.facts.len() > self.limit.facts {
+            return Err(ComparisonError::Facts {
+                limit: self.limit.facts,
+            });
+        }
+        Ok(())
+    }
+
+    /// The number of facts.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.facts.len()
+    }
+
+    /// Whether there is no fact.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.facts.is_empty()
+    }
+
+    /// The facts, in no particular order.
+    pub fn iter(&self) -> impl Iterator<Item = &Fact> {
+        self.facts.iter()
+    }
+
+    /// Compares this set, which is expected, with the set that a product gave.
+    /// Labels of blank nodes don't count, but each must be renamed to exactly one other.
+    ///
+    /// # Errors
+    /// When matching the blank nodes takes too many steps.
+    pub fn compare(&self, given: &Self) -> Result<Comparison, ComparisonError> {
+        let split = |set: &Self, other: &Self| {
+            let (blank, ground): (Vec<_>, Vec<_>) =
+                set.facts.iter().cloned().partition(Fact::has_blank);
+            let only: Vec<_> = ground
+                .into_iter()
+                .filter(|fact| !other.facts.contains(fact))
+                .collect();
+            (blank, only)
+        };
+        let (expected_blank, mut missing) = split(self, given);
+        let (given_blank, mut extra) = split(given, self);
+        let mut steps = Steps::new(self.limit);
+        if let Some((only_expected, only_given)) =
+            Colours::new(&expected_blank, &given_blank).difference(&mut steps)?
+        {
+            missing.extend(only_expected);
+            extra.extend(only_given);
+        }
+        if missing.is_empty() && extra.is_empty() {
+            return Ok(Comparison::Same);
+        }
+        missing.sort_unstable();
+        extra.sort_unstable();
+        Ok(Comparison::Different { missing, extra })
+    }
+}
+
+impl IntoIterator for FactSet {
+    type Item = Fact;
+    type IntoIter = std::collections::hash_set::IntoIter<Fact>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.facts.into_iter()
+    }
+}

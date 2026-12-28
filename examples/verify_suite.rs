@@ -9,7 +9,11 @@ use std::path::PathBuf;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let folder = PathBuf::from(std::env::args_os().nth(1).ok_or("give the folder of a suite")?);
+    let folder = PathBuf::from(
+        std::env::args_os()
+            .nth(1)
+            .ok_or("give the folder of a suite")?,
+    );
     let suite = Suite::open_folder(&folder).await?;
     suite.verify().await?;
     let index = suite.index();
@@ -20,7 +24,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let checks = || index.cases.iter().flat_map(|case| &case.checks);
     for kind in CheckKind::ALL {
         let count = checks().filter(|check| check.kind() == kind).count();
-        let errata = checks().filter(|c| c.kind() == kind && !c.errata.is_empty()).count();
+        let errata = checks()
+            .filter(|c| c.kind() == kind && !c.errata.is_empty())
+            .count();
         println!("{kind:>13} {count:5} checks, {errata} with errata");
     }
     Ok(())
