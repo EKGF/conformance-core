@@ -1,3 +1,10 @@
+---
+title: Known failures
+nav_order: 4
+permalink: /known-failures/
+description: A list of checks that a product fails for now, so that a change is seen at once.
+---
+
 # Known failures
 
 A product that does not pass every check yet keeps a list of the checks that it fails. With the list, the run is green

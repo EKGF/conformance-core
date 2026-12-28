@@ -1,3 +1,10 @@
+---
+title: The format of a suite
+nav_order: 5
+permalink: /index-format/
+description: The file index.json, with the cases and checks of a suite, for tools in every language.
+---
+
 # The index of a suite
 
 A suite is a folder with documents and one file `index.json`. The index says which cases and checks there are, where their

@@ -1,0 +1,59 @@
+# How to change this crate
+
+You need Rust, and Python 3.11 or later for the workers in the tests. The toolchain is in `rust-toolchain.toml`.
+
+## Test
+
+```sh
+cargo fmt --all --check
+cargo clippy --lib --tests --examples --all-features -- -D warnings
+cargo test
+cargo test --all-features
+python3 -B -m unittest discover -s scripts/tests
+grapharch build --offline --strict . --output output/grapharch
+```
+
+`cog install-hook commit-msg` makes Git check the message, the format and Clippy at every commit.
+
+## Files that come from others
+
+| File | Made from | How |
+| --- | --- | --- |
+| `schema/index-1.schema.json` | the types in `src/index` | `UPDATE_SCHEMA=1 cargo test --lib the_schema_file` |
+| `tests/suites/example` | `scripts/example_suite.py` | `python3 scripts/example_suite.py` |
+| `tests/expected/*.ttl` | a run of the example suite | `UPDATE_EXPECTED=1 cargo test --test reports` |
+| the code in `docs/ten-minutes.md` | `tests/ten_minutes.rs` | by hand; a test compares them |
+
+Look at the difference before you commit it: these files are what others rely on.
+
+## Rules
+
+- The format of a suite has a number. A change that an older reader does not understand gets the next number.
+- The protocol for processes has a number too. `docs/process-protocol.md` is the rule, and tests compare it with the code.
+- Suites keep a checksum of each document. So Git never changes line ends here; see `.gitattributes`.
+- Tests of processes stop only processes that they started, by their number and never by their name.
+
+## The website
+
+[GraphArch](https://github.com/EKGF/grapharch) makes <https://ekgf.org/conformance-core/> from `docs`, with its latest release at each
+push to `main` and once a day.
+
+## Release
+
+Nothing can be released while `Cargo.toml` has `publish = false`. That is the gate. With an open gate every push to `main`
+that passes CI becomes the next patch release, without a stored key: crates.io trusts the workflow `release.yml` of this repository. It does
+that only for a crate that exists, and this crate needs `conformance-profiles`. So an owner does this once, in this order:
+
+1. Release `conformance-profiles`, with the steps in its own `CONTRIBUTING.md`. Wait until crates.io has it.
+2. Here, on `main` and before the first push: remove `path` from `conformance-profiles` in `Cargo.toml`, and make the version
+   `">=0.0.1, <0.1.0"`. Run `cargo update --workspace` and `python3 scripts/test_package.py`, and commit. Crates in
+   folders next to this one that use both crates must change in the same way at the same time. Otherwise they get two different types
+   `Profile`.
+3. Make the repository `EKGF/conformance-core`, push `main`, and set Pages to "GitHub Actions". Make the environments
+   `github-pages` and `crates-io`, both only for `main`. The rules of `main` must allow the release workflow to add its signed
+   commit with the version. Wait until CI passes on Linux, macOS and Windows. The gate is still closed.
+4. On a branch: set `version = "0.0.1"` and `publish = ["crates-io"]`, run `cargo update --workspace`, and commit. Then
+   run `cargo publish` with your own key of crates.io, and push the tag `v0.0.1`.
+5. On crates.io, in the settings of the crate, add a trusted publisher: owner `EKGF`, repository `conformance-core`, workflow
+   `release.yml`, environment `crates-io`. Remove your key, and add a second owner to the crate.
+6. Merge the branch. The workflow then releases 0.0.2, and shows that it works.

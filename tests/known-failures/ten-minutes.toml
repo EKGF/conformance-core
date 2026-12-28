@@ -1,0 +1,9 @@
+[[failure]]
+check = "clash-1/inconsistent"
+result = "nothing-found"
+reason = "There is no rule for disjoint classes yet."
+
+[[failure]]
+check = "import-1/entails"
+result = "nothing-found"
+reason = "The plug-in does not read imports yet."

@@ -1,0 +1,10 @@
+# How GraphArch builds the website.
+@prefix ga: <https://ekgf.org/ontology/grapharch#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+[] a ga:Project ;
+    dct:title "Conformance core" ;
+    ga:publicationUrl <https://ekgf.org/conformance-core/> ;
+    # docs/index.md is the start page, and not the README. The suites, workers and
+    # expected reports in tests are data for the tests, and not knowledge of ours.
+    ga:excludeSourcePath "README.md" , "tests" .

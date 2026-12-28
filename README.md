@@ -17,10 +17,11 @@ SPARQL and rules have in common. It has no cases of its own.
 
 | If you want to… | Read |
 | --- | --- |
+| See it work | [Test your product in ten minutes](https://ekgf.org/conformance-core/ten-minutes/) |
 | Test a product in Rust | the example below |
-| Test a product in Python or another language | [The protocol for processes](https://github.com/legra-ai/conformance-core/blob/main/docs/process-protocol.md) |
-| Keep a list of checks that fail for now | [Known failures](https://github.com/legra-ai/conformance-core/blob/main/docs/known-failures.md) |
-| Write a suite, or read one in another language | [The format of a suite](https://github.com/legra-ai/conformance-core/blob/main/docs/index-format.md) |
+| Test a product in Python or another language | [The protocol for processes](https://ekgf.org/conformance-core/process-protocol/) |
+| Keep a list of checks that fail for now | [Known failures](https://ekgf.org/conformance-core/known-failures/) |
+| Write a suite, or read one in another language | [The format of a suite](https://ekgf.org/conformance-core/index-format/) |
 
 ## Test a product
 
@@ -90,7 +91,8 @@ vocabulary for test results, in Turtle. The same results always give the same fi
 
 ## Names of profiles
 
-A check counts for one or more *profiles*, such as `owl2-el`. The names come from the crate `conformance-profiles`. Some of them
+A check counts for one or more *profiles*, such as `owl2-el`. The names come from the crate
+[`conformance-profiles`](https://ekgf.org/conformance-profiles/). Some of them
 are drafts, which can still change; the feature `drafts` adds those. A suite can use a name that is not in the list. Its checks run
 as always, the table has a note, and the report has the name without an address. `Index::unlisted_profiles` gives all of them.
 
@@ -104,4 +106,4 @@ as always, the table has a note, and the report has the name without an address.
 
 ## Licence
 
-[Apache-2.0](https://github.com/legra-ai/conformance-core/blob/main/LICENSE)
+[MIT](https://github.com/EKGF/conformance-core/blob/main/LICENSE)

@@ -1,3 +1,10 @@
+---
+title: The protocol for processes
+nav_order: 3
+permalink: /process-protocol/
+description: How a product in Python or any other language takes part, as a process that answers questions line by line.
+---
+
 # The protocol for products in other languages
 
 A product that is not written in Rust can take part as a process, the *worker*. The runner starts it, asks questions,
