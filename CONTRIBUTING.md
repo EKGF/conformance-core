@@ -24,6 +24,7 @@ cargo test
 cargo test --all-features
 python3 -B -m unittest discover -s scripts/tests
 grapharch build --offline --strict . --output output/grapharch
+python3 -B scripts/check_site.py output/grapharch/site
 ```
 
 CI runs the scripts and the workers with Python 3.11 and with the newest one. To do that here:
