@@ -1,6 +1,6 @@
 //! Errors of the reader of facts.
 
-use std::io;
+use {crate::index::IriText, std::io};
 
 /// Why a document is not N-Triples or N-Quads.
 #[derive(Debug, thiserror::Error)]
@@ -71,5 +71,31 @@ impl ReadErrorKind {
             self,
             Self::LineTooLong { .. } | Self::TooDeep { .. }
         )
+    }
+}
+
+/// Why a term can't be made.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum TermError {
+    /// A literal has the datatype of texts with a language, but no language.
+    #[error("a literal with the datatype <{0}> needs a language tag")]
+    LanguageMissing(IriText),
+    /// Triple terms are nested too deeply.
+    #[error("triple terms are nested more than {limit} deep")]
+    TooDeep {
+        /// The deepest nesting.
+        limit: usize,
+    },
+}
+
+impl From<TermError> for ReadErrorKind {
+    fn from(error: TermError) -> Self {
+        match error {
+            TermError::LanguageMissing(datatype) => {
+                Self::LanguageMissing(datatype.into())
+            },
+            TermError::TooDeep { limit } => Self::TooDeep { limit },
+        }
     }
 }

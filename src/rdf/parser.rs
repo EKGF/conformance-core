@@ -8,7 +8,6 @@ use {
         FactSyntax,
         LanguageTag,
         Literal,
-        LiteralKind,
         RdfVersion,
         ReadErrorKind,
         Term,
@@ -19,14 +18,6 @@ use {
     },
     crate::index::IriText,
 };
-
-/// The deepest nesting of triple terms that is read.
-const MAX_DEPTH: usize = 64;
-const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";
-const LANG_STRING: &str =
-    "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
-const DIR_LANG_STRING: &str =
-    "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString";
 
 type Result<T> = std::result::Result<T, ReadErrorKind>;
 
@@ -161,8 +152,9 @@ impl<'l> Parser<'l> {
     }
 
     fn triple(&mut self, depth: usize) -> Result<Term> {
-        if depth >= MAX_DEPTH {
-            return Err(ReadErrorKind::TooDeep { limit: MAX_DEPTH });
+        // Looked at here too, before going deeper into the text.
+        if depth >= TripleTerm::MAX_DEPTH {
+            return Err(ReadErrorKind::TooDeep { limit: TripleTerm::MAX_DEPTH });
         }
         self.take("<<(");
         self.space();
@@ -172,11 +164,7 @@ impl<'l> Parser<'l> {
         if !self.take(")>>") {
             return Err(self.expected("')>>'"));
         }
-        Ok(Term::Triple(Box::new(TripleTerm {
-            subject,
-            predicate,
-            object,
-        })))
+        Ok(TripleTerm::new(subject, predicate, object)?.into())
     }
 
     fn iri(&mut self) -> Result<IriText> {
@@ -217,28 +205,20 @@ impl<'l> Parser<'l> {
     fn literal(&mut self) -> Result<Literal> {
         let lexical = self.string()?;
         self.space();
-        let kind = if self.take("^^") {
+        if self.take("^^") {
             self.space();
             if !self.rest.starts_with('<') {
                 return Err(self.expected("an IRI as datatype"));
             }
-            let datatype = self.iri()?;
-            match datatype.as_str() {
-                XSD_STRING => LiteralKind::String,
-                LANG_STRING | DIR_LANG_STRING => {
-                    return Err(ReadErrorKind::LanguageMissing(datatype.into()));
-                },
-                _ => LiteralKind::Typed(datatype),
-            }
+            Ok(Literal::typed(lexical, self.iri()?)?)
         } else if self.take("@") {
-            self.language()?
+            self.language(lexical)
         } else {
-            LiteralKind::String
-        };
-        Ok(Literal { lexical, kind })
+            Ok(Literal::string(lexical))
+        }
     }
 
-    fn language(&mut self) -> Result<LiteralKind> {
+    fn language(&mut self, lexical: String) -> Result<Literal> {
         let end = self
             .rest
             .find(|c: char| !c.is_ascii_alphanumeric() && c != '-')
@@ -254,9 +234,12 @@ impl<'l> Parser<'l> {
         if direction.is_some() {
             self.only_in_12("directions")?;
         }
-        let tag = LanguageTag::parse(tag).ok_or_else(wrong)?;
+        let tag = LanguageTag::new(tag).map_err(|_| wrong())?;
         self.rest = rest;
-        Ok(LiteralKind::Language { tag, direction })
+        Ok(match direction {
+            None => Literal::in_language(lexical, tag),
+            Some(direction) => Literal::with_direction(lexical, tag, direction),
+        })
     }
 
     fn string(&mut self) -> Result<String> {

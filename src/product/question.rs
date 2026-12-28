@@ -28,8 +28,9 @@ pub struct Question {
     pub semantics: Option<ProfileToken>,
     /// What is asked.
     pub asked:     Asked,
-    /// Every document that the others import. A product must not use the
-    /// network.
+    /// Every document that the others import, by its address. A product must
+    /// not use the network. For the documents of a premise, use
+    /// [`Question::sources`].
     pub imports:   Vec<ImportedInput>,
 }
 
@@ -96,6 +97,29 @@ impl Question {
         }
     }
 
+    /// The documents that the premise is made of: the premise itself and
+    /// everything that it imports, directly or not, each once. Empty when the
+    /// question has no premise.
+    ///
+    /// So a product need not follow `owl:imports` itself. Blank nodes of two
+    /// documents are never the same, whatever their labels.
+    #[must_use]
+    pub fn sources(&self) -> Vec<&Input> {
+        let (Asked::Consistency { premise } |
+        Asked::Entailment { premise, .. } |
+        Asked::Closure { premise }) = &self.asked
+        else {
+            return Vec::new();
+        };
+        let mut sources = vec![premise];
+        for import in &self.imports {
+            if !sources.iter().any(|known| known.is_same(&import.input)) {
+                sources.push(&import.input);
+            }
+        }
+        sources
+    }
+
     /// The documents of the question itself, without the imports.
     pub(crate) fn inputs(&self) -> Vec<&Input> {
         match &self.asked {
@@ -135,15 +159,10 @@ pub(crate) async fn prepare(
         Ok(asked) => asked,
         Err(why) => return Ok(Prepared::Unreadable(why)),
     };
-    let mut imports = Vec::new();
-    for import in &case.imports {
-        match chooser.logic(std::iter::once(&import.document)) {
-            Ok(input) => {
-                imports.push(ImportedInput { iri: import.iri.clone(), input });
-            },
-            Err(why) => return Ok(Prepared::Unreadable(why)),
-        }
-    }
+    let imports = match chooser.imports(&check.question, &asked) {
+        Ok(imports) => imports,
+        Err(why) => return Ok(Prepared::Unreadable(why)),
+    };
     let profile = profile.clone();
     let question = Question {
         profile,
@@ -218,6 +237,42 @@ impl<R: Fn(&MediaType) -> bool> Chooser<'_, R> {
                 }
             },
         })
+    }
+
+    /// The imports of the case. When an import leads back to the premise, it is
+    /// the same version of the premise that the product gets.
+    fn imports(
+        &self,
+        question: &CheckQuestion,
+        asked: &Asked,
+    ) -> Result<Vec<ImportedInput>, String> {
+        let premise = match (question.premise(), asked) {
+            (
+                Some(names),
+                Asked::Consistency { premise } |
+                Asked::Entailment { premise, .. } |
+                Asked::Closure { premise },
+            ) => Some((names, premise)),
+            _ => None,
+        };
+        let input = |document: &DocumentName| {
+            match premise {
+                Some((names, input))
+                    if names.names().any(|n| n == document) =>
+                {
+                    Ok(input.clone())
+                },
+                _ => self.logic(std::iter::once(document)),
+            }
+        };
+        self.case
+            .imports
+            .iter()
+            .map(|import| {
+                let iri = import.iri.clone();
+                Ok(ImportedInput { iri, input: input(&import.document)? })
+            })
+            .collect()
     }
 
     /// The first document that the product reads: the one that counts, an

@@ -72,7 +72,10 @@ Every field is always there. A field that has no meaning for the task is `null` 
 - `path` is a file on this computer. Its name says nothing about the case. Do not change it.
 - `base` is the address for relative names in the document. `declared_encoding` is the encoding that the document
   names itself; the file is always in UTF-8.
-- `imports` are the documents that the premise imports, each with its `iri` and `document`. Do not load anything from the web.
+- `imports` are the documents that are imported, each with its `iri` and `document`. Do not load anything from the web. If there is a premise,
+  it reaches all of them, directly or through another import. So read the premise and each document in `imports`, and you have everything: you need
+  not follow the import statements. An import can lead back to the premise. Then it has the same `path` and `base`, and you read it only once.
+  Blank nodes of two documents are never the same. For `membership`, look at the import statements of each document yourself.
 
 ## Answers
 

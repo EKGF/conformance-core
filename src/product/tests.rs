@@ -18,21 +18,23 @@ async fn prepared(
     limit: ComparisonLimit,
 ) -> Prepared {
     let suite = Suite::open_folder("tests/suites/example").await.unwrap();
+    prepared_from(&suite, check, reads, limit).await
+}
+
+async fn prepared_from(
+    suite: &Suite,
+    check: &str,
+    reads: &[&str],
+    limit: ComparisonLimit,
+) -> Prepared {
     let (case, _) = check.split_once('/').unwrap();
     let case = suite.index().case(&case.parse().unwrap()).unwrap();
     let check = case.checks.iter().find(|c| c.id.as_str() == check).unwrap();
     let profile = "owl2-rl".parse().unwrap();
     let reads = |media_type: &MediaType| reads.contains(&media_type.as_str());
-    prepare(
-        &suite,
-        case,
-        check,
-        (&profile, None),
-        reads,
-        limit,
-    )
-    .await
-    .unwrap()
+    prepare(suite, case, check, (&profile, None), reads, limit)
+        .await
+        .unwrap()
 }
 
 async fn asked(check: &str, reads: &[&str]) -> (Question, FactSink) {
@@ -124,6 +126,95 @@ async fn imports_come_with_the_question() {
         question.imports[0].iri.as_str(),
         "http://example.org/cats"
     );
+}
+
+/// The question of a check in the example, after one change of the index.
+async fn asked_after(check: &str, from: &str, to: &str) -> Question {
+    let folder = tempfile::tempdir().unwrap();
+    let example = std::path::Path::new("tests/suites/example");
+    let case = check.split('/').next().unwrap();
+    let cases = folder.path().join("cases");
+    std::fs::create_dir_all(cases.join(case)).unwrap();
+    for file in std::fs::read_dir(example.join("cases").join(case)).unwrap() {
+        let file = file.unwrap();
+        let copy = cases.join(case).join(file.file_name());
+        std::fs::copy(file.path(), copy).unwrap();
+    }
+    let index = std::fs::read_to_string(example.join("index.json")).unwrap();
+    assert_eq!(index.matches(from).count(), 1);
+    let index = index.replace(from, to);
+    std::fs::write(folder.path().join("index.json"), index).unwrap();
+    let suite = Suite::open_folder(folder.path()).await.unwrap();
+    let limit = ComparisonLimit::default();
+    match prepared_from(&suite, check, &[TRIPLES], limit).await {
+        Prepared::Ask(question, _) => *question,
+        Prepared::Unreadable(why) => panic!("{why}"),
+    }
+}
+
+#[tokio::test]
+async fn the_sources_are_the_premise_and_its_imports_each_once() {
+    let paths = |question: &Question| -> Vec<String> {
+        let sources = question.sources();
+        sources
+            .iter()
+            .map(|s| s.document().path.to_string())
+            .collect()
+    };
+    let both = ["cases/import-1/premise.nt", "cases/import-1/cats.nt"]
+        .map(String::from);
+    let (question, _) = asked("import-1/entails", &[TRIPLES]).await;
+    assert_eq!(paths(&question), both);
+    // The import leads back to the premise, and has a second address.
+    let import = "\"iri\": \"http://example.org/cats\",\n          \
+                  \"document\": \"cats\"\n        }";
+    let more = format!(
+        "{import}, {{ \"iri\": \"http://example.org/tom\", \"document\": \
+         \"premise\" }}, {{ \"iri\": \"http://example.org/c\", \
+         \"document\": \"cats\" }}"
+    );
+    let question = asked_after("import-1/entails", import, &more).await;
+    assert_eq!(question.imports.len(), 3);
+    assert_eq!(paths(&question), both);
+    let (reading, _) = asked("syntax-1/read", &["text/turtle"]).await;
+    assert!(reading.sources().is_empty());
+}
+
+#[tokio::test]
+async fn an_import_of_the_premise_is_the_version_that_the_product_gets() {
+    // The case chain-1 has its premise in Turtle and in N-Triples.
+    let index =
+        std::fs::read_to_string("tests/suites/example/index.json").unwrap();
+    let mut index = crate::index::Index::from_json(index.as_bytes()).unwrap();
+    let case = index
+        .cases
+        .iter_mut()
+        .find(|case| case.id.as_str() == "chain-1")
+        .unwrap();
+    case.imports.push(crate::index::Import {
+        iri:      "http://example.org/self".parse().unwrap(),
+        document: "premise".parse().unwrap(),
+    });
+    // The same file, but published at another address.
+    let mut again = case.documents[1].clone();
+    again.name = "again".parse().unwrap();
+    again.base = Some("http://example.org/again".parse().unwrap());
+    case.documents.push(again);
+    case.imports.push(crate::index::Import {
+        iri:      "http://example.org/again".parse().unwrap(),
+        document: "again".parse().unwrap(),
+    });
+    let (from, to) = (
+        std::fs::read_to_string("tests/suites/example/index.json").unwrap(),
+        index.to_json().unwrap(),
+    );
+    let question = asked_after("chain-1/entails", &from, &to).await;
+    let sources = question.sources();
+    assert_eq!(sources.len(), 2);
+    assert!(sources[0].base().is_none());
+    assert_eq!(sources[0].media_type().as_str(), TRIPLES);
+    let base = sources[1].base().unwrap();
+    assert_eq!(base.as_str(), "http://example.org/again");
 }
 
 #[tokio::test]

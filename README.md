@@ -70,7 +70,9 @@ async fn main() -> ExitCode {
 ```
 
 A product can answer *proved* or *not derived* itself. Or it sends the facts that it derived, and the runner looks for the goal
-in them. Blank nodes may have other names, as long as one mapping fits for all of them.
+in them. Blank nodes may have other names, as long as one mapping fits for all of them. `FactSink::send_all` reads N-Quads. To send facts
+without writing text first, make each one with `Fact::new` and use `FactSink::send`. `Question::sources` gives the premise and everything
+that it imports, so a product need not follow `owl:imports` itself.
 
 `cargo test --test conformance -- entails` runs only the tests with "entails" in their name. The usual options of
 `cargo test` work, and so does `cargo nextest`. It starts a process for each test, so it shows no table and writes no reports.

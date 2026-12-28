@@ -1,8 +1,51 @@
 //! Terms and facts.
 
-use crate::index::IriText;
+use {
+    super::{
+        Literal,
+        TermError,
+        chars::{continues_label, starts_label},
+    },
+    crate::{index::IriText, text::ValueError},
+    std::str::FromStr,
+};
 
 /// One fact: a triple, or a triple in a named graph.
+///
+/// Any term may stand in any place, because rules can give such facts. The
+/// terms themselves are always right: each of them checks what it gets.
+///
+/// ```
+/// use conformance_core::{
+///     index::IriText,
+///     rdf::{BlankLabel, Fact, LanguageTag, Literal, TripleTerm},
+/// };
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let name = Literal::in_language("chat", LanguageTag::new("fr")?);
+/// let fact = Fact::new(
+///     BlankLabel::new("cat")?,
+///     IriText::new("urn:example:name")?,
+///     name,
+/// );
+/// assert_eq!(
+///     fact.to_string(),
+///     "_:cat <urn:example:name> \"chat\"@fr ."
+/// );
+///
+/// let says = IriText::new("urn:example:says")?;
+/// let said = TripleTerm::new(
+///     fact.subject,
+///     fact.predicate,
+///     Literal::string("Tom"),
+/// )?;
+/// let fact = Fact::new(BlankLabel::new("tom")?, says, said);
+/// let line =
+///     "_:tom <urn:example:says> <<( _:cat <urn:example:name> \"Tom\" )>> .";
+/// assert_eq!(fact.to_string(), line);
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fact {
     /// What the fact is about.
@@ -16,6 +59,26 @@ pub struct Fact {
 }
 
 impl Fact {
+    /// A fact in the default graph.
+    pub fn new(
+        subject: impl Into<Term>,
+        predicate: impl Into<Term>,
+        object: impl Into<Term>,
+    ) -> Self {
+        Self {
+            subject:   subject.into(),
+            predicate: predicate.into(),
+            object:    object.into(),
+            graph:     None,
+        }
+    }
+
+    /// The same fact in a named graph.
+    #[must_use]
+    pub fn in_graph(self, graph: impl Into<Term>) -> Self {
+        Self { graph: Some(graph.into()), ..self }
+    }
+
     /// The terms of the fact, in order.
     pub fn terms(&self) -> impl Iterator<Item = &Term> {
         [&self.subject, &self.predicate, &self.object]
@@ -67,21 +130,88 @@ impl Term {
     }
 }
 
-/// A triple as a term.
+impl From<IriText> for Term {
+    fn from(iri: IriText) -> Self { Self::Iri(iri) }
+}
+
+impl From<BlankLabel> for Term {
+    fn from(label: BlankLabel) -> Self { Self::Blank(label) }
+}
+
+impl From<Literal> for Term {
+    fn from(literal: Literal) -> Self { Self::Literal(literal) }
+}
+
+impl From<TripleTerm> for Term {
+    fn from(triple: TripleTerm) -> Self { Self::Triple(Box::new(triple)) }
+}
+
+/// A triple as a term, from RDF 1.2.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TripleTerm {
-    /// The subject.
-    pub subject:   Term,
-    /// The predicate.
-    pub predicate: Term,
-    /// The object.
-    pub object:    Term,
+    subject:   Term,
+    predicate: Term,
+    object:    Term,
+    /// How many triple terms are inside each other here, with this one.
+    depth:     usize,
 }
 
 impl TripleTerm {
+    /// The deepest nesting. Every use of a term goes through all its levels,
+    /// so there has to be an end.
+    pub const MAX_DEPTH: usize = 64;
+
+    /// A triple of three terms. As in a [`Fact`], any term may stand in any
+    /// place.
+    ///
+    /// # Errors
+    /// When more than [`Self::MAX_DEPTH`] triple terms are inside each other.
+    pub fn new(
+        subject: impl Into<Term>,
+        predicate: impl Into<Term>,
+        object: impl Into<Term>,
+    ) -> Result<Self, TermError> {
+        let (subject, predicate, object) =
+            (subject.into(), predicate.into(), object.into());
+        let inside = [&subject, &predicate, &object].map(|term| {
+            match term {
+                Term::Triple(triple) => triple.depth,
+                _ => 0,
+            }
+        });
+        let depth = 1 + inside.into_iter().max().unwrap_or_default();
+        if depth > Self::MAX_DEPTH {
+            return Err(TermError::TooDeep { limit: Self::MAX_DEPTH });
+        }
+        Ok(Self { subject, predicate, object, depth })
+    }
+
+    /// The subject.
+    #[must_use]
+    pub const fn subject(&self) -> &Term { &self.subject }
+
+    /// The predicate.
+    #[must_use]
+    pub const fn predicate(&self) -> &Term { &self.predicate }
+
+    /// The object.
+    #[must_use]
+    pub const fn object(&self) -> &Term { &self.object }
+
     /// The three terms, in order.
     pub fn terms(&self) -> impl Iterator<Item = &Term> {
         [&self.subject, &self.predicate, &self.object].into_iter()
+    }
+
+    /// The same triple with each of its terms changed. `change` must not make
+    /// the nesting deeper.
+    pub(super) fn map(&self, change: impl Fn(&Term) -> Term) -> Self {
+        Self {
+            subject:   change(&self.subject),
+            predicate: change(&self.predicate),
+            object:    change(&self.object),
+            depth:     self.depth,
+        }
     }
 }
 
@@ -90,6 +220,30 @@ impl TripleTerm {
 pub struct BlankLabel(String);
 
 impl BlankLabel {
+    /// Checks a label. It is the rule of RDF 1.2: letters, digits and `_`, and
+    /// after the first character also `-` and `.`, but no `.` at the end.
+    ///
+    /// # Errors
+    /// When the text breaks the rule. RDF 1.1 also allows a `:`, but then not
+    /// every reader can read the label.
+    pub fn new(label: impl Into<String>) -> Result<Self, ValueError> {
+        let label = label.into();
+        let good = label.starts_with(|c| starts_label(c, false)) &&
+            label.chars().all(|c| continues_label(c, false)) &&
+            !label.ends_with('.');
+        if good {
+            Ok(Self(label))
+        } else {
+            Err(ValueError::new(
+                "blank node label",
+                label,
+                "letters, digits and '_', inside also '-' and '.', without \
+                 '_:' in front",
+            ))
+        }
+    }
+
+    /// A label that a reader has checked. In RDF 1.1 it can have a `:`.
     pub(super) fn from_checked(label: &str) -> Self { Self(label.to_owned()) }
 
     /// The label.
@@ -97,90 +251,8 @@ impl BlankLabel {
     pub fn as_str(&self) -> &str { &self.0 }
 }
 
-/// A literal, with its text exactly as written.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Literal {
-    /// The text.
-    pub lexical: String,
-    /// The datatype or language.
-    pub kind:    LiteralKind,
-}
+impl FromStr for BlankLabel {
+    type Err = ValueError;
 
-/// The datatype or language of a literal.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum LiteralKind {
-    /// `xsd:string`, written with or without its datatype.
-    String,
-    /// Another datatype.
-    Typed(IriText),
-    /// A text in a language.
-    Language {
-        /// The language. Capitals don't count when tags are compared.
-        tag:       LanguageTag,
-        /// The direction of the text, from RDF 1.2.
-        direction: Option<Direction>,
-    },
-}
-
-/// A language tag. It keeps its spelling, but capitals don't count when tags
-/// are compared.
-#[derive(Debug, Clone)]
-pub struct LanguageTag(String);
-
-impl LanguageTag {
-    /// Checks a tag: groups of 1 to 8 letters and digits, the first only of
-    /// letters.
-    pub(super) fn parse(text: &str) -> Option<Self> {
-        let mut parts = text.split('-');
-        let first = parts.next()?;
-        let good = (1..=8).contains(&first.len()) &&
-            first.bytes().all(|b| b.is_ascii_alphabetic()) &&
-            parts.all(|part| {
-                (1..=8).contains(&part.len()) &&
-                    part.bytes().all(|b| b.is_ascii_alphanumeric())
-            });
-        good.then(|| Self(text.to_owned()))
-    }
-
-    /// The tag as it was written.
-    #[must_use]
-    pub fn as_str(&self) -> &str { &self.0 }
-
-    fn folded(&self) -> impl Iterator<Item = u8> {
-        self.0.bytes().map(|b| b.to_ascii_lowercase())
-    }
-}
-
-impl PartialEq for LanguageTag {
-    fn eq(&self, other: &Self) -> bool { self.0.eq_ignore_ascii_case(&other.0) }
-}
-
-impl Eq for LanguageTag {}
-
-impl PartialOrd for LanguageTag {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for LanguageTag {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.folded().cmp(other.folded())
-    }
-}
-
-impl std::hash::Hash for LanguageTag {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.folded().for_each(|b| state.write_u8(b));
-        state.write_u8(0xff);
-    }
-}
-
-/// The direction of a text, from RDF 1.2.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Direction {
-    /// `ltr`
-    LeftToRight,
-    /// `rtl`
-    RightToLeft,
+    fn from_str(label: &str) -> Result<Self, Self::Err> { Self::new(label) }
 }

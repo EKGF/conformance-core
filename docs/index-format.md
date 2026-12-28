@@ -50,7 +50,7 @@ Every field must be there. A value that may be missing is `null`.
 | `title` | For people |
 | `origin` | `w3c-approved`, `w3c-draft`, `own`, or `product` (recorded from a product) |
 | `documents` | See below |
-| `imports` | Pairs of `iri` and `document`. A product never uses the network: every import that a case needs is here |
+| `imports` | Pairs of `iri` and `document`. A product never uses the network: every import that a case needs is here, and the premise of each check reaches all of them |
 | `checks` | See below |
 
 | Document | Value |
@@ -92,6 +92,11 @@ corrected one, so that a change of answer is seen.
 
 `premise` and `goal` name the document that counts. The alternatives hold the same content in other syntaxes, as the source claims.
 A product gets the document that counts if it can read it, and otherwise the first alternative that it can read.
+
+The premise is taken together with all `imports` of the case. So a case has only imports that every premise in it reaches, directly or through
+another import. If two premises import different documents, make two cases. An import can lead back to the premise: that adds nothing. The index
+doesn't say which document has which import statement. A `goal` has no imports, and for `member` and `not-member` a product looks at the import
+statements of each document itself. No program checks this rule here, because the import statements can be in any format.
 
 A case can have a document in N-Triples or N-Quads that is `derived_from` another document. The runner then compares the facts that a
 product read with that file, so that a product does not have to judge itself.

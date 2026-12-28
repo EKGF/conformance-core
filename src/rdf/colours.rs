@@ -8,14 +8,7 @@
 //! is compared fact by fact before it counts.
 
 use {
-    super::{
-        BlankLabel,
-        ComparisonError,
-        Fact,
-        Term,
-        TripleTerm,
-        limit::Steps,
-    },
+    super::{BlankLabel, ComparisonError, Fact, Term, limit::Steps},
     std::{
         collections::{HashMap, HashSet},
         hash::{DefaultHasher, Hash, Hasher},
@@ -287,11 +280,7 @@ impl<'f> Colours<'f> {
                 Term::Blank((*names.get(label).unwrap_or(&label)).clone())
             },
             Term::Triple(triple) => {
-                Term::Triple(Box::new(TripleTerm {
-                    subject:   Self::rename(&triple.subject, names),
-                    predicate: Self::rename(&triple.predicate, names),
-                    object:    Self::rename(&triple.object, names),
-                }))
+                triple.map(|term| Self::rename(term, names)).into()
             },
             Term::Iri(_) | Term::Literal(_) => term.clone(),
         }

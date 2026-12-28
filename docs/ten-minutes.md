@@ -181,7 +181,7 @@ the answer was: not derived
   <urn:example:Tom> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:example:Animal> .
 ```
 
-In this case one document imports another, and the plug-in never looks at `question.imports`. The other failure,
+In this case one document imports another, and the plug-in reads only the premise. `question.sources()` gives both. The other failure,
 `clash-1/inconsistent`, needs a rule that the product doesn't have.
 
 ## 5. Read the table
@@ -230,8 +230,10 @@ same results always give the same file, so you can put it in Git and see what ch
 1. Replace `TinyRules` by your product.
 2. Let `reads` say yes to every format that your product reads itself.
 3. Answer `Unsupported` where your product claims nothing. That is not a failure.
-4. If your product proves things, return `Answer::Proved` or `Answer::NotDerived`, and don't send any facts.
-5. Take a real suite instead of the example. [The format of a suite](index-format.md) helps you to write your own.
+4. Read all of `question.sources()`: the premise and everything that it imports.
+5. Make the facts of your product with `Fact::new`, and send each with `facts.send`. If you have N-Quads, use `facts.send_all`.
+6. If your product proves things, return `Answer::Proved` or `Answer::NotDerived`, and don't send any facts.
+7. Take a real suite instead of the example. [The format of a suite](index-format.md) helps you to write your own.
 
 Useful commands:
 

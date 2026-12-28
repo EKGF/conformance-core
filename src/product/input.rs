@@ -43,6 +43,13 @@ impl Input {
         self.suite.open(&self.document).await
     }
 
+    /// Whether both are the same document of the suite. With another base, the
+    /// same file can say something else.
+    pub(super) fn is_same(&self, other: &Self) -> bool {
+        self.document.path == other.document.path &&
+            self.document.base == other.document.base
+    }
+
     pub(crate) const fn document(&self) -> &Document { &self.document }
 }
 

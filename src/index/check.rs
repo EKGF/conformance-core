@@ -129,6 +129,18 @@ pub enum CheckQuestion {
 }
 
 impl CheckQuestion {
+    /// The premise, for the kinds that have one.
+    pub(crate) const fn premise(&self) -> Option<&DocumentChoice> {
+        match self {
+            Self::Consistent { premise } |
+            Self::Inconsistent { premise } |
+            Self::Entails { premise, .. } |
+            Self::NotEntails { premise, .. } |
+            Self::Closure { premise, .. } => Some(premise),
+            _ => None,
+        }
+    }
+
     /// The kind of the question.
     #[must_use]
     pub const fn kind(&self) -> CheckKind {

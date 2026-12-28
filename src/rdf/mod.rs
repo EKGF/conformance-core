@@ -11,6 +11,7 @@ mod goal;
 mod join;
 mod limit;
 mod lines;
+mod literal;
 mod parser;
 mod reader;
 mod term;
@@ -20,21 +21,15 @@ mod write;
 mod compare_tests;
 #[cfg(test)]
 mod reader_tests;
+#[cfg(test)]
+mod term_tests;
 
 pub use {
-    error::{ReadError, ReadErrorKind},
+    error::{ReadError, ReadErrorKind, TermError},
     fact_set::{Comparison, FactSet},
     goal::{GoalResult, GoalSearch},
     limit::{ComparisonError, ComparisonLimit},
+    literal::{Direction, LanguageTag, Literal, LiteralKind},
     reader::{FactReader, FactSyntax, RdfVersion, TermPlaces},
-    term::{
-        BlankLabel,
-        Direction,
-        Fact,
-        LanguageTag,
-        Literal,
-        LiteralKind,
-        Term,
-        TripleTerm,
-    },
+    term::{BlankLabel, Fact, Term, TripleTerm},
 };

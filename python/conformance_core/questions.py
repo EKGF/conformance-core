@@ -51,8 +51,8 @@ class PremiseQuestion(Question):
 
     @property
     def sources(self) -> tuple[Document, ...]:
-        """The premise and everything that it imports. Blank nodes are local to each document."""
-        return (self.premise, *(item.document for item in self.imports))
+        """The premise and everything that it imports, each once. Blank nodes are local to each document."""
+        return tuple(dict.fromkeys((self.premise, *(item.document for item in self.imports))))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

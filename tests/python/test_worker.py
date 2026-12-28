@@ -134,7 +134,11 @@ def test_each_task_has_its_question() -> None:
     ))
     assert isinstance(question, EntailmentQuestion)
     assert question.goal is not None
-    assert [source.path for source in question.sources] == [Path("/x.nt")] * 2
+    # The import leads back to the premise, so there is only one document to read.
+    assert [source.path for source in question.sources] == [Path("/x.nt")]
+    imports.append({"iri": "a:j", "document": DOCUMENT | {"path": "/y.nt"}})
+    question, _ = ask(Answer.PROVED, request("entailment", premise=DOCUMENT, imports=imports))
+    assert [source.path for source in question.sources] == [Path("/x.nt"), Path("/y.nt")]
     question, _ = ask(Answer.ACCEPTED, request("reading", documents=[DOCUMENT]))
     assert isinstance(question, ReadingQuestion)
     question, _ = ask(Facts([]), request("writing", documents=[DOCUMENT], write_as="a/c"))

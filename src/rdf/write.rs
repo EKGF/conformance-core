@@ -31,7 +31,9 @@ impl Display for TripleTerm {
         write!(
             f,
             "<<( {} {} {} )>>",
-            self.subject, self.predicate, self.object
+            self.subject(),
+            self.predicate(),
+            self.object()
         )
     }
 }
@@ -39,7 +41,7 @@ impl Display for TripleTerm {
 impl Display for Literal {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_char('"')?;
-        for c in self.lexical.chars() {
+        for c in self.lexical().chars() {
             match c {
                 '"' => f.write_str("\\\"")?,
                 '\\' => f.write_str("\\\\")?,
@@ -51,7 +53,7 @@ impl Display for Literal {
             }
         }
         f.write_char('"')?;
-        match &self.kind {
+        match self.kind() {
             LiteralKind::String => Ok(()),
             LiteralKind::Typed(datatype) => write!(f, "^^<{datatype}>"),
             LiteralKind::Language { tag, direction } => {
