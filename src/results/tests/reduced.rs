@@ -67,3 +67,30 @@ fn a_reduced_result_can_stay_undecided() {
         );
     }
 }
+
+/// The rows with `urn:1` share no node with each other, but the rows with
+/// `urn:2` make a ring of their nodes. So they can't be exchanged freely.
+#[test]
+fn a_row_that_shares_its_node_with_another_kind_stays_undecided() {
+    let reduced = rules(false, true, &[]);
+    let ring = |names: [&str; 4], often: [usize; 4]| {
+        let mut cells = Vec::new();
+        for (at, often) in often.into_iter().enumerate() {
+            let next = names[(at + 1) % 4];
+            let one = ["<urn:1>", names[at], ""];
+            cells.extend(std::iter::repeat_n(one, often));
+            cells.push(["<urn:2>", names[at], next]);
+        }
+        let cells: Vec<&[&str]> = cells.iter().map(|c| &c[..]).collect();
+        rows("kind x y", &cells)
+    };
+    let expected = ring(["_:a", "_:b", "_:c", "_:d"], [2, 2, 1, 1]);
+    // Two rows that are there twice are neighbours in the first ring, and not
+    // in this one.
+    let given = ring(["_:p", "_:q", "_:r", "_:s"], [2, 1, 2, 1]);
+    let verdict = expected.compare(&given, &reduced, LIMIT);
+    assert!(
+        matches!(verdict, RowVerdict::NotDecided(_)),
+        "{verdict:?}"
+    );
+}

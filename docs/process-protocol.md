@@ -237,6 +237,9 @@ that the product read back from what it wrote in the format `write_as`. The runn
 | A result that the runner can't judge in the same time | not decided. That is no failure of the product, but the run fails |
 | The file with facts is too large | failed: `error-limit` |
 
+The time of a question starts when the runner asks it, and ends when the runner has read the answer with its facts or its file. So
+reading a very large answer counts too. Comparing it with the expected result has a time of its own.
+
 In each case the runner stops the worker, starts a new one for the next question and goes on. After three starts in a row that
 fail, it does not try again. On Unix the worker has a process group of its own, and the runner stops that whole group:
 the worker and the processes that it started. On other systems it stops only the worker. It never touches another process.

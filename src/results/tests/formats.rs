@@ -188,6 +188,39 @@ fn another_dir_in_xml_is_no_direction() {
     }
 }
 
+/// A namespace counts in its element and not after it.
+#[test]
+fn a_namespace_in_xml_ends_with_its_element() {
+    let results = "http://www.w3.org/2005/sparql-results#";
+    let two = |first: &str, second: &str| {
+        xml(&format!(
+            "<result><binding name='x'>{first}</binding><binding \
+             name='y'>{second}</binding></result>"
+        ))
+    };
+    let inside = format!("<p:uri xmlns:p='{results}'>urn:a</p:uri>");
+    let empty = format!("<p:literal xmlns:p='{results}'/>");
+    let expected = rows("x y", &[&[URI, "\"\""]]);
+    assert_reads(
+        ResultFormat::Xml,
+        &two(&inside, &empty),
+        &expected,
+    );
+    for first in [&inside, &empty] {
+        let text = two(first, "<p:uri>urn:a</p:uri>");
+        refused(ResultFormat::Xml, &text, "\"p\" has no namespace");
+    }
+    // Inside, a prefix can have another meaning for a while.
+    let text = format!(
+        "<p:sparql xmlns:p='{results}'><p:head><p:variable \
+         name='x'/><p:variable \
+         name='y'/></p:head><p:results><p:result><p:binding name='x'><uri \
+         xmlns='{results}' xmlns:p='urn:n'>urn:a</uri></p:binding><p:binding \
+         name='y'><p:literal/></p:binding></p:result></p:results></p:sparql>"
+    );
+    assert_reads(ResultFormat::Xml, &text, &expected);
+}
+
 #[test]
 fn wrong_xml_is_refused() {
     let row = |term: &str| {

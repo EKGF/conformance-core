@@ -51,6 +51,25 @@ async fn each_graph_must_be_there() {
     assert!(is_right(&[(Some("urn:g"), "")], "").await);
 }
 
+/// One document is about the graphs g and h, and the other one about g. So h
+/// belongs to what is compared with both.
+#[tokio::test]
+async fn documents_that_share_a_graph_keep_their_other_graphs() {
+    let both = "_:a <urn:p> <urn:o> <urn:g> .\n_:a <urn:p> <urn:o> <urn:h> .\n";
+    let more = "<urn:s> <urn:p> <urn:o> .\n";
+    let expected = [(None, both), (Some("urn:g"), more)];
+    let given = both.to_owned() + "<urn:s> <urn:p> <urn:o> <urn:g> .\n";
+    for expected in [expected, [expected[1], expected[0]]] {
+        assert!(is_right(&expected, &given).await);
+        let other = given.replace(
+            "_:a <urn:p> <urn:o> <urn:h>",
+            "_:b <urn:p> <urn:o> <urn:h>",
+        );
+        assert!(!is_right(&expected, &other).await);
+        assert!(!is_right(&expected, &given.replace("urn:h", "urn:i")).await);
+    }
+}
+
 /// A search that takes too long in one graph hides nothing in the others.
 #[tokio::test]
 async fn a_certain_difference_in_one_graph_is_found() {
