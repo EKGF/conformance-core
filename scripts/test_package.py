@@ -8,6 +8,9 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
+# crates.io refuses a crate of more than 10 MB.
+WARN_BYTES = 5_000_000
+MAX_BYTES = 9_000_000
 NOTES = "${{ runner.temp }}/CHANGELOG_RELEASE.md"
 
 
@@ -30,6 +33,14 @@ def check_release_policy() -> None:
         raise RuntimeError("the publisher must publish this crate")
 
 
+def check_size(size: int) -> None:
+    print(f"the package has {size} bytes")
+    if size > MAX_BYTES:
+        raise RuntimeError(f"the package has more than {MAX_BYTES} bytes")
+    if size > WARN_BYTES:
+        print(f"::warning::the package has more than {WARN_BYTES} bytes")
+
+
 def main() -> None:
     check_release_policy()
     metadata = json.loads(subprocess.check_output(
@@ -38,7 +49,9 @@ def main() -> None:
     ))
     package, = metadata["packages"]
     name = f"{package['name']}-{package['version']}"
-    expected = {f"{name}/{p.relative_to(ROOT).as_posix()}" for p in (ROOT / "tests").rglob("*.rs")}
+    # The tests need the example suite and the workers too, not only the Rust files.
+    listed = subprocess.check_output(["git", "ls-files", "tests", "schema", "docs"], cwd=ROOT, text=True)
+    expected = {f"{name}/{path}" for path in listed.splitlines()}
     env = os.environ.copy()
     env["RUSTUP_TOOLCHAIN"] = tomllib.loads(
         (ROOT / "rust-toolchain.toml").read_text())["toolchain"]["channel"]
@@ -46,10 +59,12 @@ def main() -> None:
         directory = Path(temporary)
         run("cargo", "package", "--locked", "--no-verify", "--target-dir", str(directory / "pkg"),
             cwd=ROOT, env=env)
-        with tarfile.open(directory / "pkg" / "package" / f"{name}.crate") as bundle:
+        archive = directory / "pkg" / "package" / f"{name}.crate"
+        check_size(archive.stat().st_size)
+        with tarfile.open(archive) as bundle:
             missing = expected - set(bundle.getnames())
             if missing:
-                raise RuntimeError(f"package omits regression tests: {sorted(missing)}")
+                raise RuntimeError(f"package omits files: {sorted(missing)}")
             bundle.extractall(directory, filter="data")
         # Prove this exact archive in a fresh target directory.
         env["CARGO_TARGET_DIR"] = str(directory / "target")

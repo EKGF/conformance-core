@@ -1,0 +1,40 @@
+# Known failures
+
+A product that does not pass every check yet keeps a list of the checks that it fails. With the list, the run is green
+as long as nothing changes. The file belongs to the product, not to the suite.
+
+```toml
+[[failure]]
+check = "chain-1/entails"
+result = "nothing-found"
+reason = "Chains of subclasses are not there yet."
+link = "https://example.org/issues/1"
+```
+
+| Field | Meaning |
+| --- | --- |
+| `check` | The id of the check: case, slash, name. |
+| `result` | How it fails; see below. |
+| `reason` | Why, for people. It is in the reports too. |
+| `link` | Optional: where the work is followed. |
+
+Known failures still run. The run fails when:
+
+- the check passes. Then remove it from the list.
+- the check fails in another way than the list says.
+- the list names a check that the suite does not have, or names one twice.
+- the check has an erratum. Such a check never fails, so there is nothing to know.
+
+| `result` | Meaning |
+| --- | --- |
+| `wrong-answer` | The opposite of the right answer, or wrong facts. |
+| `nothing-found` | The product found nothing, but there is something to find. |
+| `answer-to-another-question` | The plug-in is wrong: it answered something else. |
+| `error-syntax` | The product says that a right document is wrong. |
+| `error-limit` | A limit of the product, or of the comparison. |
+| `error-internal` | Another error of the product. |
+| `error-protocol` | The process did not follow the [protocol](process-protocol.md). |
+| `crash` | A panic, or the end of the process. |
+| `time-limit` | No answer in time. |
+
+Use `Selection::known_failures` to give the list to the runner.
