@@ -165,7 +165,7 @@ fn notes(record: &Record) -> Vec<String> {
     let mut notes = Vec::new();
     match &record.result {
         CheckResult::NotJudged(why) => {
-            notes.push(format!("the suite is damaged: {why}"));
+            notes.push(format!("not judged: {why}"));
         },
         CheckResult::Graded { grade: Grade::Passed, .. } => {},
         // The text of an answer can differ between runs, so only errors have

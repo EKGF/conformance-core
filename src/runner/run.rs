@@ -65,7 +65,8 @@ impl<P: Product> Runner<P> {
         self
     }
 
-    /// The time that the product has for one check.
+    /// The time that the product has for one check. The runner has as much time
+    /// again to judge the facts that it sent.
     #[must_use]
     pub const fn time_limit(mut self, limit: Duration) -> Self {
         self.settings.time = limit;

@@ -185,6 +185,7 @@ that the product read back from what it wrote in the format `write_as`. The runn
 | Wrong JSON, a wrong field, another `id`, a second line, a line that is too long, wrong facts | failed: `error-protocol` |
 | The process ends | failed: `crash`, with the end of stderr |
 | No answer in time | failed: `time-limit` |
+| Facts that the runner can't judge in the same time | failed: `error-limit` |
 | The file with facts is too large | failed: `error-limit` |
 
 In each case the runner stops the worker, starts a new one for the next question and goes on. After three starts in a row that

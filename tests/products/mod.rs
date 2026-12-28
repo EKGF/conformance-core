@@ -298,7 +298,7 @@ impl Product for Table {
 }
 
 /// A way to go wrong.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum Trouble {
     /// A panic.
     Panic,
@@ -310,8 +310,8 @@ pub enum Trouble {
     Error(ProductErrorKind),
     /// Answers another question.
     OtherAnswer,
-    /// Sends the wrong facts.
-    WrongFacts,
+    /// Sends these facts, and says nothing when the sink doesn't take them.
+    Facts(String),
 }
 
 /// Goes wrong at every question.
@@ -324,7 +324,7 @@ impl Product for Troubled {
     fn reads(&self, _: &MediaType) -> bool { true }
 
     async fn answer(&self, _: &Question, facts: &mut FactSink) -> Reply {
-        match self.0 {
+        match &self.0 {
             Trouble::Panic => panic!("on purpose"),
             Trouble::Wait => std::future::pending().await,
             Trouble::Loop => {
@@ -332,13 +332,10 @@ impl Product for Troubled {
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
             },
-            Trouble::Error(kind) => Answer::error(kind, "on purpose").into(),
+            Trouble::Error(kind) => Answer::error(*kind, "on purpose").into(),
             Trouble::OtherAnswer => Answer::Member.into(),
-            Trouble::WrongFacts => {
-                facts
-                    .send_all(&b"<urn:a> <urn:b> <urn:c> .\n"[..])
-                    .await
-                    .unwrap();
+            Trouble::Facts(text) => {
+                drop(facts.send_all(text.as_bytes()).await);
                 Reply::Facts { contradiction: false }
             },
         }

@@ -84,7 +84,8 @@ pub(super) struct AskArguments {
     /// The file with the checks that the product is known to fail.
     #[arg(long, value_name = "FILE")]
     known_failures: Option<PathBuf>,
-    /// The time for one check, in seconds.
+    /// The time for one check, in seconds. The runner has as much time again
+    /// to judge the facts
     #[arg(long, value_name = "SECONDS", default_value = "30", value_parser = parse_seconds)]
     time_limit:     Duration,
     /// The time that the worker has to start, in seconds.

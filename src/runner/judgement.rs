@@ -42,7 +42,7 @@ impl Judgement {
                 }
             },
             CheckResult::NotJudged(why) => {
-                Verdict::Bad(format!("the suite is damaged: {why}"))
+                Verdict::Bad(format!("not judged: {why}"))
             },
         };
         Self { record, verdict }

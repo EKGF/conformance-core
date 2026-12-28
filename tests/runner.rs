@@ -7,6 +7,7 @@ use {
         index::CheckKind,
         judge::{ErratumAnswer, Failure, Grade, ProductErrorKind},
         product::Product,
+        rdf::ComparisonLimit,
         runner::{CheckResult, RunOutcome, Runner, RunnerError, Selection},
         suite::Suite,
     },
@@ -22,7 +23,9 @@ use {
         known,
         selections,
     },
+    sha2::Digest as _,
     std::{
+        fmt::Write as _,
         fs,
         time::{Duration, Instant},
     },
@@ -117,7 +120,7 @@ async fn every_way_of_failing_is_a_result_of_its_own() {
             Failure::AnswerToAnotherQuestion,
         ),
     ] {
-        let runner = Runner::new(Troubled(trouble))
+        let runner = Runner::new(Troubled(trouble.clone()))
             .time_limit(Duration::from_millis(100))
             .select(consistency().await);
         let started = Instant::now();
@@ -155,7 +158,7 @@ async fn the_message_of_a_panic_is_kept() {
 #[tokio::test]
 async fn wrong_facts_name_what_is_missing_and_what_is_extra() {
     let [logic, ..] = selections(&example().await);
-    let runner = Runner::new(Troubled(Trouble::WrongFacts))
+    let runner = Runner::new(Troubled(Trouble::Facts(WRONG.to_owned())))
         .select(logic.kinds([CheckKind::Closure]));
     let outcome = runner.run(&arguments(&[])).await.unwrap();
     let CheckResult::Graded { answer, .. } =
@@ -301,4 +304,82 @@ async fn a_damaged_document_is_found_before_the_product_gets_it() {
         outcome.results()[0].records[0].result,
         CheckResult::NotJudged(_)
     ));
+}
+
+/// A ring in which each node also goes to the one that is `jump` places on. All
+/// nodes look alike, so only trying one after the other shows whether two such
+/// networks are the same.
+fn network(label: &str, jump: usize) -> String {
+    const SIZE: usize = 6000;
+    let mut text = String::new();
+    for from in 0..SIZE {
+        for by in [1, jump] {
+            let to = (from + by) % SIZE;
+            writeln!(text, "_:{label}{from} <urn:p> _:{label}{to} .").unwrap();
+        }
+    }
+    text
+}
+
+/// One answer never stops the run, however much work it is to judge.
+#[tokio::test]
+async fn judging_has_a_time_limit_too() {
+    let folder = copy_example();
+    let expected = network("a", 77);
+    fs::write(
+        folder.path().join("cases/closure-1/result.nq"),
+        &expected,
+    )
+    .unwrap();
+    let index = folder.path().join("index.json");
+    let text = fs::read_to_string(&index).unwrap();
+    let old =
+        "abbddee6d01875fa0b0ee410ef35b3e035d48c571c7a2b578ad6b35066b513fe";
+    let new = sha2::Sha256::digest(&expected);
+    let new = new.iter().fold(String::new(), |mut all, byte| {
+        write!(all, "{byte:02x}").unwrap();
+        all
+    });
+    assert!(text.contains(old));
+    fs::write(&index, text.replace(old, &new)).unwrap();
+    let suite = Suite::open_folder(folder.path()).await.unwrap();
+    let [logic, ..] = selections(&suite);
+    let runner = Runner::new(Troubled(Trouble::Facts(network("b", 100))))
+        .time_limit(Duration::from_secs(1))
+        .comparison_limit(ComparisonLimit {
+            steps: u64::MAX,
+            ..ComparisonLimit::default()
+        })
+        .select(logic.kinds([CheckKind::Closure]));
+    let started = Instant::now();
+    let outcome = runner.run(&arguments(&[])).await.unwrap();
+    assert!(started.elapsed() < Duration::from_secs(20));
+    assert_eq!(grades(&outcome)[0].1, Some(TOO_LONG));
+}
+
+const WRONG: &str = "<urn:a> <urn:b> <urn:c> .\n";
+
+const TOO_LONG: Grade = Grade::Failed(Failure::ErrorLimit);
+
+/// A plug-in may forget to look at the errors of the sink. Then what came
+/// before the error is not the whole answer.
+#[tokio::test]
+async fn an_error_that_the_product_ignores_still_counts() {
+    let right =
+        fs::read_to_string("tests/suites/example/cases/closure-1/result.nq")
+            .unwrap();
+    let [logic, ..] = selections(&example().await);
+    let closure = logic.kinds([CheckKind::Closure]);
+    for (more, expected) in [
+        ("", Grade::Passed),
+        (
+            "<urn:a> <urn:b>\n",
+            Grade::Failed(Failure::ErrorInternal),
+        ),
+    ] {
+        let facts = Trouble::Facts(right.clone() + more);
+        let runner = Runner::new(Troubled(facts)).select(closure.clone());
+        let outcome = runner.run(&arguments(&[])).await.unwrap();
+        assert_eq!(grades(&outcome)[0].1, Some(expected), "{more}");
+    }
 }

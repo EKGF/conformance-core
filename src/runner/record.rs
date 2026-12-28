@@ -42,7 +42,8 @@ pub enum CheckResult {
         /// More about the answer, such as the facts that are missing.
         detail: Option<String>,
     },
-    /// The suite is damaged, so nothing can be said about the product.
+    /// The suite is damaged, or the runner broke down. So nothing can be said
+    /// about the product.
     NotJudged(String),
 }
 

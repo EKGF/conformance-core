@@ -188,6 +188,7 @@ impl ProcessProduct {
             Err(SinkError::Read(error)) => {
                 Err(ProcessError::Facts(error.to_string()))
             },
+            Err(SinkError::Before(why)) => Err(ProcessError::Facts(why)),
             // The sink remembers that it was full, and the runner says so.
             Err(SinkError::Limit(_)) | Ok(()) => Ok(()),
         }

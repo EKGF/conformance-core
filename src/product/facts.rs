@@ -31,7 +31,7 @@ use {
 pub struct FactSink {
     pub(super) task:  Task,
     pub(super) look:  Look,
-    pub(super) fault: Option<ComparisonError>,
+    pub(super) fault: Option<Fault>,
     /// The nodes that came through [`FactSink::send_node`].
     nodes:            usize,
 }
@@ -48,6 +48,32 @@ pub(super) enum Look {
     Nothing,
 }
 
+/// Why the sink takes no more facts. It is kept, because a product can forget
+/// to look at the error, and then what came before it is not the whole answer.
+#[derive(Debug, Clone)]
+pub(super) enum Fault {
+    Limit(ComparisonError),
+    Other(String),
+}
+
+impl From<&SinkError> for Fault {
+    fn from(error: &SinkError) -> Self {
+        match error {
+            SinkError::Limit(limit) => Self::Limit(*limit),
+            other => Self::Other(other.to_string()),
+        }
+    }
+}
+
+impl From<Fault> for SinkError {
+    fn from(fault: Fault) -> Self {
+        match fault {
+            Fault::Limit(limit) => Self::Limit(limit),
+            Fault::Other(why) => Self::Before(why),
+        }
+    }
+}
+
 /// The sink takes no more facts.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -58,6 +84,9 @@ pub enum SinkError {
     /// The facts are not N-Triples or N-Quads.
     #[error("the facts can't be read: {0}")]
     Read(#[from] ReadError),
+    /// There was an error before this one, so the answer is lost.
+    #[error("{0}")]
+    Before(String),
 }
 
 impl FactSink {
@@ -193,17 +222,25 @@ impl FactSink {
         reason = "a sink that has to wait must fit in here later"
     )]
     pub async fn send(&mut self, fact: Fact) -> Result<(), SinkError> {
-        if let Some(fault) = self.fault {
-            return Err(fault.into());
-        }
+        self.is_open()?;
         let result = match &mut self.look {
             Look::Goal(search) => search.see(&fact),
             Look::Compare { given, .. } => given.insert(fact),
             Look::Result(comparison) => comparison.see(fact),
             Look::Nothing => Ok(()),
         };
-        self.fault = result.err();
-        Ok(result?)
+        result.map_err(|error| self.close(error))
+    }
+
+    fn is_open(&self) -> Result<(), SinkError> {
+        self.fault.clone().map_or(Ok(()), |fault| Err(fault.into()))
+    }
+
+    /// Remembers an error.
+    fn close(&mut self, error: impl Into<SinkError>) -> SinkError {
+        let error = error.into();
+        self.fault = Some((&error).into());
+        error
     }
 
     /// Takes the next node of an evaluation.
@@ -227,9 +264,12 @@ impl FactSink {
         &mut self,
         source: impl AsyncRead + Unpin,
     ) -> Result<(), SinkError> {
+        self.is_open()?;
         let mut reader = FactReader::new(source, FactSyntax::NQuads)
             .places(TermPlaces::Generalized);
-        while let Some(fact) = reader.next().await? {
+        while let Some(fact) =
+            reader.next().await.map_err(|error| self.close(error))?
+        {
             self.send(fact).await?;
         }
         Ok(())

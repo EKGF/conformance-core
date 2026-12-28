@@ -1,7 +1,7 @@
 //! Makes an answer out of the facts of a product.
 
 use {
-    super::facts::{FactSink, Look},
+    super::facts::{FactSink, Fault, Look},
     crate::{
         comparison::{Described, ResultComparison, ResultError, Verdict},
         judge::{Answer, ProductErrorKind, Task},
@@ -76,10 +76,7 @@ impl FactSink {
             _ => {},
         }
         if let Some(fault) = self.fault {
-            return plain(Answer::error(
-                ProductErrorKind::Limit,
-                fault.to_string(),
-            ));
+            return plain(fault.into());
         }
         let result = match self.look {
             Look::Nothing if self.task == Task::Reading => {
@@ -174,6 +171,17 @@ impl FactSink {
                     .into()
                 }
             },
+        }
+    }
+}
+
+impl From<Fault> for Answer {
+    fn from(fault: Fault) -> Self {
+        match fault {
+            Fault::Limit(limit) => {
+                Self::error(ProductErrorKind::Limit, limit.to_string())
+            },
+            Fault::Other(why) => Self::error(ProductErrorKind::Internal, why),
         }
     }
 }

@@ -12,8 +12,8 @@ use {
     },
     crate::{
         index::DocumentName,
-        judge::Answer,
-        product::{FactSink, Judged, Prepared, Product, Reply, Sent, prepare},
+        judge::{Answer, ProductErrorKind},
+        product::{Judged, Prepared, Product, Reply, Sent, prepare},
     },
     std::{
         any::Any,
@@ -55,11 +55,10 @@ enum Step {
     /// The product has the question now.
     Asked(Vec<DocumentName>),
     Answered(Answer),
-    /// The product sent facts, a report or nodes.
-    Sent {
-        sink: Box<FactSink>,
-        what: Sent,
-    },
+    /// The product sent facts, a report or nodes, and the runner looks at them
+    /// now.
+    Judging,
+    Judged(Judged),
     /// Something is wrong with the suite.
     Damaged(String),
 }
@@ -136,7 +135,7 @@ impl<P: Product> Asker<P> {
             settings.comparison,
         );
         let (question, mut sink) = match prepared.await {
-            Ok(Prepared::Ask(question, sink)) => (question, Box::new(sink)),
+            Ok(Prepared::Ask(question, sink)) => (question, sink),
             Ok(Prepared::Unreadable(why)) => {
                 return tell(Step::Answered(Answer::Unsupported(why)))
             },
@@ -147,15 +146,20 @@ impl<P: Product> Asker<P> {
             settings.time,
             product.answer(&question, &mut sink),
         );
-        tell(match reply.await {
-            Ok(Reply::Answer(answer)) => Step::Answered(answer.of_product()),
-            Ok(Reply::Facts { contradiction }) => {
-                Step::Sent { sink, what: Sent::Facts { contradiction } }
+        let sent = match reply.await {
+            Ok(Reply::Answer(answer)) => {
+                return tell(Step::Answered(answer.of_product()));
             },
-            Ok(Reply::Report) => Step::Sent { sink, what: Sent::Report },
-            Ok(Reply::Nodes) => Step::Sent { sink, what: Sent::Nodes },
-            Err(_) => Step::Answered(Answer::TimeLimit(settings.time)),
-        });
+            Err(_) => {
+                let answer = Answer::TimeLimit(settings.time);
+                return tell(Step::Answered(answer));
+            },
+            Ok(Reply::Facts { contradiction }) => Sent::Facts { contradiction },
+            Ok(Reply::Report) => Sent::Report,
+            Ok(Reply::Nodes) => Sent::Nodes,
+        };
+        tell(Step::Judging);
+        tell(Step::Judged(sink.judge(sent)));
     }
 
     fn follow(
@@ -166,6 +170,7 @@ impl<P: Product> Asker<P> {
         let mut versions = Vec::new();
         let mut limit = self.settings.start;
         let mut wait = limit;
+        let mut judging = false;
         let judged = loop {
             let answer = match steps.recv_timeout(wait) {
                 Ok(Step::Asked(used)) => {
@@ -175,20 +180,37 @@ impl<P: Product> Asker<P> {
                     continue;
                 },
                 Ok(Step::Damaged(why)) => break Err(why),
-                // The comparison has its own limit, and does not count as time
-                // of the product.
-                Ok(Step::Sent { sink, what }) => break Ok(sink.judge(what)),
+                // This is no time of the product, so it starts again. When it
+                // is over, the thread is left behind.
+                Ok(Step::Judging) => {
+                    judging = true;
+                    continue;
+                },
+                Ok(Step::Judged(judged)) => break Ok(judged),
                 Ok(Step::Answered(answer)) => answer,
+                Err(RecvTimeoutError::Timeout) if judging => {
+                    Answer::error(
+                        ProductErrorKind::Limit,
+                        format!(
+                            "judging the facts takes more than {} s",
+                            limit.as_secs_f64()
+                        ),
+                    )
+                },
                 Err(RecvTimeoutError::Timeout) => Answer::TimeLimit(limit),
                 Err(RecvTimeoutError::Disconnected) => {
-                    Answer::Crash(match thread.join() {
+                    let what = match thread.join() {
                         Ok(()) => {
                             "the question ended without an answer".to_owned()
                         },
                         Err(panic) => {
                             format!("panic: {}", panic_message(&*panic))
                         },
-                    })
+                    };
+                    if judging {
+                        break Err(format!("the judge broke down: {what}"));
+                    }
+                    Answer::Crash(what)
                 },
             };
             break Ok(answer.into());

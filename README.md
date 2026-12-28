@@ -88,7 +88,7 @@ that it imports, so a product need not follow `owl:imports` itself.
 | known failure | It fails in the way that your list says. |
 | unsupported | The product does not claim to do this. |
 | erratum | The check itself is wrong, so it says nothing about the product. |
-| not judged | The suite is damaged. The run fails. |
+| not judged | The suite is damaged, or the runner broke down. The run fails. |
 
 `Runner::reports` writes a report for each product and profile in [EARL](https://www.w3.org/TR/EARL10-Schema/), the W3C's
 vocabulary for test results, in Turtle. The same results always give the same file. A run of only some checks writes none.
