@@ -118,7 +118,11 @@ impl Expectation {
                         ))
                     },
                     Err(limit) => Finding::Unusable(limit),
-                    Ok(given) => expected.judge(&given, rules, limit),
+                    Ok(given) => {
+                        let datatypes = format.datatypes();
+                        let rules = RowRules { datatypes, ..rules.clone() };
+                        expected.judge(&given, &rules, limit)
+                    },
                 }
             },
             (_, other) => {

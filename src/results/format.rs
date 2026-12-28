@@ -1,7 +1,7 @@
 //! The formats of results.
 
 use {
-    super::{FormatError, QueryResult},
+    super::{Datatypes, FormatError, QueryResult},
     crate::{index::MediaType, rdf::ComparisonLimit},
 };
 
@@ -24,6 +24,14 @@ impl ResultFormat {
             Self::CSV => Some(Self::Csv),
             "text/tab-separated-values" => Some(Self::Tsv),
             _ => None,
+        }
+    }
+
+    /// What a value in this format says about its datatype.
+    pub(super) const fn datatypes(self) -> Datatypes {
+        match self {
+            Self::Csv => Datatypes::Lost,
+            Self::Json | Self::Xml | Self::Tsv => Datatypes::Known,
         }
     }
 

@@ -165,10 +165,11 @@ fn a_wrong_order_is_certain() {
         &rules(true, false, &[]),
         few,
     );
-    assert!(
-        matches!(verdict, RowVerdict::Different(_)),
-        "{verdict:?}"
-    );
+    let RowVerdict::Different(how) = verdict else {
+        panic!("{verdict:?}")
+    };
+    // Nobody knows whether only the order is wrong.
+    assert!(!how.contains("order"), "{how}");
 }
 
 /// The labels of a product never meet those that the judge makes.

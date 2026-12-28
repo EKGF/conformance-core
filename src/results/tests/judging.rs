@@ -93,3 +93,46 @@ async fn a_file_that_is_too_long_is_no_answer() {
         "a part of it"
     );
 }
+
+/// CSV has no datatypes, so there a text can be a calculated number.
+#[test]
+fn a_calculated_value_in_a_file() {
+    let decimal = "^^<http://www.w3.org/2001/XMLSchema#decimal>";
+    for (format, expected, file, right) in [
+        (
+            ResultFormat::Csv,
+            "\"2.0\"".to_owned(),
+            "x\n2.00\n",
+            true,
+        ),
+        (
+            ResultFormat::Csv,
+            "\"2.0\"".to_owned(),
+            "x\n2.01\n",
+            false,
+        ),
+        (
+            ResultFormat::Tsv,
+            format!("\"2.0\"{decimal}"),
+            "?x\n2.00\n",
+            true,
+        ),
+        // Here it is a text and nothing else.
+        (
+            ResultFormat::Tsv,
+            "\"2.0\"".to_owned(),
+            "?x\n\"2.00\"\n",
+            false,
+        ),
+    ] {
+        let result = QueryResult::Rows(rows("x", &[&[&expected]]));
+        let found = Expectation::Written(format, result).judge(
+            StatementAnswer::Written,
+            (FactSet::new(LIMIT), file.as_bytes()),
+            &rules(false, false, &["x"]),
+            LIMIT,
+        );
+        let is_right = found == Finding::Same { other_spelling: true };
+        assert_eq!(is_right, right, "{file}: {found:?}");
+    }
+}

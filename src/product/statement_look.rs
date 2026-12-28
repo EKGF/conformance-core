@@ -103,14 +103,7 @@ impl StatementLook {
                 ordered:    answer.ordered,
                 reduced:    answer.reduced,
                 calculated: answer.calculated.clone(),
-                datatypes:  if matches!(
-                    expected,
-                    Expectation::Written(ResultFormat::Csv, _)
-                ) {
-                    Datatypes::Lost
-                } else {
-                    Datatypes::Known
-                },
+                datatypes:  Datatypes::Known,
             }
         });
         if let (Some(why), Some(answer)) = (expected.mistake(&rules), answer) &&
