@@ -95,7 +95,9 @@ impl ExpectedDataset {
         Ok(())
     }
 
-    /// Compares the dataset of a product with this one, graph by graph.
+    /// Compares the dataset of a product with this one, graph by graph. A
+    /// graph that can't be compared in time doesn't hide a difference in
+    /// another one.
     pub(crate) fn compare(
         &self,
         given: FactSet,
@@ -113,16 +115,19 @@ impl ExpectedDataset {
                 None => extra.push(fact),
             }
         }
+        let mut unknown = None;
         for (part, found) in self.parts.iter().zip(&found) {
-            if let Comparison::Different { missing: less, extra: more } =
-                part.facts.compare(found)?
-            {
-                missing.extend(less);
-                extra.extend(more);
+            match part.facts.compare(found) {
+                Ok(Comparison::Same) => {},
+                Ok(Comparison::Different { missing: less, extra: more }) => {
+                    missing.extend(less);
+                    extra.extend(more);
+                },
+                Err(error) => unknown = Some(error),
             }
         }
         if missing.is_empty() && extra.is_empty() {
-            return Ok(Comparison::Same);
+            return unknown.map_or(Ok(Comparison::Same), Err);
         }
         missing.sort_unstable();
         extra.sort_unstable();

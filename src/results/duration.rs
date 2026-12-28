@@ -49,9 +49,9 @@ impl Duration {
             result.take(&mut rest, letter, 0, seconds)?;
         }
         if let Some(seconds) = rest.strip_suffix('S') {
-            let seconds = seconds
-                .starts_with(|c: char| c.is_ascii_digit())
-                .then(|| decimal(seconds))??;
+            let good = seconds.starts_with(|c: char| c.is_ascii_digit()) &&
+                !seconds.ends_with('.');
+            let seconds = good.then(|| decimal(seconds))??;
             let (whole, part) =
                 seconds.split_once('.').unwrap_or((&seconds, ""));
             result.seconds = result.seconds.checked_add(whole.parse().ok()?)?;

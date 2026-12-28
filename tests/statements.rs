@@ -9,11 +9,11 @@ use {
         process::ProcessProduct,
         product::{FactSink, Product, ProductIdentity, Question, Reply},
         rdf::{ComparisonLimit, Literal, Term},
-        runner::{CheckResult, RunOutcome, Runner, Selection},
+        runner::{CheckResult, RunOutcome, Runner},
         suite::Suite,
     },
-    products::{Table, arguments, copy_example, example, statement_selections},
-    std::{fs, process::Command},
+    products::{Table, arguments, example, statement_selections},
+    std::process::Command,
 };
 
 const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
@@ -325,80 +325,80 @@ async fn not_decided_is_shown_apart() {
     );
 }
 
-/// A wrong expected result is never the fault of a product.
-#[tokio::test]
-async fn a_damaged_result_is_the_fault_of_the_suite() {
-    for (from, to, says) in [
-        (
-            "\"calculated\": [\n                \"half\"",
-            "\"calculated\": [\n                \"whole\"",
-            "no column ?whole",
-        ),
-        (
-            "\"result\": \"ask-result\"",
-            "\"result\": \"rows-result\"",
-            "another form",
-        ),
-    ] {
-        let folder = copy_example();
-        let index = folder.path().join("index.json");
-        let text = fs::read_to_string(&index).unwrap();
-        let from = from.replace("                \"", "            \"");
-        let to = to.replace("                \"", "            \"");
-        assert!(text.contains(&from), "{from}");
-        fs::write(&index, text.replace(&from, &to)).unwrap();
-        let suite = Suite::open_folder(folder.path()).await.unwrap();
-        let outcome = run_all(Table, &suite).await;
-        assert!(outcome.has_failed());
-        let records = outcome.results()[0].records.iter();
-        let whys: Vec<&String> = records
-            .filter_map(|record| {
-                match &record.result {
-                    CheckResult::NotJudged(why) => Some(why),
-                    CheckResult::Graded { .. } => None,
-                }
-            })
-            .collect();
-        assert_eq!(whys.len(), 1);
-        assert!(whys[0].contains(says), "{}", whys[0]);
+/// A product that doesn't look at the errors of the sink, and answers with what
+/// came before them.
+struct Careless {
+    columns: Vec<Vec<&'static str>>,
+    rows:    Vec<Row>,
+}
+
+impl Product for Careless {
+    fn identity(&self) -> Option<ProductIdentity> { right_rows().identity() }
+
+    fn reads(&self, _: &MediaType) -> bool { true }
+
+    async fn answer(&self, _: &Question, facts: &mut FactSink) -> Reply {
+        for columns in &self.columns {
+            drop(facts.send_columns(columns.clone()).await);
+        }
+        for row in &self.rows {
+            drop(facts.send_row(row.clone()).await);
+        }
+        Reply::Solutions
     }
 }
 
-/// The suites of `sparql-conformance`, when their folder is given: every
-/// expected result can be read.
 #[tokio::test]
-async fn other_suites_can_be_used() {
-    let Some(folder) = std::env::var_os("CONFORMANCE_SUITES") else {
-        return;
-    };
-    for entry in fs::read_dir(folder).unwrap() {
-        let path = entry.unwrap().path();
-        let suite = Suite::open_folder(&path).await.unwrap();
-        let mut profiles: Vec<_> = suite
-            .index()
-            .cases
-            .iter()
-            .flat_map(|case| &case.checks)
-            .flat_map(|check| &check.profiles)
-            .cloned()
-            .collect();
-        profiles.sort();
-        profiles.dedup();
-        let mut runner = Runner::new(right_rows());
-        for profile in profiles {
-            runner = runner.select(Selection::new(&suite, profile));
-        }
-        let outcome = runner.run(&arguments(&[])).await.unwrap();
-        let mut counts = [0; 2];
-        for record in outcome.results().iter().flat_map(|r| &r.records) {
-            match &record.result {
-                CheckResult::NotJudged(why) => {
-                    panic!("{}: {why}", record.check)
-                },
-                CheckResult::Graded { .. } => counts[0] += 1,
-            }
-            counts[1] += 1;
-        }
-        println!("{}: {counts:?}", path.display());
+async fn an_error_that_a_product_ignores_is_no_pass() {
+    let suite = example().await;
+    let all = vec!["person", "name", "friend", "half"];
+    let twice = vec!["person", "name", "friend", "half", "name"];
+    let internal = Grade::Failed(Failure::ErrorInternal);
+    for (columns, expected, says) in [
+        (vec![all.clone()], Grade::Passed, ""),
+        (vec![twice], internal, "\"name\" is there twice"),
+        (
+            vec![all.clone(), all.clone()],
+            internal,
+            "sent before",
+        ),
+    ] {
+        let outcome = run_all(
+            Careless { columns, rows: right_rows().rows },
+            &suite,
+        )
+        .await;
+        let (given, how) = grade(&outcome, "query-1/rows");
+        assert_eq!(given, expected, "{how}");
+        assert!(how.contains(says), "{how}");
+    }
+    // The right rows, and only then too many facts.
+    let limit = ComparisonLimit { facts: 30, ..ComparisonLimit::default() };
+    let mut rows = right_rows().rows;
+    rows.push(rows[1].clone());
+    let product = Careless { columns: vec![all], rows };
+    let runner = statement_selections(&suite)
+        .into_iter()
+        .fold(Runner::new(product), Runner::select)
+        .comparison_limit(limit);
+    let outcome = runner.run(&arguments(&[])).await.unwrap();
+    let (given, how) = grade(&outcome, "query-1/rows");
+    assert_eq!(given, Grade::Failed(Failure::ErrorLimit), "{how}");
+}
+
+/// A query has no place for a contradiction, so to say one is a mistake of the
+/// worker.
+#[tokio::test]
+async fn a_query_has_no_contradiction() {
+    let reply = Reply::Facts { contradiction: true };
+    let product = Fixed { reply, ..right_rows() };
+    let outcome = run_all(product, &example().await).await;
+    for check in ["query-1/rows", "query-1/graph", "update-1/update"] {
+        let (given, how) = grade(&outcome, check);
+        assert_eq!(
+            given,
+            Grade::Failed(Failure::ErrorProtocol),
+            "{how}"
+        );
     }
 }

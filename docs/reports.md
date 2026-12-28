@@ -42,11 +42,11 @@ apart. A product without reports can answer only whether the data conforms, and 
 | Point | Rule |
 | --- | --- |
 | Columns | They go by their name. A column too few or too many is wrong, also when it has no values. The order of the columns never counts, also not in CSV and TSV. |
-| How often | A row that is there twice is two rows. If the check says `reduced`, it may be there less often, but at least once. |
+| How often | A row that is there twice is two rows. If the check says `reduced`, it may be there less often, but at least once. Rows with a blank node are counted for each group of rows that can be exchanged. If it depends on the choice inside such a group, the check is not decided. |
 | Order | It counts only if the check says so. Rows that the query puts at the same place may change places. |
 | No value | It is not the same as an empty text. Only CSV can't tell them apart. |
 | Values | They are the same term: `1` is not `1.0`, and `"a"` is not `"a"@en`. Capitals in a language tag don't count. |
-| Calculated values | In a column that the check names as `calculated`, a value may have another spelling, such as `2.0` for `2.00`. The datatype must be the same, and the values must be identical in the sense of XML Schema 1.1. So `0` and `-0` as `xsd:double` differ, and so do two times with another time zone. The check passes, and the reports name it. |
+| Calculated values | In a column that the check names as `calculated`, a value may have another spelling, such as `2.0` for `2.00`. The datatype must be the same, and the values must be identical in the sense of XML Schema 1.1. This is also so inside a triple term. In CSV, which has no datatypes, the text shows whether it can be a number, a boolean, a duration, a date or a time. `24:00:00` is the start of the next day. A text that is no value of its datatype, such as `PT1.S`, stays as it is. So `0` and `-0` as `xsd:double` differ, and so do two times with another time zone. The check passes, and the reports name it. |
 | Blank nodes | They can have other labels, with one mapping for the whole result. |
 
 A result that the product wrote in JSON, XML, CSV or TSV is read by the runner, and then compared in the same way. A file that breaks the rules of its format is
@@ -81,6 +81,8 @@ a *failure* where a result is expected is a wrong answer.
 A result is input from outside. The runner keeps at most `ComparisonLimit::facts` facts, takes at most `ComparisonLimit::steps` steps, and
 reads paths of at most 100 levels and 16 million characters together. A file with a written result has at most 64 MiB. A result with more than that fails with `error-limit`.
 
-Too many steps are something else. Then a result is there, but matching its blank nodes takes too long, and nobody knows whether it is the right one. The check
+What is certain is said first: a row, a fact or a graph that is missing or extra whatever the blank nodes are, is a wrong answer, also when the search for the others takes too long.
+
+Too many steps are something else. Then a result is there, but matching its blank nodes takes too long, or longer than the time limit of a question, and nobody knows whether it is the right one. The check
 is **not decided**: neither passed nor failed. In EARL it is `earl:cantTell`, and the table counts it as not judged. The run then is not green, because a list of
 [known failures](known-failures.md) can't have such a check.

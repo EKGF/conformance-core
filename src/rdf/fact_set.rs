@@ -2,14 +2,16 @@
 
 use {
     super::{
+        BlankLabel,
         ComparisonError,
         ComparisonLimit,
         Fact,
+        colours::Colours,
         limit::Steps,
         renaming::{Renaming, Unmatched},
         shapes::odd_shapes,
     },
-    std::collections::HashSet,
+    std::collections::{HashMap, HashSet},
 };
 
 /// A set of facts in memory, up to a limit.
@@ -107,6 +109,21 @@ impl FactSet {
         missing.sort_unstable();
         extra.sort_unstable();
         Ok(Comparison::Different { missing, extra })
+    }
+
+    /// A colour for each blank node of both sets. Two nodes with another colour
+    /// never correspond, and two sets that are the same have as many nodes of
+    /// each colour.
+    pub(crate) fn colours(
+        &self,
+        given: &Self,
+    ) -> Result<[HashMap<BlankLabel, usize>; 2], ComparisonError> {
+        let mut steps = Steps::new(self.limit);
+        let colours = Colours::new(self.iter(), given.iter(), &mut steps)?;
+        Ok(colours.sides().map(|side| {
+            side.map(|(label, colour)| (label.clone(), colour))
+                .collect()
+        }))
     }
 
     /// The facts with a blank node, and those without one that `other` doesn't

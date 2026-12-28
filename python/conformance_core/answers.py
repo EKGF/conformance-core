@@ -89,7 +89,7 @@ class Solutions:
     """
 
     columns: Iterable[str]
-    """All columns, also one that never has a value. Without `?`."""
+    """All columns, also one that never has a value. Each has another name. Without `?`."""
     rows: Iterable[Mapping[str, str]]
 
     @property
@@ -98,7 +98,12 @@ class Solutions:
         # Nobody else uses these labels, so they are never those of a blank node in a row.
         table = "_:conformance-table"
         yield f"{table} {_RDF_TYPE} <{_RS}ResultSet> ."
+        columns = set[str]()
         for column in self.columns:
+            if column in columns:
+                # Equal facts are one fact, so the runner could not see this.
+                raise ValueError(f"the column {column!r} is there twice")
+            columns.add(column)
             yield f"{table} <{_RS}resultVariable> {_string(column)} ."
         for number, values in enumerate(self.rows, 1):
             row = f"_:conformance-row-{number}"

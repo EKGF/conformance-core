@@ -1,29 +1,22 @@
 //! Whether two results have the same rows.
 //!
-//! Rows without a blank node are counted. The others become facts around a
-//! node for each different row, so that the search for equal blank nodes of
-//! `rdf` finds one mapping for the whole result.
+//! What is certain without a look at the blank nodes is decided first: the
+//! columns, how often each row without a blank node is there, and for the
+//! others everything but the names of the blank nodes. Only after that a
+//! search for equal blank nodes can take too long, and then nothing is
+//! decided.
 
 use {
     super::{
+        counted::Counted,
         describe::Rows,
         result_set::{ResultSet, Row},
-        value,
+        value::Datatypes,
     },
     crate::{
-        index::{ColumnName, IriText},
-        rdf::{
-            BlankLabel,
-            Comparison,
-            ComparisonError,
-            ComparisonLimit,
-            Fact,
-            FactSet,
-            Literal,
-            Term,
-        },
+        index::ColumnName,
+        rdf::{Comparison, ComparisonError, ComparisonLimit, FactSet},
     },
-    std::collections::{BTreeMap, HashMap},
 };
 
 /// What counts in the rows of a check.
@@ -32,6 +25,7 @@ pub(crate) struct RowRules {
     pub(crate) ordered:    bool,
     pub(crate) reduced:    bool,
     pub(crate) calculated: Vec<ColumnName>,
+    pub(crate) datatypes:  Datatypes,
 }
 
 /// What came out of a comparison of rows.
@@ -46,109 +40,9 @@ pub(super) enum RowVerdict {
     NotDecided(String),
 }
 
-/// A row, and the group of places that it is in. All rows are in one group
-/// when the order doesn't count.
-type Key<'r> = (usize, &'r Row);
-
-/// Rows by their group and their values.
-type Ground<'r> =
-    HashMap<(usize, &'r BTreeMap<String, Term>), (&'r Row, usize)>;
-
-/// The different rows of one result, and how often each is there.
-struct Counted<'r> {
-    ground: Ground<'r>,
-    blank:  Vec<(Key<'r>, usize)>,
-}
-
-impl<'r> Counted<'r> {
-    fn new(rows: &'r [Row], group: impl Fn(usize, &Row) -> usize) -> Self {
-        let mut ground = Ground::new();
-        for (at, row) in rows.iter().enumerate() {
-            let entry = ground
-                .entry((group(at, row), &row.cells))
-                .or_insert((row, 0));
-            entry.1 += 1;
-        }
-        let mut blank: Vec<(Key<'r>, usize)> = ground
-            .extract_if(|_, (row, _)| row.cells.values().any(Term::has_blank))
-            .map(|((group, _), (row, times))| ((group, row), times))
-            .collect();
-        // So that messages are always the same.
-        blank.sort_by(|((a, x), _), ((b, y), _)| {
-            (a, &x.cells).cmp(&(b, &y.cells))
-        });
-        Self { ground, blank }
-    }
-
-    /// The rows with a blank node as facts. `times` says whether it counts how
-    /// often each is there.
-    fn facts(
-        &self,
-        times: bool,
-        limit: ComparisonLimit,
-    ) -> Result<FactSet, ComparisonError> {
-        let about =
-            |name: &str| IriText::constant(&format!("urn:conformance:{name}"));
-        // The rows have been counted against the limit already. Each has at
-        // most three facts for one value.
-        let mut facts = FactSet::new(ComparisonLimit {
-            facts: limit.facts.saturating_mul(3),
-            ..limit
-        });
-        for (number, ((group, row), often)) in self.blank.iter().enumerate() {
-            let node = || BlankLabel::made(format!("#row/{number}"));
-            let place = Literal::string(group.to_string());
-            facts.insert(Fact::new(node(), about("group"), place))?;
-            if times {
-                let often = Literal::string(often.to_string());
-                facts.insert(Fact::new(node(), about("times"), often))?;
-            }
-            for (column, value) in &row.cells {
-                let column = Literal::string(column.as_str());
-                facts.insert(Fact::new(node(), column, value.clone()))?;
-            }
-        }
-        Ok(facts)
-    }
-
-    /// The rows that these facts are about.
-    fn rows_of(&self, facts: &[Fact]) -> Vec<(&'r Row, usize)> {
-        let mut numbers: Vec<usize> = facts
-            .iter()
-            .filter_map(|fact| {
-                match &fact.subject {
-                    Term::Blank(label) => {
-                        label.as_str().strip_prefix("#row/")?.parse().ok()
-                    },
-                    _ => None,
-                }
-            })
-            .collect();
-        numbers.sort_unstable();
-        numbers.dedup();
-        let row =
-            |number: usize| (self.blank[number].0.1, self.blank[number].1);
-        numbers.into_iter().map(row).collect()
-    }
-
-    /// The rows without a blank node that are here more often than there.
-    /// `reduced` is for the expected rows: then once is enough.
-    fn surplus(&self, other: &Self, reduced: bool) -> Vec<(&'r Row, usize)> {
-        let mut rows: Vec<(&Row, usize)> = self
-            .ground
-            .iter()
-            .filter_map(|(key, &(row, times))| {
-                let there = other.ground.get(key).map_or(0, |(_, n)| *n);
-                let times = if reduced { 1 } else { times };
-                Some((row, times.checked_sub(there).filter(|n| *n > 0)?))
-            })
-            .collect();
-        rows.sort_by_key(|(row, _)| &row.cells);
-        rows
-    }
-
-    fn times(&self) -> impl Iterator<Item = usize> {
-        self.blank.iter().map(|(_, times)| *times)
+impl From<ComparisonError> for RowVerdict {
+    fn from(error: ComparisonError) -> Self {
+        Self::NotDecided(error.to_string())
     }
 }
 
@@ -165,20 +59,26 @@ impl ResultSet {
         }
         let exact = self.compare_rows(given, rules, limit);
         if rules.calculated.is_empty() ||
-            !matches!(exact, Ok(RowVerdict::Different(_)))
+            matches!(exact, RowVerdict::Same { .. })
         {
-            return exact.unwrap_or_else(not_decided);
+            return exact;
         }
         let columns: Vec<&str> =
             rules.calculated.iter().map(ColumnName::as_str).collect();
-        let [wanted, found] =
-            [self, given].map(|rows| rows.map(&columns, value::one_spelling));
-        match wanted.compare_rows(&found, rules, limit) {
-            Ok(RowVerdict::Same { .. }) => {
-                RowVerdict::Same { other_spelling: true }
+        let [wanted, found] = [self, given].map(|rows| {
+            rows.map(&columns, |term| {
+                rules.datatypes.one_spelling(term)
+            })
+        });
+        match (exact, wanted.compare_rows(&found, rules, limit)) {
+            (exact, RowVerdict::Same { .. }) => {
+                RowVerdict::Same {
+                    other_spelling: matches!(exact, RowVerdict::Different(_)),
+                }
             },
-            Ok(other) => other,
-            Err(error) => not_decided(error),
+            // Rows that differ in any spelling are different.
+            (_, different @ RowVerdict::Different(_)) => different,
+            (RowVerdict::Different(_), other) | (other, _) => other,
         }
     }
 
@@ -198,7 +98,7 @@ impl ResultSet {
         given: &Self,
         rules: &RowRules,
         limit: ComparisonLimit,
-    ) -> Result<RowVerdict, ComparisonError> {
+    ) -> RowVerdict {
         let ends = if rules.ordered {
             self.groups()
         } else {
@@ -209,65 +109,117 @@ impl ResultSet {
         let found = Counted::new(given.rows(), group);
         let mut missing = wanted.surplus(&found, rules.reduced);
         let mut extra = found.surplus(&wanted, false);
-        let blank = |times: bool| {
-            wanted
-                .facts(times, limit)?
-                .compare(&found.facts(times, limit)?)
-        };
-        let mut result = blank(true)?;
-        let mut unsure = false;
-        if rules.reduced && result != Comparison::Same {
-            result = blank(false)?;
-            // Each different row is there. If the numbers can't fit in any
-            // mapping, they are wrong; if they fit in each one, right.
-            let most = |rows: &Counted<'_>| rows.times().max().unwrap_or(0);
-            let least = wanted.times().min().unwrap_or(0);
-            if result == Comparison::Same && most(&found) > most(&wanted) {
-                let rows = found.blank.iter().map(|((_, row), n)| (*row, *n));
-                extra.extend(rows.filter(|(_, n)| *n > most(&wanted)));
-            }
-            unsure = result == Comparison::Same && most(&found) > least;
+        let mut unknown = None;
+        match wanted.compare_blank(&found, rules.reduced, limit) {
+            Ok([less, more]) => {
+                missing.extend(less);
+                extra.extend(more);
+            },
+            Err(why) => unknown = Some(why),
         }
-        if let Comparison::Different { missing: less, extra: more } = &result {
-            missing.extend(wanted.rows_of(less));
-            extra.extend(found.rows_of(more));
+        if missing.is_empty() && extra.is_empty() {
+            return unknown
+                .unwrap_or(RowVerdict::Same { other_spelling: false });
         }
-        if !(missing.is_empty() && extra.is_empty()) {
-            let order = rules.ordered && self.has_the_rows_of(given, limit)?;
-            return Ok(RowVerdict::Different(format!(
-                "{}{}\n{}",
-                if order {
-                    "the rows have another order\n"
-                } else {
-                    ""
-                },
-                Rows { what: "missing", rows: missing },
-                Rows { what: "extra", rows: extra }
-            )));
-        }
-        Ok(if unsure {
-            RowVerdict::NotDecided(
-                "with REDUCED, how often each row with a blank node may be \
-                 there depends on the way that the nodes are matched"
-                    .to_owned(),
-            )
-        } else {
-            RowVerdict::Same { other_spelling: false }
-        })
+        let order = rules.ordered && self.has_the_rows_of(given, limit);
+        let rows = |what, list| Rows { what, list, columns: self.columns() };
+        RowVerdict::Different(format!(
+            "{}{}\n{}",
+            if order {
+                "the rows have another order\n"
+            } else {
+                ""
+            },
+            rows("missing", missing),
+            rows("extra", extra)
+        ))
     }
 
-    /// Whether both are the same without a look at the order.
-    fn has_the_rows_of(
-        &self,
-        given: &Self,
-        limit: ComparisonLimit,
-    ) -> Result<bool, ComparisonError> {
-        let rules = RowRules::default();
-        let verdict = self.compare_rows(given, &rules, limit)?;
-        Ok(matches!(verdict, RowVerdict::Same { .. }))
+    /// Whether both are the same without a look at the order. This is only for
+    /// a message, so not to know it is no error.
+    fn has_the_rows_of(&self, given: &Self, limit: ComparisonLimit) -> bool {
+        let verdict = self.compare_rows(given, &RowRules::default(), limit);
+        matches!(verdict, RowVerdict::Same { .. })
     }
 }
 
-fn not_decided(error: ComparisonError) -> RowVerdict {
-    RowVerdict::NotDecided(error.to_string())
+/// Rows, and how often each is meant.
+pub(super) type RowCounts<'r> = Vec<(&'r Row, usize)>;
+
+impl<'r> Counted<'r> {
+    /// The rows with a blank node that are missing and those that are extra,
+    /// or why nobody can say it.
+    fn compare_blank(
+        &self,
+        given: &Self,
+        reduced: bool,
+        limit: ComparisonLimit,
+    ) -> Result<[RowCounts<'r>; 2], RowVerdict> {
+        let compare = |times: bool| -> Result<_, ComparisonError> {
+            let sets = [self.facts(times, limit)?, given.facts(times, limit)?];
+            Ok((sets[0].compare(&sets[1])?, sets))
+        };
+        let named = |comparison: &Comparison| {
+            match comparison {
+                Comparison::Same => [Vec::new(), Vec::new()],
+                Comparison::Different { missing, extra } => {
+                    [self.rows_of(missing), given.rows_of(extra)]
+                },
+            }
+        };
+        if !reduced {
+            return Ok(named(&compare(true)?.0));
+        }
+        // The same numbers are right too. If that takes too long, the rest does
+        // so as well, or finds a difference.
+        if matches!(compare(true), Ok((Comparison::Same, _))) {
+            return Ok([Vec::new(), Vec::new()]);
+        }
+        match compare(false)? {
+            (Comparison::Same, sets) => {
+                let extra = self.too_often(given, &sets)?;
+                Ok([Vec::new(), extra])
+            },
+            (different, _) => Ok(named(&different)),
+        }
+    }
+
+    /// With REDUCED: the given rows that are there too often. Both have the
+    /// same different rows.
+    ///
+    /// Only rows of one colour can correspond. If their numbers fit in every
+    /// way to pair them, they are right; if they fit in none, wrong. When no
+    /// other row has a blank node of these rows, every way is possible.
+    fn too_often(
+        &self,
+        given: &Self,
+        [wanted, found]: &[FactSet; 2],
+    ) -> Result<RowCounts<'r>, RowVerdict> {
+        let [wanted, found] = wanted.colours(found)?;
+        let [wanted, found] = [self.classes(&wanted), given.classes(&found)];
+        let mut extra = Vec::new();
+        let mut unsure = false;
+        for (colour, class) in &found {
+            let Some(right) = wanted.get(colour) else {
+                continue;
+            };
+            let fits =
+                class.rows.iter().zip(&right.rows).all(|(a, b)| a.1 <= b.1);
+            let most = class.rows.first().map_or(0, |(_, times)| *times);
+            let least = right.rows.last().map_or(0, |(_, times)| *times);
+            if !fits {
+                extra.extend_from_slice(&class.rows);
+            } else if most > least && !(class.alone && right.alone) {
+                unsure = true;
+            }
+        }
+        if extra.is_empty() && unsure {
+            return Err(RowVerdict::NotDecided(
+                "with REDUCED, how often each row with a blank node may be \
+                 there depends on the way that the nodes are matched"
+                    .to_owned(),
+            ));
+        }
+        Ok(extra)
+    }
 }

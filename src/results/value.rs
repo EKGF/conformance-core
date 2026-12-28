@@ -6,10 +6,10 @@
 //! are not.
 
 use {
-    super::duration::Duration,
+    super::{duration::Duration, moment::Moment, tsv_term::short_form},
     crate::{
         index::IriText,
-        rdf::{Literal, LiteralKind, Term},
+        rdf::{Literal, LiteralKind, Term, TripleTerm},
     },
 };
 
@@ -30,20 +30,68 @@ const INTEGERS: [&str; 13] = [
     "unsignedByte",
 ];
 
-/// The term, with a literal in the one spelling of its value. A text that is no
-/// value of its datatype stays as it is.
-pub(super) fn one_spelling(term: &Term) -> Term {
-    let Term::Literal(literal) = term else {
-        return term.clone();
-    };
-    let LiteralKind::Typed(datatype) = literal.kind() else {
-        return term.clone();
-    };
-    let text = literal.lexical().trim_matches([' ', '\t', '\n', '\r']);
-    spelled(datatype, text).map_or_else(
-        || term.clone(),
-        |text| Literal::made(text, datatype.clone()).into(),
-    )
+/// Whether a literal still says what its datatype is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Datatypes {
+    #[default]
+    Known,
+    /// In CSV every value is only a text. Then the text shows whether it can be
+    /// a number, a boolean, a date or a time, in the way that Turtle and XML
+    /// Schema write them.
+    Lost,
+}
+
+impl Datatypes {
+    /// The term, with each literal in the one spelling of its value, also
+    /// inside a triple. A text that is no value of its datatype stays as it
+    /// is.
+    pub(super) fn one_spelling(self, term: &Term) -> Term {
+        let changed = match term {
+            Term::Literal(literal) => self.literal(literal),
+            Term::Triple(triple) => {
+                TripleTerm::new(
+                    self.one_spelling(triple.subject()),
+                    self.one_spelling(triple.predicate()),
+                    self.one_spelling(triple.object()),
+                )
+                .ok()
+                .map(Term::from)
+            },
+            Term::Iri(_) | Term::Blank(_) => None,
+        };
+        changed.unwrap_or_else(|| term.clone())
+    }
+
+    fn literal(self, literal: &Literal) -> Option<Term> {
+        let text = literal.lexical();
+        let (datatype, text) = match (literal.kind(), self) {
+            (LiteralKind::Typed(datatype), _) => {
+                (
+                    datatype.clone(),
+                    text.trim_matches([' ', '\t', '\n', '\r']),
+                )
+            },
+            (LiteralKind::String, Self::Lost) => {
+                (
+                    IriText::constant(&format!("{XSD}{}", seems(text)?)),
+                    text,
+                )
+            },
+            _ => return None,
+        };
+        let text = spelled(&datatype, text)?;
+        Some(Literal::made(text, datatype).into())
+    }
+}
+
+/// The datatype that a text seems to have.
+fn seems(text: &str) -> Option<&'static str> {
+    short_form(text).or_else(|| {
+        ["dateTime", "date", "time"]
+            .into_iter()
+            .find(|datatype| Moment::read(datatype, text).is_some())
+            .or_else(|| Duration::read(text).map(|_| "duration"))
+    })
 }
 
 fn spelled(datatype: &IriText, text: &str) -> Option<String> {
@@ -70,7 +118,9 @@ fn spelled(datatype: &IriText, text: &str) -> Option<String> {
         "duration" | "dayTimeDuration" | "yearMonthDuration" => {
             Duration::read(text).map(|duration| duration.to_string())
         },
-        "dateTime" | "dateTimeStamp" | "date" | "time" => Some(time(text)),
+        "dateTime" | "dateTimeStamp" | "date" | "time" => {
+            Moment::read(name, text).map(|moment| moment.to_string())
+        },
         name if INTEGERS.contains(&name) => {
             (!text.contains('.')).then(|| decimal(text)).flatten()
         },
@@ -116,26 +166,4 @@ fn float(text: &str, read: impl Fn(&str) -> Option<String>) -> Option<String> {
             good.then(|| read(text)).flatten()
         },
     }
-}
-
-/// A moment without zeros at the end of its seconds, and with `Z` for the time
-/// zone zero.
-fn time(text: &str) -> String {
-    let (moment, zone) = ["Z", "+00:00", "-00:00"]
-        .iter()
-        .find_map(|zone| Some((text.strip_suffix(zone)?, "Z")))
-        .or_else(|| {
-            let at = text.len().checked_sub(6)?;
-            let zone = text.get(at..)?;
-            let is_zone =
-                zone.starts_with(['+', '-']) && zone.as_bytes()[3] == b':';
-            is_zone.then(|| text.split_at(at))
-        })
-        .unwrap_or((text, ""));
-    let moment = if moment.contains('.') {
-        moment.trim_end_matches('0').trim_end_matches('.')
-    } else {
-        moment
-    };
-    format!("{moment}{zone}")
 }

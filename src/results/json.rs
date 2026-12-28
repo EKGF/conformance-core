@@ -1,29 +1,32 @@
 //! The JSON format of results, with the triples and directions of 1.2.
+//!
+//! The head may come after the rows, and a row needs its names. So the text is
+//! read twice: first the head, then the rows, one after the other.
 
 use {
-    super::{
-        FormatError,
-        QueryResult,
-        result_set::{ResultSet, blank},
-    },
-    crate::{
-        index::IriText,
-        rdf::{ComparisonLimit, Direction, Literal, Term, TripleTerm},
-    },
+    super::{FormatError, QueryResult, json_term::Node, result_set::ResultSet},
+    crate::rdf::{ComparisonError, ComparisonLimit},
     serde::{
         Deserialize,
         Deserializer,
-        de::{MapAccess, Visitor},
+        de::{
+            DeserializeSeed,
+            Error,
+            IgnoredAny,
+            MapAccess,
+            SeqAccess,
+            Visitor,
+        },
     },
     std::fmt,
 };
 
-/// The whole file. The standard doesn't forbid other members, so they are
-/// skipped.
+/// The whole file, without the rows. The standard doesn't forbid other members,
+/// so they are skipped.
 #[derive(Deserialize)]
 struct File {
     head:    Head,
-    results: Option<Results>,
+    results: Option<IgnoredAny>,
     boolean: Option<bool>,
 }
 
@@ -32,178 +35,174 @@ struct Head {
     vars: Option<Vec<String>>,
 }
 
-#[derive(Deserialize)]
-struct Results {
-    bindings: Vec<Members<Node>>,
-}
-
-/// The members of an object in their order. A name that is there twice stays
-/// there twice, so that the mistake is seen.
-struct Members<T>(Vec<(String, T)>);
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Members<T> {
-    fn deserialize<D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Self, D::Error> {
-        struct All<T>(std::marker::PhantomData<T>);
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for All<T> {
-            type Value = Members<T>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an object")
-            }
-
-            fn visit_map<A: MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<Self::Value, A::Error> {
-                let mut members = Vec::new();
-                while let Some(member) = map.next_entry()? {
-                    members.push(member);
-                }
-                Ok(Members(members))
-            }
-        }
-        deserializer.deserialize_map(All(std::marker::PhantomData))
-    }
-}
-
-/// A term.
-#[derive(Deserialize)]
-struct Node {
-    #[serde(rename = "type")]
-    kind:      String,
-    value:     Value,
-    datatype:  Option<String>,
-    #[serde(rename = "xml:lang")]
-    language:  Option<String>,
-    #[serde(rename = "its:dir")]
-    direction: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Value {
-    Text(String),
-    Triple(Box<Triple>),
-}
-
-#[derive(Deserialize)]
-struct Triple {
-    subject:   Node,
-    predicate: Node,
-    object:    Node,
-}
-
 pub(super) fn read(
     text: &str,
     limit: ComparisonLimit,
 ) -> Result<QueryResult, FormatError> {
-    let file: File = serde_json::from_str(text)
-        .map_err(|error| FormatError::Wrong(error.to_string()))?;
-    let (rows, columns) = match (file.boolean, file.results, file.head.vars) {
-        (Some(answer), None, None) => return Ok(QueryResult::Boolean(answer)),
-        (None, Some(results), Some(columns)) => (results.bindings, columns),
+    let wrong =
+        |error: serde_json::Error| FormatError::Wrong(error.to_string());
+    let file: File = serde_json::from_str(text).map_err(wrong)?;
+    let columns = match (file.boolean, file.results, file.head.vars) {
+        (Some(answer), None, names)
+            if names.as_ref().is_none_or(Vec::is_empty) =>
+        {
+            return Ok(QueryResult::Boolean(answer));
+        },
+        (None, Some(_), Some(columns)) => columns,
         _ => {
             return Err(FormatError::wrong(
                 "it needs head.vars and results, or boolean without them",
             ));
         },
     };
-    let mut result = ResultSet::new(columns, limit)?;
-    for Members(row) in rows {
-        let cells: Result<Vec<_>, _> = row
-            .into_iter()
-            .map(|(name, node)| Ok::<_, FormatError>((name, node.term()?)))
-            .collect();
-        result.add(cells?, None)?;
+    let mut rows = Rows {
+        result:   ResultSet::new(columns, limit)?,
+        too_many: None,
+    };
+    let mut reader = serde_json::Deserializer::from_str(text);
+    let read = Inside {
+        member: "results",
+        level:  Level::File,
+        rows:   &mut rows,
     }
-    Ok(QueryResult::Rows(result))
+    .deserialize(&mut reader);
+    match (rows.too_many, read) {
+        (Some(limit), _) => Err(limit.into()),
+        (None, Err(error)) => Err(wrong(error)),
+        (None, Ok(())) => Ok(QueryResult::Rows(rows.result)),
+    }
 }
 
-impl Node {
-    fn term(self) -> Result<Term, FormatError> {
-        let plain = self.datatype.is_none() &&
-            self.language.is_none() &&
-            self.direction.is_none();
-        match (self.kind.as_str(), self.value) {
-            ("uri", Value::Text(text)) if plain => iri(text).map(Term::Iri),
-            ("bnode", Value::Text(text)) if plain => Ok(blank(&text)),
-            ("literal", Value::Text(text)) => {
-                literal(
-                    text,
-                    self.datatype,
-                    self.language,
-                    self.direction.as_deref(),
-                )
-            },
-            ("triple", Value::Triple(triple)) if plain => {
-                TripleTerm::new(
-                    triple.subject.term()?,
-                    triple.predicate.term()?,
-                    triple.object.term()?,
-                )
-                .map(Term::from)
-                .map_err(|error| FormatError::Wrong(error.to_string()))
-            },
-            (kind, _) => {
-                Err(FormatError::Wrong(format!(
-                    "a term of the type {kind:?} is not right"
-                )))
-            },
+/// The rows so far.
+struct Rows {
+    result:   ResultSet,
+    /// An error of the reader has only a text, so a limit is kept here.
+    too_many: Option<ComparisonError>,
+}
+
+/// What is inside the member that is looked for.
+#[derive(Clone, Copy)]
+enum Level {
+    File,
+    Results,
+}
+
+/// Goes into one member of an object and skips the others.
+struct Inside<'r> {
+    member: &'static str,
+    level:  Level,
+    rows:   &'r mut Rows,
+}
+
+impl<'de> DeserializeSeed<'de> for Inside<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<(), D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Inside<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "an object with {:?}", self.member)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        let mut found = false;
+        while let Some(name) = map.next_key::<String>()? {
+            if name != self.member {
+                map.next_value::<IgnoredAny>()?;
+                continue;
+            }
+            if std::mem::replace(&mut found, true) {
+                return Err(A::Error::duplicate_field(self.member));
+            }
+            match self.level {
+                Level::File => {
+                    map.next_value_seed(Inside {
+                        member: "bindings",
+                        level:  Level::Results,
+                        rows:   self.rows,
+                    })?;
+                },
+                Level::Results => map.next_value_seed(Bindings(self.rows))?,
+            }
+        }
+        if found {
+            Ok(())
+        } else {
+            Err(A::Error::missing_field(self.member))
         }
     }
 }
 
-pub(super) fn iri(text: String) -> Result<IriText, FormatError> {
-    IriText::new(text).map_err(|error| FormatError::Wrong(error.to_string()))
+struct Bindings<'r>(&'r mut Rows);
+
+impl<'de> DeserializeSeed<'de> for Bindings<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<(), D::Error> {
+        deserializer.deserialize_seq(self)
+    }
 }
 
-/// A literal, out of what JSON and XML say about it.
-pub(super) fn literal(
-    text: String,
-    datatype: Option<String>,
-    language: Option<String>,
-    direction: Option<&str>,
-) -> Result<Term, FormatError> {
-    const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-    let wrong = |what: String| Err(FormatError::Wrong(what));
-    let direction = match direction {
-        None => None,
-        Some("ltr") => Some(Direction::LeftToRight),
-        Some("rtl") => Some(Direction::RightToLeft),
-        Some(other) => return wrong(format!("{other:?} is no direction")),
-    };
-    let Some(language) = language else {
-        if direction.is_some() {
-            return wrong("a direction needs a language".to_owned());
+impl<'de> Visitor<'de> for Bindings<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the rows")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut rows: A) -> Result<(), A::Error> {
+        while rows.next_element_seed(NextRow(self.0))?.is_some() {}
+        Ok(())
+    }
+}
+
+struct NextRow<'r>(&'r mut Rows);
+
+impl<'de> DeserializeSeed<'de> for NextRow<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(
+        self,
+        deserializer: D,
+    ) -> Result<(), D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for NextRow<'_> {
+    type Value = ();
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a row")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        let Rows { result, too_many } = self.0;
+        let mut cells = Vec::new();
+        while let Some((name, node)) = map.next_entry::<String, Node>()? {
+            let column = result.column(&name).map_err(A::Error::custom)?;
+            cells.push((column, node.term().map_err(A::Error::custom)?));
+            if cells.len() > result.columns().len() {
+                // One is there twice, which stops it when the row is added.
+                break;
+            }
         }
-        return match datatype {
-            None => Ok(Literal::string(text).into()),
-            Some(datatype) => {
-                Literal::typed(text, iri(datatype)?)
-                    .map(Term::from)
-                    .map_err(|error| FormatError::Wrong(error.to_string()))
-            },
-        };
-    };
-    // The datatype says nothing new here, but it isn't wrong.
-    let of_language = if direction.is_some() {
-        "dirLangString"
-    } else {
-        "langString"
-    };
-    if let Some(datatype) = datatype &&
-        datatype.strip_prefix(RDF) != Some(of_language)
-    {
-        return wrong(format!("a text in a language is no <{datatype}>"));
+        result.add_row(cells, None).map_err(|error| {
+            if let FormatError::Limit(limit) = error {
+                *too_many = Some(limit);
+            }
+            A::Error::custom(error)
+        })
     }
-    let tag = language.parse().map_err(|error: crate::ValueError| {
-        FormatError::Wrong(error.to_string())
-    })?;
-    Ok(match direction {
-        None => Literal::in_language(text, tag),
-        Some(direction) => Literal::with_direction(text, tag, direction),
-    }
-    .into())
 }

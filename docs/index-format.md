@@ -137,7 +137,7 @@ The kinds from `query` on are made for SPARQL. A wrong query that must not be re
 - `form` is `solutions`, `boolean` or `graph`: rows, yes or no, or the graph of `CONSTRUCT`.
 - `ordered` says whether the order of the rows counts. It never counts for columns. `reduced` is for `SELECT REDUCED`: a row may be there less often, but at
   least once. Not both can be true.
-- `calculated` is a list of the columns whose values come from a calculation, without `?`. There a value may have another spelling, such as `2.0` for `2.00`.
+- `calculated` is a list of the columns whose values come from a calculation, without `?`. There a value may have another spelling, such as `2.0` for `2.00`, also inside a triple term.
 - `result` of an update is the whole dataset after it, as a list like `dataset`. A graph without facts doesn't count.
 - `result` of the other kinds names a document. A graph is N-Quads or N-Triples. Rows, or yes or no, are facts in the
   [words of the W3C's tests](http://www.w3.org/2001/sw/DataAccess/tests/result-set#): one `rs:ResultSet` with `rs:resultVariable` for each column, and

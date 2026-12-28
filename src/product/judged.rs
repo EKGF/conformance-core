@@ -37,6 +37,18 @@ pub(crate) struct Judged {
     pub(crate) spelled:   bool,
 }
 
+impl Judged {
+    /// The answer when a product says that its result is a contradiction, where
+    /// the question has no place for that.
+    pub(super) fn no_contradiction() -> Self {
+        Answer::error(
+            ProductErrorKind::Protocol,
+            "\"contradiction\" must be false for this question",
+        )
+        .into()
+    }
+}
+
 impl From<Answer> for Judged {
     fn from(answer: Answer) -> Self {
         Self {
@@ -88,6 +100,9 @@ impl FactSink {
             (Sent::Facts { contradiction }, _) => contradiction,
         };
         match self.task {
+            Task::Derivation if contradiction => {
+                return Judged::no_contradiction();
+            },
             // From a contradiction follows everything.
             Task::Entailment if contradiction => return plain(Answer::Proved),
             Task::Consistency if contradiction => {

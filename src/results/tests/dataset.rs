@@ -3,7 +3,7 @@
 use {
     super::LIMIT,
     crate::{
-        rdf::{Comparison, FactReader, FactSet, FactSyntax},
+        rdf::{Comparison, ComparisonLimit, FactReader, FactSet, FactSyntax},
         results::ExpectedDataset,
     },
 };
@@ -51,6 +51,34 @@ async fn each_graph_must_be_there() {
     assert!(is_right(&[(Some("urn:g"), "")], "").await);
 }
 
+/// A search that takes too long in one graph hides nothing in the others.
+#[tokio::test]
+async fn a_certain_difference_in_one_graph_is_found() {
+    let ring: String = (0..40).fold(String::new(), |all, n| {
+        all + &format!("_:n{n} <urn:p> _:n{} .\n", (n + 1) % 40)
+    });
+    let few = ComparisonLimit { steps: 50, ..LIMIT };
+    let mut dataset = ExpectedDataset::new(few);
+    dataset.add(None, facts(&ring).await).unwrap();
+    let graph = "urn:g".parse().unwrap();
+    dataset.add(Some(&graph), facts(ONE).await).unwrap();
+    let right = ring.clone() + "_:y <urn:p> <urn:o> <urn:g> .\n";
+    assert!(dataset.compare(facts(&right).await).is_err());
+    for wrong in [
+        ring.clone(),
+        ring.clone() + "_:y <urn:p> <urn:q> <urn:g> .\n",
+        right.clone() + "<urn:s> <urn:p> <urn:o> .\n",
+        right.clone() + "<urn:s> <urn:p> <urn:o> <urn:h> .\n",
+        right.clone() + "<urn:s> <urn:p> <urn:o> _:h .\n",
+    ] {
+        let given = dataset.compare(facts(&wrong).await).unwrap();
+        assert!(
+            matches!(given, Comparison::Different { .. }),
+            "{given:?}"
+        );
+    }
+}
+
 /// One document with two graphs says it, and then it counts.
 #[tokio::test]
 async fn one_document_has_one_mapping() {
@@ -71,4 +99,16 @@ async fn two_documents_for_one_graph_are_merged() {
         |name: &str, p: &str| format!("_:{name} <urn:{p}> <urn:o> <urn:g> .\n");
     assert!(is_right(&expected, &(node("x", "p") + &node("y", "q"))).await);
     assert!(!is_right(&expected, &(node("x", "p") + &node("x", "q"))).await);
+}
+
+/// A graph whose name is a blank node has no name that says anything, but it is
+/// not the default graph and nobody forgets it.
+#[tokio::test]
+async fn a_graph_with_a_blank_name_counts() {
+    let default = "<urn:s> <urn:p> <urn:o> .\n";
+    let blank = "<urn:s> <urn:p> <urn:o> _:g .\n";
+    assert!(is_right(&[(None, blank)], &blank.replace("_:g", "_:h")).await);
+    assert!(!is_right(&[(None, blank)], default).await);
+    assert!(!is_right(&[(None, default)], blank).await);
+    assert!(!is_right(&[(None, default)], &format!("{default}{blank}")).await);
 }

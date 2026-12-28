@@ -3,6 +3,7 @@
 It shows how rows, yes or no, a graph, a dataset and a file with a result are given back. It knows no SPARQL: it looks for a word
 in the query. It is written with the standard library only, and `docs/process-protocol.md` has the rules.
 
+With the argument `tell` it gives the services and the features of a question back as a reason, instead of an answer.
 With the argument `without-order` it gives the rows of the ordered query the wrong way round.
 """
 import json
@@ -48,6 +49,9 @@ def rows(columns, solutions):
 
 
 def querying(request):
+    if "tell" in sys.argv:
+        services = [[s["endpoint"], [[g["graph"], text(g["document"])] for g in s["dataset"]]] for s in request["services"]]
+        return {"answer": "unsupported", "reason": json.dumps([services, request["requires"]])}, None
     query, people = text(request["query"]), graph(request, None)
     # Blank nodes of two documents are never the same.
     friends = {s: "_:friend-" + o[2:] for s, _, o in graph(request, "urn:example:friends")}

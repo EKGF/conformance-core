@@ -7,6 +7,7 @@
 
 mod columns;
 mod compare;
+mod counted;
 mod csv;
 mod dataset;
 mod describe;
@@ -16,7 +17,10 @@ mod expectation;
 mod facts;
 mod format;
 mod json;
+mod json_term;
 mod markup;
+mod markup_text;
+mod moment;
 mod result_set;
 mod tsv;
 mod tsv_term;
@@ -34,4 +38,5 @@ pub(crate) use {
     facts::{head_facts, row_facts},
     format::ResultFormat,
     result_set::QueryResult,
+    value::Datatypes,
 };

@@ -81,11 +81,8 @@ impl Rewriter<'_> {
 
     /// A number or a boolean without quotes.
     fn short(&mut self) -> Result<(), FormatError> {
-        let end = [self.rest.find(' '), self.rest.find(")>>")]
-            .into_iter()
-            .flatten()
-            .min()
-            .unwrap_or(self.rest.len());
+        // No short form has a ')', so nothing behind it has to be looked at.
+        let end = self.rest.find([' ', ')']).unwrap_or(self.rest.len());
         let (word, rest) = self.rest.split_at(end);
         let Some(datatype) = short_form(word) else {
             return Err(FormatError::Wrong(format!("{word:?} is no term")));
@@ -99,7 +96,7 @@ impl Rewriter<'_> {
 }
 
 /// The datatype of a short form in Turtle.
-fn short_form(word: &str) -> Option<&'static str> {
+pub(super) fn short_form(word: &str) -> Option<&'static str> {
     if matches!(word, "true" | "false") {
         return Some("boolean");
     }

@@ -164,7 +164,8 @@ impl Written for ResultSet {
             let cells: Vec<_> = row
                 .cells
                 .iter()
-                .map(|(name, term)| {
+                .map(|(column, term)| {
+                    let name = &self.columns()[*column];
                     format!("{}: {}", quoted(name), term.json())
                 })
                 .collect();
@@ -189,8 +190,8 @@ impl Written for ResultSet {
         out.push_str("</head><results>");
         for row in self.rows() {
             out.push_str("<result>");
-            for (name, term) in &row.cells {
-                let term = term.xml();
+            for (column, term) in &row.cells {
+                let (name, term) = (&self.columns()[*column], term.xml());
                 write!(out, "<binding name=\"{name}\">{term}</binding>")
                     .unwrap();
             }
@@ -207,11 +208,10 @@ impl Written for ResultSet {
             .collect();
         let mut out = names.join("\t") + "\n";
         for row in self.rows() {
-            let cells: Vec<_> = self
-                .columns()
-                .iter()
-                .map(|name| {
-                    row.cells.get(name).map_or_else(String::new, Term::tsv)
+            let cells: Vec<_> = (0..self.columns().len())
+                .map(|column| {
+                    let cell = row.cells.iter().find(|(at, _)| *at == column);
+                    cell.map_or_else(String::new, |(_, term)| term.tsv())
                 })
                 .collect();
             out += &(cells.join("\t") + "\n");
@@ -361,11 +361,12 @@ fn the_judge_agrees_with_a_search_that_tries_everything() {
             for (place, row) in (1..).zip(rows) {
                 let mut cells = row.cells.clone();
                 if numbers.below(8) == 0 {
-                    cells.insert("v0".to_owned(), numbers.term(1));
+                    cells.retain(|(column, _)| *column != 0);
+                    cells.push((0, numbers.term(1)));
                 }
                 let cells =
                     cells.into_iter().map(|(n, t)| (n, t.relabel(&label)));
-                copy.add(cells, Some(place)).unwrap();
+                copy.add_row(cells.collect(), Some(place)).unwrap();
             }
             copy
         };

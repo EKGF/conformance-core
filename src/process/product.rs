@@ -197,7 +197,10 @@ impl ProcessProduct {
             Err(SinkError::Read(error)) => {
                 Err(ProcessError::Facts(error.to_string()))
             },
-            Err(SinkError::Before(why)) => Err(ProcessError::Facts(why)),
+            // The process sends a file, so its columns are never sent apart.
+            Err(SinkError::Before(why) | SinkError::Columns(why)) => {
+                Err(ProcessError::Facts(why))
+            },
             // The sink remembers that it was full, and the runner says so.
             Err(SinkError::Limit(_)) | Ok(()) => Ok(()),
         }

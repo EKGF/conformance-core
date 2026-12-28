@@ -163,8 +163,9 @@ _:r a rs:ResultSet ; rs:resultVariable "x" , "y" ;
                 [ rs:index 2 ; rs:binding [ rs:variable "x" ; rs:value _:b ] ] .
 ```
 
-There is one `rs:resultVariable` for each column, also for one that never has a value. Every row has its number as `rs:index`, from 1 on. A
-variable without a value has no `rs:binding`. A blank node of the data has the same label in all rows. The file is in N-Triples, so write the short forms
+There is one `rs:resultVariable` for each column, also for one that never has a value. A name can't be there twice. Every row has its number as `rs:index`, from 1 on. A
+variable without a value has no `rs:binding`. A blank node of the data has the same label in all rows. There is one
+`rs:ResultSet`, and every fact in the file belongs to it, to one of its rows or to one binding. With any other fact the answer can't be judged. The file is in N-Triples, so write the short forms
 of the example in full. A complete worker for these tasks, without any package, is in
 `tests/worker/statement_worker.py`. In Python, [the package](python.md#query-and-update-datasets-of-rdflib) writes all this for you.
 
@@ -204,7 +205,7 @@ One line for each question, with the same `id`:
 | `accepted`, `refused` | The document is right, or is wrong. | |
 | `same`, `different` | | `reason` for `different` |
 | `member`, `not-member` | Each document is in the profile, or at least one is not. | |
-| `facts` | The facts are in the file; the runner finds the answer in them. | `contradiction`: true or false |
+| `facts` | The facts are in the file; the runner finds the answer in them. | `contradiction`: true or false. It must be false for `derivation`, `querying` and `updating` |
 | `report` | The report is in the file. | |
 | `nodes` | The nodes are in the file. | |
 | `solutions` | The rows are in the file. | |

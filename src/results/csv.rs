@@ -22,6 +22,10 @@ pub(super) fn read(
     // `SELECT *` without a variable gives an empty line.
     let head = if head == [""] { Vec::new() } else { head };
     let mut result = ResultSet::new(head.clone(), limit)?;
+    let columns = head
+        .iter()
+        .map(|name| result.column(name))
+        .collect::<Result<Vec<_>, _>>()?;
     loop {
         let line = records.line;
         let Some(mut record) = records.next()? else {
@@ -40,11 +44,9 @@ pub(super) fn read(
             .at_line(line));
         }
         // An empty field can be an empty text or no value: nobody can tell.
-        let cells = head.iter().cloned();
-        result.add(
-            cells.zip(record.iter().map(|field| value(field))),
-            None,
-        )?;
+        let cells = columns.iter().copied();
+        let values = record.iter().map(|field| value(field));
+        result.add_row(cells.zip(values).collect(), None)?;
     }
 }
 
@@ -159,10 +161,13 @@ fn part(rest: &mut &str, depth: usize) -> Option<Term> {
         *rest = after;
         return Some(Literal::string(text).into());
     }
-    let end = [rest.find(' '), rest.find(")>>")]
-        .into_iter()
-        .flatten()
-        .min()?;
+    // No further than the space, so that no text is looked at again and again.
+    let space = rest.find(' ').unwrap_or(rest.len());
+    let end = match rest[..space].find(")>>") {
+        Some(end) => end,
+        None if space < rest.len() => space,
+        None => return None,
+    };
     let (word, after) = rest.split_at(end);
     *rest = after;
     Some(match word.strip_prefix("_:") {

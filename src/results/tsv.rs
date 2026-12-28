@@ -9,6 +9,11 @@ pub(super) fn read(
     text: &str,
     limit: ComparisonLimit,
 ) -> Result<ResultSet, FormatError> {
+    if text.is_empty() {
+        return Err(FormatError::wrong(
+            "it needs a first line with the variables",
+        ));
+    }
     // A line end ends a line, so there is no line after the last one.
     let text = text.strip_suffix('\n').unwrap_or(text);
     let mut lines = text
@@ -28,6 +33,10 @@ pub(super) fn read(
         })
         .collect::<Result<_, _>>()?;
     let mut result = ResultSet::new(columns.clone(), limit)?;
+    let columns = columns
+        .iter()
+        .map(|name| result.column(name))
+        .collect::<Result<Vec<_>, _>>()?;
     for (line, number) in lines.zip(2..) {
         let given: Vec<&str> = if columns.len() == 1 {
             line.split('\t').collect()
@@ -46,9 +55,9 @@ pub(super) fn read(
             .iter()
             .zip(given)
             .filter(|(_, cell)| !cell.is_empty())
-            .map(|(name, cell)| Ok((name.clone(), tsv_term::read(cell)?)))
+            .map(|(column, cell)| Ok((*column, tsv_term::read(cell)?)))
             .collect();
-        result.add(row.map_err(|error| error.at_line(number))?, None)?;
+        result.add_row(row.map_err(|error| error.at_line(number))?, None)?;
     }
     Ok(result)
 }

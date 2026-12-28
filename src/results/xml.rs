@@ -4,11 +4,12 @@ use {
     super::{
         FormatError,
         QueryResult,
-        json::{iri, literal},
-        markup::{Event, Markup, Name},
-        result_set::{ResultSet, blank},
+        json_term::{iri, literal},
+        markup::{Attributes, Event, Markup},
+        result_set::{Column, ResultSet, blank},
     },
     crate::rdf::{ComparisonLimit, Term, TripleTerm},
+    std::borrow::Cow,
 };
 
 const RESULTS: &str = "http://www.w3.org/2005/sparql-results#";
@@ -16,7 +17,6 @@ const XML: &str = "http://www.w3.org/XML/1998/namespace";
 const ITS: &str = "http://www.w3.org/2005/11/its";
 
 type Result<T> = std::result::Result<T, FormatError>;
-type Attributes = Vec<(Name, String)>;
 
 pub(super) fn read(text: &str, limit: ComparisonLimit) -> Result<QueryResult> {
     let mut reader = Reader(Markup::new(text)?);
@@ -24,15 +24,15 @@ pub(super) fn read(text: &str, limit: ComparisonLimit) -> Result<QueryResult> {
     reader.child("head")?;
     let mut columns = Vec::new();
     while let Some((name, attributes)) = reader.element()? {
-        match name.as_str() {
-            "variable" => columns.push(named(&attributes)?),
+        match name {
+            "variable" => columns.push(named(&attributes)?.to_owned()),
             "link" => {},
             other => return Err(unexpected(other)),
         }
         reader.end()?;
     }
     let result = match reader.element()? {
-        Some((name, _)) if name == "boolean" => {
+        Some(("boolean", _)) => {
             if !columns.is_empty() {
                 return Err(FormatError::wrong(
                     "<boolean> can't have variables beside it",
@@ -48,13 +48,14 @@ pub(super) fn read(text: &str, limit: ComparisonLimit) -> Result<QueryResult> {
                 },
             }
         },
-        Some((name, _)) if name == "results" => {
+        Some(("results", _)) => {
             let mut rows = ResultSet::new(columns, limit)?;
             while let Some((name, _)) = reader.element()? {
                 if name != "result" {
-                    return Err(unexpected(&name));
+                    return Err(unexpected(name));
                 }
-                rows.add(reader.row()?, None)?;
+                let row = reader.row(&rows)?;
+                rows.add_row(row, None)?;
             }
             QueryResult::Rows(rows)
         },
@@ -76,32 +77,32 @@ fn unexpected(name: &str) -> FormatError {
 }
 
 /// The value of the attribute `name`.
-fn named(attributes: &Attributes) -> Result<String> {
+fn named<'a>(attributes: &'a Attributes<'_>) -> Result<&'a str> {
     attribute(attributes, "", "name")
         .ok_or_else(|| FormatError::wrong("an attribute \"name\" is missing"))
 }
 
-fn attribute(
-    attributes: &Attributes,
+fn attribute<'a>(
+    attributes: &'a Attributes<'_>,
     space: &str,
     local: &str,
-) -> Option<String> {
+) -> Option<&'a str> {
     let mut all = attributes.iter();
     all.find(|(name, _)| name.is(space, local))
-        .map(|(_, value)| value.clone())
+        .map(|(_, value)| value.as_ref())
 }
 
 struct Reader<'t>(Markup<'t>);
 
-impl Reader<'_> {
+impl<'t> Reader<'t> {
     /// The next element inside this one, or none at its end. Only space may be
     /// between elements.
-    fn element(&mut self) -> Result<Option<(String, Attributes)>> {
+    fn element(&mut self) -> Result<Option<(&'t str, Attributes<'t>)>> {
         loop {
             match self.0.next()? {
                 Some(Event::Text(text)) if text.trim_ascii().is_empty() => {},
                 Some(Event::Start { name, attributes }) => {
-                    return if name.space == RESULTS {
+                    return if name.is_in(RESULTS) {
                         Ok(Some((name.local, attributes)))
                     } else {
                         Err(FormatError::Wrong(format!(
@@ -121,10 +122,10 @@ impl Reader<'_> {
         }
     }
 
-    fn child(&mut self, wanted: &str) -> Result<Attributes> {
+    fn child(&mut self, wanted: &str) -> Result<Attributes<'t>> {
         match self.element()? {
             Some((name, attributes)) if name == wanted => Ok(attributes),
-            Some((name, _)) => Err(unexpected(&name)),
+            Some((name, _)) => Err(unexpected(name)),
             None => {
                 Err(FormatError::Wrong(format!(
                     "a <{wanted}> is missing"
@@ -135,30 +136,35 @@ impl Reader<'_> {
 
     fn end(&mut self) -> Result<()> {
         self.element()?
-            .map_or(Ok(()), |(name, _)| Err(unexpected(&name)))
+            .map_or(Ok(()), |(name, _)| Err(unexpected(name)))
     }
 
     /// The text of an element without elements inside, with its end.
-    fn text(&mut self) -> Result<String> {
-        let mut all = String::new();
+    fn text(&mut self) -> Result<Cow<'t, str>> {
+        let mut all = Cow::Borrowed("");
         loop {
             match self.0.next()? {
-                Some(Event::Text(text)) => all.push_str(&text),
+                Some(Event::Text(text)) => all += text,
                 Some(Event::End) | None => return Ok(all),
                 Some(Event::Start { name, .. }) => {
-                    return Err(unexpected(&name.local));
+                    return Err(unexpected(name.local));
                 },
             }
         }
     }
 
-    fn row(&mut self) -> Result<Vec<(String, Term)>> {
+    fn row(&mut self, rows: &ResultSet) -> Result<Vec<(Column, Term)>> {
         let mut cells = Vec::new();
         while let Some((name, attributes)) = self.element()? {
             if name != "binding" {
-                return Err(unexpected(&name));
+                return Err(unexpected(name));
             }
-            cells.push((named(&attributes)?, self.only_term(0)?));
+            let column = rows.column(named(&attributes)?)?;
+            cells.push((column, self.only_term(0)?));
+            if cells.len() > rows.columns().len() {
+                // One is there twice, which stops it when the row is added.
+                break;
+            }
         }
         Ok(cells)
     }
@@ -168,17 +174,17 @@ impl Reader<'_> {
         let Some((name, attributes)) = self.element()? else {
             return Err(FormatError::wrong("a term is missing"));
         };
-        let term = match name.as_str() {
+        let term = match name {
             "uri" => iri(self.text()?.trim_ascii().to_owned())?.into(),
             "bnode" => blank(self.text()?.trim_ascii()),
             "literal" => {
                 literal(
-                    self.text()?,
+                    self.text()?.into_owned(),
                     attribute(&attributes, "", "datatype"),
                     // An empty tag is how XML says that there is no language.
                     attribute(&attributes, XML, "lang")
                         .filter(|tag| !tag.is_empty()),
-                    attribute(&attributes, ITS, "dir").as_deref(),
+                    attribute(&attributes, ITS, "dir"),
                 )?
             },
             "triple" if depth < TripleTerm::MAX_DEPTH => self.triple(depth)?,

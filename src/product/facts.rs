@@ -21,6 +21,7 @@ use {
         results::{StatementAnswer, head_facts, row_facts},
         suite::{Suite, SuiteError},
     },
+    std::collections::HashSet,
     tokio::io::AsyncRead,
 };
 
@@ -36,6 +37,8 @@ pub struct FactSink {
     /// The nodes that came through [`FactSink::send_node`], or the rows that
     /// came through [`FactSink::send_row`].
     nodes:            usize,
+    /// The columns of a result are known.
+    has_columns:      bool,
 }
 
 #[derive(Debug)]
@@ -91,12 +94,25 @@ pub enum SinkError {
     /// The source of a file with a result gives an error.
     #[error("the result can't be read: {0}")]
     Source(#[from] std::io::Error),
+    /// The columns of a result are wrong.
+    #[error("the columns are wrong: {0}")]
+    Columns(String),
     /// There was an error before this one, so the answer is lost.
     #[error("{0}")]
     Before(String),
 }
 
 impl FactSink {
+    const fn new(task: Task, look: Look) -> Self {
+        Self {
+            task,
+            look,
+            fault: None,
+            nodes: 0,
+            has_columns: false,
+        }
+    }
+
     /// The sink for a check. It reads the expected facts, if the suite has
     /// them.
     pub(super) async fn for_check(
@@ -110,13 +126,13 @@ impl FactSink {
             StatementLook::new(suite, case, &check.question, limit).await?
         {
             let look = Look::Statement(Box::new(look));
-            return Ok(Self { task, look, fault: None, nodes: 0 });
+            return Ok(Self::new(task, look));
         }
         if let Some(kind) = Self::result_kind(&check.question) {
             let look = Look::Result(Box::new(
                 Self::result(suite, case, check, kind, limit).await?,
             ));
-            return Ok(Self { task, look, fault: None, nodes: 0 });
+            return Ok(Self::new(task, look));
         }
         let expected = match &check.question {
             CheckQuestion::Entails { goal, .. } |
@@ -137,7 +153,7 @@ impl FactSink {
                 }
             },
         };
-        Ok(Self { task, look, fault: None, nodes: 0 })
+        Ok(Self::new(task, look))
     }
 
     /// What a product sends for the kinds whose result belongs to its input.
@@ -274,11 +290,26 @@ impl FactSink {
     /// also for columns that never have a value.
     ///
     /// # Errors
-    /// When there are too many.
+    /// When there are too many, when a name is there twice, or when it was
+    /// called before.
     pub async fn send_columns(
         &mut self,
         columns: impl IntoIterator<Item = impl Into<String>>,
     ) -> Result<(), SinkError> {
+        self.is_open()?;
+        let columns: Vec<String> =
+            columns.into_iter().map(Into::into).collect();
+        // Equal facts are one fact, so nobody could see this later.
+        let mut names = HashSet::new();
+        let twice = columns.iter().find(|name| !names.insert(name.as_str()));
+        let wrong = if std::mem::replace(&mut self.has_columns, true) {
+            Some("they were sent before".to_owned())
+        } else {
+            twice.map(|name| format!("{name:?} is there twice"))
+        };
+        if let Some(why) = wrong {
+            return Err(self.close(SinkError::Columns(why)));
+        }
         for fact in head_facts(columns) {
             self.send(fact).await?;
         }

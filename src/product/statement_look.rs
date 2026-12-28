@@ -10,6 +10,7 @@ use {
         judge::{Answer, ProductErrorKind, Task},
         rdf::{ComparisonError, ComparisonLimit, Fact},
         results::{
+            Datatypes,
             Expectation,
             ExpectedDataset,
             Finding,
@@ -102,6 +103,14 @@ impl StatementLook {
                 ordered:    answer.ordered,
                 reduced:    answer.reduced,
                 calculated: answer.calculated.clone(),
+                datatypes:  if matches!(
+                    expected,
+                    Expectation::Written(ResultFormat::Csv, _)
+                ) {
+                    Datatypes::Lost
+                } else {
+                    Datatypes::Known
+                },
             }
         });
         if let (Some(why), Some(answer)) = (expected.mistake(&rules), answer) &&
@@ -145,6 +154,9 @@ impl FactSink {
         };
         if !self.task.takes(sent) {
             return internal(format!("{sent} are no answer to this question"));
+        }
+        if sent == (Sent::Facts { contradiction: true }) {
+            return Judged::no_contradiction();
         }
         if let Some(fault) = self.fault {
             return Answer::from(fault).into();

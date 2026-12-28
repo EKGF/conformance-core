@@ -13,7 +13,7 @@ from rdflib.query import Result
 from test_shacl import document
 from test_worker import Lines, request
 
-from conformance_core import ErrorKind, ProductError, Unsupported
+from conformance_core import ErrorKind, ProductError, Solutions, Unsupported
 from conformance_core.sparql import SparqlWorker
 
 A, B = URIRef("a:a"), URIRef("a:b")
@@ -233,3 +233,9 @@ def test_data_that_rdflib_refuses(tmp_path: Path) -> None:
     _, reply, _ = ask(tmp_path, select([]), dataset=[given])
     assert (reply["answer"], reply["error"]) == ("error", "syntax")
     assert rdflib.NORMALIZE_LITERALS
+
+
+def test_a_column_that_is_there_twice_is_an_error() -> None:
+    solutions = Solutions(["x", "y", "x"], [])
+    with pytest.raises(ValueError, match="'x' is there twice"):
+        list(solutions.statements)

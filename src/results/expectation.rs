@@ -64,7 +64,7 @@ impl Expectation {
         };
         let mut calculated = rules.calculated.iter();
         if let Some(name) =
-            calculated.find(|name| !rows.columns().contains(name.as_str()))
+            calculated.find(|name| rows.column(name.as_str()).is_err())
         {
             return Some(format!("the result has no column ?{name}"));
         }
