@@ -65,8 +65,8 @@ that passes CI becomes the next patch release, without a stored key: crates.io t
 that only for a crate that exists, and this crate needs `conformance-profiles`. So an owner does this once, in this order:
 
 1. Release `conformance-profiles`, with the steps in its own `CONTRIBUTING.md`. Wait until crates.io has it.
-2. Here, on `main` and before the first push: remove `.cargo/config.toml`, and run `cargo update --workspace` and
-   `python3 scripts/test_package.py`. `Cargo.lock` now has the source and the checksum of `conformance-profiles`. Commit it.
+2. Here, on `main` and before the first push: remove `.cargo/config.toml`, and run `cargo update --workspace`. `Cargo.lock` now has the source and
+   the checksum of `conformance-profiles`. Commit it. Then run `python3 scripts/test_package.py`, which refuses changes that aren't committed.
 3. Make the repository `EKGF/conformance-core`, push `main`, and set Pages to "GitHub Actions". Make the environments
    `github-pages` and `crates-io`, both only for `main`. The rules of `main` must allow the release workflow to add its signed
    commit with the version. Wait until CI passes on Linux, macOS and Windows. The gate stays closed until then: before
