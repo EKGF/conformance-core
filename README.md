@@ -110,4 +110,6 @@ as always, the table has a note, and the report has the name without an address.
 
 ## Licence
 
-[MIT](https://github.com/EKGF/conformance-core/blob/main/LICENSE)
+- **The code and the data, such as the example suite:** [MIT](https://github.com/EKGF/conformance-core/blob/main/LICENSE).
+- **The texts: this page, `CONTRIBUTING.md` and the pages in `docs/`:** [CC BY-SA 4.0](https://github.com/EKGF/conformance-core/blob/main/LICENSE-CC-BY-SA-4.0.txt). The examples of code in them are MIT too, so
+  you can copy them into your product.

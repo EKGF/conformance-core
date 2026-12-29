@@ -4,7 +4,8 @@ description = "Shared part of the conformance suites for RDF, OWL, SHACL, SPARQL
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99.1"
-license = "MIT"
+# Code and data are MIT (LICENSE), and the texts are CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0.txt). See README.md.
+license = "MIT AND CC-BY-SA-4.0"
 repository = "https://github.com/EKGF/conformance-core"
 homepage = "https://ekgf.org/conformance-core/"
 readme = "README.md"
@@ -19,6 +20,7 @@ include = [
     "/Cargo.toml",
     "/Cargo.lock",
     "/LICENSE",
+    "/LICENSE-CC-BY-SA-4.0.txt",
     "/README.md",
 ]
 # The release gate. It is closed: nothing can be released or published.
