@@ -16,6 +16,7 @@ use {
 
 mod input;
 mod limits;
+mod values;
 
 const SH: &str = "http://www.w3.org/ns/shacl#";
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";

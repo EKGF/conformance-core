@@ -8,6 +8,7 @@ mod parts;
 mod path;
 mod report;
 mod result;
+mod values;
 
 #[cfg(test)]
 mod tests;

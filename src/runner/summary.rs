@@ -184,6 +184,19 @@ impl Summary<'_> {
                  calculated value with another spelling than expected"
             )?;
         }
+        let by_value = records
+            .iter()
+            .filter(|r| r.result.grade() == Some(Grade::Passed))
+            .filter(|r| r.by_value.is_some())
+            .count();
+        if by_value > 0 {
+            writeln!(
+                f,
+                "compared by value: {by_value} of the passed checks compare \
+                 literals by value and datatype, not by text, because the \
+                 standard names no spelling"
+            )?;
+        }
         let undecided = records
             .iter()
             .filter(|r| r.result.grade() == Some(Grade::NotDecided))

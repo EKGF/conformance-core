@@ -17,6 +17,7 @@ fn outcome(result: CheckResult, known: Option<&str>) -> String {
         result,
         unchecked: None,
         other_spelling: false,
+        by_value: None,
         versions: Vec::new(),
         known: known.map(|reason| reason.parse().unwrap()),
         errata: Vec::new(),

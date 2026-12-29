@@ -95,7 +95,7 @@ Every check has `id`, `kind`, the fields of its kind, `profiles` (at least one),
 | `validate-fails` | `data`, `shapes`, `disallowed_severities` | the product says that the shapes can't be used |
 | `derive` | `data`, `rules`, `facts` | the rules give exactly these new facts |
 | `derive-fails` | `data`, `rules` | the product says that the rules can't be used |
-| `evaluate` | `data`, `expression`, `focus`, `scope`, `ordered`, `nodes` | the expression gives exactly these nodes |
+| `evaluate` | `data`, `expression`, `focus`, `scope`, `ordered`, `by_value`, `nodes` | the expression gives exactly these nodes |
 | `evaluate-fails` | `data`, `expression`, `focus`, `scope` | the product says that the expression can't be evaluated |
 | `query` | `query`, `dataset`, `services`, `requires`, `form`, `ordered`, `reduced`, `calculated`, `result` | the query gives this result |
 | `query-fails` | `query`, `dataset`, `services`, `requires` | the product says that the query fails |
@@ -119,6 +119,8 @@ The kinds from `conforms` to `evaluate-fails` are made for SHACL. Their own fiel
   predicates to follow from there. So it can lead to a blank node. Each step has exactly one value. `focus` can be null.
 - `scope` is a list of variables that have a value. Each has a `name`, without `?`, and a pointer as `value`.
 - `ordered` says whether the order of the nodes counts.
+- `by_value` is there only when literals are compared by value and datatype, and not by their text. It says why: the standard names no spelling for
+  a value of this check. A check whose subject is the spelling itself never has it. Without this field the text counts.
 - `report`, `facts` and `nodes` name the document with the expected result, in N-Quads or N-Triples. The result is in the default graph, except new
   facts of a named graph: they are in that graph. If the result has a
   blank node of the input, the document also has the input, in the graphs `urn:conformance:data` and `urn:conformance:shapes`. The second

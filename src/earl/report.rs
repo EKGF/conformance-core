@@ -194,6 +194,7 @@ fn notes(record: &Record) -> Vec<String> {
     );
     notes.extend(record.unchecked_note());
     notes.extend(record.spelling_note());
+    notes.extend(record.by_value_note());
     let versions = record.versions.iter();
     notes.extend(versions.map(|name| {
         format!("read from another version of the document: {name}")

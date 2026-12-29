@@ -97,11 +97,19 @@ impl From<CheckRecord> for Check {
                 r.check(|data, rules| Q::DeriveFails { data, rules })
             },
             CheckRecord::Evaluate(r) => {
-                r.check(|data, expression, focus, scope, ordered, nodes| {
-                    let evaluation =
-                        Evaluation { data, expression, focus, scope };
-                    Q::Evaluate { evaluation, ordered, nodes }
-                })
+                r.check(
+                    |data,
+                     expression,
+                     focus,
+                     scope,
+                     ordered,
+                     by_value,
+                     nodes| {
+                        let evaluation =
+                            Evaluation { data, expression, focus, scope };
+                        Q::Evaluate { evaluation, ordered, by_value, nodes }
+                    },
+                )
             },
             CheckRecord::EvaluateFails(r) => {
                 r.check(|data, expression, focus, scope| {

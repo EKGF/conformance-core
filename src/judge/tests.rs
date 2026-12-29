@@ -223,6 +223,7 @@ fn result_question(kind: CheckKind) -> CheckQuestion {
             CheckQuestion::Evaluate {
                 evaluation,
                 ordered: true,
+                by_value: None,
                 nodes: document(),
             }
         },

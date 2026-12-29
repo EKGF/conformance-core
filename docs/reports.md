@@ -36,6 +36,15 @@ apart. A product without reports can answer only whether the data conforms, and 
 - For rules, the result is exactly the new facts. A fact that was already in the data is one too many.
   The graph counts: a fact in the wrong graph is one too many, and the right one is missing.
 - For a node expression, the result is a list of nodes. The check says whether their order counts. How often a node is there always counts.
+- Nodes are the same when they are the same term: `4` is not `4.0`. A check can say that literals are compared by value and datatype (`by_value` in the
+  [index](index-format.md)), because the standard names no spelling. This is a property of the check, never of a product, and a product isn't told. Then:
+  - Two literals are the same when they have the same datatype and their values are identical in the sense of XML Schema 1.1. So `4` and `4.0` as `xsd:decimal`
+    are the same, but `4` as `xsd:integer` and `4.0` as `xsd:decimal` are not. This is also so inside a triple term.
+  - `NaN` is the same as `NaN`. `0` and `-0` as `xsd:double` differ, and so do two times with another time zone.
+  - A text that is no value of its datatype equals only itself. So does a literal with a datatype that XML Schema doesn't have, and one
+    that is too long to read (1 MiB).
+  - Languages are compared as always.
+  - The table and the report of the run say that the check was compared by value, and why. So nobody takes it for an exact match.
 
 ## Rows
 

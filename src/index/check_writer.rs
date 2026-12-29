@@ -83,9 +83,12 @@ impl CheckQuestion {
                     out.serialize_entry("facts", facts)
                 })
             },
-            Self::Evaluate { evaluation, ordered, nodes } => {
+            Self::Evaluate { evaluation, ordered, by_value, nodes } => {
                 evaluation.write(out)?;
                 out.serialize_entry("ordered", ordered)?;
+                if let Some(why) = by_value {
+                    out.serialize_entry("by_value", why)?;
+                }
                 out.serialize_entry("nodes", nodes)
             },
             Self::EvaluateFails { evaluation } => evaluation.write(out),

@@ -196,6 +196,12 @@ impl<'i> Validator<'i> {
     }
 
     fn check(&self, case: &Case, check: &Check) -> Result<(), Mistake> {
+        if let CheckQuestion::Evaluate { by_value: Some(why), .. } =
+            &check.question &&
+            why.trim().is_empty()
+        {
+            return Err(Mistake::ByValueReason(check.id.clone()));
+        }
         let documents = check.question.documents();
         for name in &documents {
             if Self::exists(case, name)?.part().is_some() ||

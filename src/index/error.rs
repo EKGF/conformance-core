@@ -110,6 +110,9 @@ pub enum Mistake {
         /// The IRI.
         iri:  super::IriText,
     },
+    /// A check compares by value, but doesn't say why.
+    #[error("check {0} must say why it compares by value")]
+    ByValueReason(CheckId),
     /// An import names a document that holds a right answer.
     #[error("case {case} imports {document}, which holds a right answer")]
     ImportOfPart {

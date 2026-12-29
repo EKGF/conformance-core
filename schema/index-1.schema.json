@@ -1526,6 +1526,10 @@
           "description": "The expression gives these nodes.",
           "type": "object",
           "properties": {
+            "by_value": {
+              "description": "Why literals are compared by value and datatype, and not by their text: the standard names no spelling for them. Left out when the text counts, as nearly always.",
+              "type": "string"
+            },
             "corrected": {
               "description": "For a check with errata: the kind that is right, or null when nobody can say.",
               "anyOf": [

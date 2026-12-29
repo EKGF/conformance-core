@@ -7,6 +7,7 @@ use {
         selection::{Selected, Selection},
     },
     crate::{
+        index::CheckQuestion,
         judge::Answer,
         known::Verdict,
         product::{Judged, Product},
@@ -64,6 +65,16 @@ impl Record {
                 }
             },
         };
+        let by_value = match (&check.question, &result) {
+            (
+                CheckQuestion::Evaluate { by_value, .. },
+                CheckResult::Graded {
+                    answer: Answer::ExpectedResult | Answer::OtherResult(_),
+                    ..
+                },
+            ) => by_value.clone(),
+            _ => None,
+        };
         let index = selection.suite.index();
         let errata = check.errata.iter().filter_map(|id| index.erratum(id));
         Self {
@@ -74,6 +85,7 @@ impl Record {
             result,
             unchecked,
             other_spelling,
+            by_value,
             versions: attempt.versions,
             known: selection
                 .known
@@ -98,6 +110,13 @@ impl Record {
         })
     }
 
+    /// How the nodes were compared, if not by their text.
+    pub(crate) fn by_value_note(&self) -> Option<String> {
+        self.by_value.as_ref().map(|why| {
+            format!("compared by value and datatype, not by text: {why}")
+        })
+    }
+
     /// What a person needs to know about a check that failed.
     pub(crate) fn message(&self) -> String {
         let mut lines = Vec::new();
@@ -113,6 +132,7 @@ impl Record {
         }
         lines.extend(self.unchecked_note());
         lines.extend(self.spelling_note());
+        lines.extend(self.by_value_note());
         for version in &self.versions {
             lines.push(format!(
                 "read from another version of the document: {version}"

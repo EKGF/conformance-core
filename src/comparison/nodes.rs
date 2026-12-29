@@ -1,7 +1,7 @@
 //! A list of nodes: the values of `rdf:_1`, `rdf:_2` and so on of one subject.
 
 use {
-    super::ResultError,
+    super::{ResultError, values::Values},
     crate::{
         index::IriText,
         rdf::{BlankLabel, Fact, FactSet, Term},
@@ -50,18 +50,23 @@ fn nodes(facts: &FactSet) -> Result<Vec<&Term>, ResultError> {
 }
 
 /// The nodes as facts that are the same for the same list. When the order
-/// doesn't count, each node still counts as often as it is there.
+/// doesn't count, each node still counts as often as it is there. With
+/// `values`, literals with the same datatype and value are the same.
 pub(super) fn view(
     facts: &FactSet,
     ordered: bool,
+    mut values: Option<&mut Values>,
 ) -> Result<Vec<Fact>, ResultError> {
     let list = nodes(facts)?.into_iter().enumerate();
     Ok(list
         .map(|(at, node)| {
+            let node = values
+                .as_mut()
+                .map_or_else(|| node.clone(), |values| values.first(node));
             if ordered {
-                node_fact(at + 1, node.clone())
+                node_fact(at + 1, node)
             } else {
-                let mut fact = node_fact(1, node.clone());
+                let mut fact = node_fact(1, node);
                 fact.subject = BlankLabel::made(format!("#node-{at}")).into();
                 fact
             }

@@ -20,7 +20,7 @@ use {
         check::{Check, CheckQuestion},
     },
     crate::profile::ProfileToken,
-    serde::Deserialize,
+    serde::{Deserialize, Deserializer},
 };
 
 /// A check in the file. The field `kind` says which other fields it has.
@@ -75,6 +75,13 @@ pub(super) enum CheckRecord {
     UpdateFails(ChangeRecord),
     /// The result of the query, written in a format, is this one.
     WriteResult(WriteResultRecord),
+}
+
+/// A field that can be left out, but is never null.
+fn not_null<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    String::deserialize(deserializer).map(Some)
 }
 
 /// Declares the record of one or more kinds: its own fields, and those of all
@@ -209,6 +216,14 @@ record!(EvaluateRecord {
     scope: Vec<ScopeVariable>,
     /// Whether the order of the nodes counts.
     ordered: bool,
+    /// Why literals are compared by value and datatype, and not by their text: the standard names
+    /// no spelling for them. Left out when the text counts, as nearly always.
+    #[serde(default, deserialize_with = "not_null")]
+    #[cfg_attr(
+        test,
+        schemars(with = "String", skip_serializing_if = "Option::is_none")
+    )]
+    by_value: Option<String>,
     /// Exactly the nodes that the expression gives.
     nodes: DocumentName,
 });

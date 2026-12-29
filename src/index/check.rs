@@ -193,6 +193,9 @@ pub enum CheckQuestion {
         evaluation: Evaluation,
         /// Whether the order of the nodes counts.
         ordered:    bool,
+        /// Why literals are compared by value and datatype, and not by their
+        /// text. None when the text counts, as nearly always.
+        by_value:   Option<String>,
         /// Exactly the nodes that the expression gives.
         nodes:      DocumentName,
     },

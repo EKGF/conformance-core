@@ -1,7 +1,14 @@
 //! The comparison of a result with the expected one.
 
 use {
-    super::{Described, ResultError, nodes, parts::Parts, report::Report},
+    super::{
+        Described,
+        ResultError,
+        nodes,
+        parts::Parts,
+        report::Report,
+        values::Values,
+    },
     crate::rdf::{Comparison, ComparisonError, ComparisonLimit, Fact, FactSet},
 };
 
@@ -15,7 +22,10 @@ pub(crate) enum ResultKind {
     /// A list of nodes.
     Nodes {
         /// Whether the order counts.
-        ordered: bool,
+        ordered:  bool,
+        /// Whether literals are compared by value and datatype, and not by
+        /// their text.
+        by_value: bool,
     },
 }
 
@@ -108,9 +118,10 @@ impl ResultComparison {
             ResultKind::Facts => {
                 Ok(results.map(|facts| facts.iter().cloned().collect()))
             },
-            ResultKind::Nodes { ordered } => {
-                let [expected, given] =
-                    results.map(|facts| nodes::view(facts, ordered));
+            ResultKind::Nodes { ordered, by_value } => {
+                let mut values = by_value.then(Values::default);
+                let [expected, given] = results
+                    .map(|facts| nodes::view(facts, ordered, values.as_mut()));
                 Ok([expected?, given?])
             },
         }

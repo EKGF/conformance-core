@@ -243,3 +243,68 @@ fn lists_of_severities_and_variables_are_sorted() {
     });
     assert!(matches!(twice, Err(Mistake::ListNotSorted(_))));
 }
+
+/// The example, with a reason to compare the nodes by value.
+fn by_value(json: &str) -> String {
+    changed(
+        "\"nodes\": \"nodes\",",
+        &format!("\"by_value\": {json}, \"nodes\": \"nodes\","),
+    )
+}
+
+#[test]
+fn a_check_of_nodes_can_say_why_it_compares_by_value() {
+    let json = by_value("\"SPARQL names no spelling\"");
+    assert!(schema_accepts(&json));
+    let index = read(&json).unwrap();
+    let written = index.to_json().unwrap();
+    assert_eq!(read(&written).unwrap(), index);
+    let reasons = |index: &Index| -> Vec<String> {
+        let checks = index.cases.iter().flat_map(|case| &case.checks);
+        checks
+            .filter_map(|check| {
+                match &check.question {
+                    CheckQuestion::Evaluate { by_value, .. } => {
+                        by_value.clone()
+                    },
+                    _ => None,
+                }
+            })
+            .collect()
+    };
+    assert_eq!(reasons(&index), ["SPARQL names no spelling"]);
+    // Without it the text counts, and nothing new is in the file.
+    let index = read(EXAMPLE).unwrap();
+    assert_eq!(reasons(&index), [""; 0]);
+    assert!(!index.to_json().unwrap().contains("by_value"));
+}
+
+#[test]
+fn a_comparison_by_value_needs_a_reason_and_nodes() {
+    for json in ["null", "true"] {
+        let json = by_value(json);
+        assert!(
+            matches!(read(&json), Err(IndexError::Invalid(_))),
+            "{json}"
+        );
+        assert!(!schema_accepts(&json));
+    }
+    for json in ["\"\"", "\" \""] {
+        assert!(
+            matches!(
+                read(&by_value(json)),
+                Err(IndexError::Mistake(Mistake::ByValueReason(_)))
+            ),
+            "{json}"
+        );
+    }
+    let report = changed(
+        "\"report\": \"report\",",
+        "\"by_value\": \"why\", \"report\": \"report\",",
+    );
+    assert!(matches!(
+        read(&report),
+        Err(IndexError::Invalid(_))
+    ));
+    assert!(!schema_accepts(&report));
+}

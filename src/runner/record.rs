@@ -25,6 +25,10 @@ pub struct Record {
     /// The check passed, but a calculated value has another spelling than the
     /// expected one, such as `2.0` for `2.00`.
     pub other_spelling: bool,
+    /// Why the nodes were compared by value and datatype, and not by their
+    /// text. None when the text counted, or when there were no nodes to
+    /// compare.
+    pub by_value:       Option<String>,
     /// The versions that were used instead of the documents that count.
     pub versions:       Vec<DocumentName>,
     /// Why the product is known to fail this check.

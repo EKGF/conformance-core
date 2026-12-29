@@ -164,11 +164,14 @@ impl FactSink {
             Q::Violates { .. } |
             Q::ValidateFails { .. } => Some(ResultKind::Report),
             Q::Derive { .. } | Q::DeriveFails { .. } => Some(ResultKind::Facts),
-            Q::Evaluate { ordered, .. } => {
-                Some(ResultKind::Nodes { ordered: *ordered })
+            Q::Evaluate { ordered, by_value, .. } => {
+                Some(ResultKind::Nodes {
+                    ordered:  *ordered,
+                    by_value: by_value.is_some(),
+                })
             },
             Q::EvaluateFails { .. } => {
-                Some(ResultKind::Nodes { ordered: true })
+                Some(ResultKind::Nodes { ordered: true, by_value: false })
             },
             _ => None,
         }

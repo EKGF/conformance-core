@@ -122,14 +122,21 @@ async fn nodes_count_with_or_without_their_order() {
         ("'a", ":a", false, false),
     ] {
         for (ordered, right) in [(true, in_order), (false, any_order)] {
-            let kind = ResultKind::Nodes { ordered };
+            let kind = ResultKind::Nodes { ordered, by_value: false };
             let same = is_same(kind, &list(expected), &list(given)).await;
             assert_eq!(same, right, "{expected} / {given} / {ordered}");
         }
     }
     // More than nine nodes: the places are numbers and not texts.
     let many = list(&"'x ".repeat(12)) + "_:l rdf:_13 'y";
-    assert!(is_same(ResultKind::Nodes { ordered: true }, &many, &many).await);
+    assert!(
+        is_same(
+            ResultKind::Nodes { ordered: true, by_value: false },
+            &many,
+            &many
+        )
+        .await
+    );
 }
 
 #[tokio::test]
@@ -145,7 +152,7 @@ async fn nodes_must_have_the_form_of_a_list() {
         "_:l rdf:_1 :a :graph",
         "_:l rdf:_99999999999999999999999999 :a",
     ] {
-        let kind = ResultKind::Nodes { ordered: true };
+        let kind = ResultKind::Nodes { ordered: true, by_value: false };
         let result = compare(kind, "_:l rdf:_1 :a", given).await;
         assert_eq!(result, Err(ResultError::Nodes), "{given}");
     }
