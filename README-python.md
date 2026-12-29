@@ -16,3 +16,9 @@ pip install "conformance-core[pytest]"
 
 The package has no suites of its own. [Test a Python product](https://ekgf.org/conformance-core/python/) shows how to write the class, where
 to get a suite, and how to run it.
+
+## Licence
+
+- **The code:** [MIT](https://github.com/EKGF/conformance-core/blob/main/LICENSE).
+- **The texts: this page and the pages of the website:** [CC BY-SA 4.0](https://github.com/EKGF/conformance-core/blob/main/LICENSE-CC-BY-SA-4.0.txt). The examples of code in them are MIT too, so
+  you can copy them into your product.
