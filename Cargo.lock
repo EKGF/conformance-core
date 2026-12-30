@@ -230,6 +230,8 @@ dependencies = [
 [[package]]
 name = "conformance-profiles"
 version = "0.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7dee49640600d44bc7d43115d83cf35be37ecce453aac0f466cb854926547bec"
 
 [[package]]
 name = "const-oid"
