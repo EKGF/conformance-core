@@ -18,10 +18,8 @@ The package asks, judges the answers, and shows each question as a test in pytes
 
 ## Install it
 
-The package is not on PyPI yet. pip can build it from its source, which takes a few minutes and needs [Rust](https://rust-lang.org/tools/install/):
-
 ```sh
-pip install "conformance-core[pytest] @ git+https://github.com/EKGF/conformance-core"
+pip install "conformance-core[pytest]"
 ```
 
 This also installs the command `conformance`. Without pytest, leave out `[pytest]`.
