@@ -55,7 +55,7 @@ class Fixed(ShaclWorker):
 
 
 def document(path: Path, content: str, base: str | None = "http://example.org/") -> dict[str, Any]:
-    path.write_text(content, encoding="utf-8")
+    path.write_bytes(content.encode())
     return {"path": str(path), "media_type": "text/turtle", "base": base, "declared_encoding": None}
 
 
