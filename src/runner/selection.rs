@@ -1,9 +1,10 @@
 //! Which checks to run.
 
 use {
-    super::RunnerError,
+    super::{RunnerError, expected::ExpectedResults},
     crate::{
         index::{Case, Check, CheckKind},
+        judge::Grade,
         known::KnownFailures,
         profile::ProfileToken,
         suite::Suite,
@@ -20,6 +21,7 @@ pub struct Selection {
     pub(super) semantics: Option<ProfileToken>,
     kinds:                Vec<CheckKind>,
     pub(super) known:     KnownFailures,
+    pub(super) expected:  Option<ExpectedResults>,
 }
 
 /// A selected check, by its place in the index.
@@ -39,6 +41,7 @@ impl Selection {
             semantics: None,
             kinds: Vec::new(),
             known: KnownFailures::default(),
+            expected: None,
         }
     }
 
@@ -64,6 +67,25 @@ impl Selection {
         self
     }
 
+    /// The only results that the checks should have: for each kind of check and
+    /// result, the number of checks.
+    ///
+    /// Without this, "not supported" and any answer to a check with an erratum
+    /// don't make the run fail. With it, a check fails when its result is not
+    /// here. The run also fails when all checks ran and a number is another
+    /// one, so nobody misses that checks came or went. [Known failures] have a
+    /// list of their own and don't count here.
+    ///
+    /// [Known failures]: Self::known_failures
+    #[must_use]
+    pub fn expected_results(
+        mut self,
+        results: impl IntoIterator<Item = (CheckKind, Grade, usize)>,
+    ) -> Self {
+        self.expected = Some(ExpectedResults::new(results));
+        self
+    }
+
     fn takes(&self, check: &Check) -> bool {
         check.profiles.contains(&self.profile) &&
             self.semantics.as_ref().is_none_or(|semantics| {
@@ -71,6 +93,13 @@ impl Selection {
                     check.semantics.contains(semantics)
             }) &&
             (self.kinds.is_empty() || self.kinds.contains(&check.kind()))
+    }
+
+    /// Whether a check of this kind may have this result.
+    pub(super) fn may_have(&self, kind: CheckKind, grade: Grade) -> bool {
+        self.expected
+            .as_ref()
+            .is_none_or(|expected| expected.has(kind, grade))
     }
 
     pub(crate) fn selected(&self) -> Vec<Selected> {

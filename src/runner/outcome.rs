@@ -3,6 +3,7 @@
 use {
     super::{
         RunnerError,
+        expected::UnexpectedNumber,
         record::Record,
         selection::Selection,
         summary::Summary,
@@ -22,6 +23,7 @@ use {
 pub struct RunOutcome {
     identity:   Option<ProductIdentity>,
     results:    Vec<SelectionResult>,
+    unexpected: Vec<UnexpectedNumber>,
     conclusion: Conclusion,
 }
 
@@ -97,9 +99,10 @@ impl RunOutcome {
     pub(super) const fn new(
         identity: Option<ProductIdentity>,
         results: Vec<SelectionResult>,
+        unexpected: Vec<UnexpectedNumber>,
         conclusion: Conclusion,
     ) -> Self {
-        Self { identity, results, conclusion }
+        Self { identity, results, unexpected, conclusion }
     }
 
     /// The product, if it said what it is.
@@ -112,30 +115,42 @@ impl RunOutcome {
     #[must_use]
     pub fn results(&self) -> &[SelectionResult] { &self.results }
 
-    /// Whether a check made the run fail.
+    /// The numbers that are not the expected ones. Empty when
+    /// [no results are expected](super::Selection::expected_results), and for a
+    /// selection of which only some checks ran.
     #[must_use]
-    pub const fn has_failed(&self) -> bool { self.conclusion.num_failed > 0 }
+    pub fn unexpected(&self) -> &[UnexpectedNumber] { &self.unexpected }
+
+    /// Whether a check or an unexpected number made the run fail.
+    #[must_use]
+    pub const fn has_failed(&self) -> bool {
+        self.conclusion.num_failed > 0 || !self.unexpected.is_empty()
+    }
 
     /// The exit code for `main`.
-    pub fn exit_code(&self) -> ExitCode { self.conclusion.exit_code() }
+    pub fn exit_code(&self) -> ExitCode {
+        if self.unexpected.is_empty() {
+            self.conclusion.exit_code()
+        } else {
+            ExitCode::FAILURE
+        }
+    }
 
-    /// The results per kind of check, as a table for people. Empty when fewer
-    /// than two checks ran.
+    /// The results per kind of check, as a table for people, and then the
+    /// unexpected numbers. There is no table when fewer than two checks ran.
     #[must_use]
     pub fn summary(&self) -> String {
-        if self
-            .results
+        let ran = self.results.iter().map(|result| result.records.len());
+        let has_tables = ran.sum::<usize>() >= 2;
+        let tables =
+            self.results.iter().filter(|_| has_tables).map(|result| {
+                Summary::new(self.identity(), result).to_string()
+            });
+        let unexpected = self
+            .unexpected
             .iter()
-            .map(|result| result.records.len())
-            .sum::<usize>() <
-            2
-        {
-            return String::new();
-        }
-        self.results
-            .iter()
-            .map(|result| Summary::new(self.identity(), result).to_string())
-            .collect()
+            .map(|number| format!("error: {number}\n"));
+        tables.chain(unexpected).collect()
     }
 
     pub(super) async fn write_reports(

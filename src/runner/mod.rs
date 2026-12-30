@@ -2,6 +2,7 @@
 
 mod attempt;
 mod error;
+mod expected;
 mod judgement;
 mod outcome;
 mod record;
@@ -18,6 +19,7 @@ pub(crate) use judgement::Judgement;
 pub(crate) use single::SingleChecks;
 pub use {
     error::RunnerError,
+    expected::UnexpectedNumber,
     outcome::{RunOutcome, SelectionResult},
     record::{CheckResult, Record},
     run::Runner,

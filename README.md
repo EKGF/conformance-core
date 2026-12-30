@@ -135,6 +135,10 @@ A check that does not fully count is always visible. The table counts each of th
   is. Such a check never counts as passed or failed.
 - **Unsupported** is what the product says it doesn't do, and **not judged** is what a damaged suite makes impossible.
 
+An erratum and "unsupported" don't make the run fail, unless you want that. With `Selection::expected_results` you say how
+many checks should have which result, and anything else is an error.
+[More](https://ekgf.org/conformance-core/known-failures/#all-results-as-numbers)
+
 One thing passes with a remark. If a product does not give its input back with a validation report, nobody can see whether a blank node in the
 report is the right one. The table then says for how many passed checks this was **not checked**, and the report says it at each one.
 

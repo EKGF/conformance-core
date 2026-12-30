@@ -36,6 +36,15 @@ impl Judgement {
                     Verdict::of(*grade, selection.known.get(&record.check)),
                     answer,
                 ) {
+                    // The known failures have said what they think of it.
+                    (Verdict::Good | Verdict::Noted(_), _)
+                        if record.known.is_none() &&
+                            !selection.may_have(record.kind, *grade) =>
+                    {
+                        Verdict::Bad(format!(
+                            "is not one of the expected results: {grade}"
+                        ))
+                    },
                     (Verdict::Noted(what), Answer::Unsupported(why)) => {
                         Verdict::Noted(format!("{what}: {why}"))
                     },
