@@ -46,3 +46,31 @@ Known failures still run. The run fails when:
 | `time-limit` | No answer in time. |
 
 Use `Selection::known_failures` to give the list to the runner.
+
+## All results as numbers
+
+Some results don't make the run fail: "unsupported", and every answer to a check with an erratum. So a product can lose
+something, say "unsupported" from then on, and the run stays green. The runner doesn't know either how many checks you expect.
+
+If you want to see each change, say how many checks have which result:
+
+```rust
+use conformance_core::{index::CheckKind, judge::Grade};
+
+let rules = rules.expected_results([
+    (CheckKind::Consistent, Grade::PassedNothingFound, 1),
+    (CheckKind::Entails, Grade::Passed, 3),
+    (CheckKind::Entails, Grade::Unsupported, 1),
+]);
+```
+
+A check then fails when its result is not in the list for its kind. When all checks ran, the numbers must be right too. If
+not, the end of the output says so, and the run fails:
+
+```text
+error: example::owl2-rl: 2 checks of the kind entails have the result "passed", and not 3
+```
+
+A run of only some checks, such as `cargo test -- entails` or a run with `cargo nextest`, doesn't compare the numbers.
+The known failures are not in them, because their list names each one. A failure that is not known stays a failure, also when it is
+in the numbers.

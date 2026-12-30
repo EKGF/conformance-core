@@ -150,6 +150,7 @@ impl<P: Product> Runner<P> {
         if !arguments.list {
             product.finish().await;
         }
+        let mut unexpected = Vec::new();
         let results =
             running.into_iter().map(|(selection, records, selected)| {
                 let mut records = std::mem::take(
@@ -158,10 +159,22 @@ impl<P: Product> Runner<P> {
                         .unwrap_or_else(PoisonError::into_inner),
                 );
                 records.sort_by(|a, b| a.check.cmp(&b.check));
-                SelectionResult::new(&selection, selected, records)
+                let result =
+                    SelectionResult::new(&selection, selected, records);
+                if let Some(expected) = &selection.expected {
+                    unexpected.extend(
+                        expected.compare(&selection.to_string(), &result),
+                    );
+                }
+                result
             });
-        let outcome =
-            RunOutcome::new(product.identity(), results.collect(), conclusion);
+        let results = results.collect();
+        let outcome = RunOutcome::new(
+            product.identity(),
+            results,
+            unexpected,
+            conclusion,
+        );
         if let Some(folder) = &self.reports &&
             !arguments.list
         {

@@ -218,7 +218,8 @@ reason = "The plug-in does not read imports yet."
 ```
 
 Run it again: the test passes, and the table counts two known failures. When you add the missing rule, the test fails until
-you remove its line. So the list is never out of date. [Known failures](known-failures.md) has the details.
+you remove its line. So the list is never out of date. [Known failures](known-failures.md) has the details, and shows how the run
+can also fail when your product says "unsupported".
 
 ## 7. Keep the report
 

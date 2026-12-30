@@ -115,6 +115,20 @@ impl Product for Nothing {
     }
 }
 
+/// Says that it supports nothing at all.
+#[derive(Debug)]
+pub struct Silent;
+
+impl Product for Silent {
+    fn identity(&self) -> Option<ProductIdentity> { Some(identity("silent")) }
+
+    fn reads(&self, _: &MediaType) -> bool { true }
+
+    async fn answer(&self, _: &Question, _: &mut FactSink) -> Reply {
+        Answer::Unsupported("nothing is supported".to_owned()).into()
+    }
+}
+
 /// A row of the table: the task, a text in the first document, a text in the
 /// goal or second document, and the reply.
 type Row = (Task, &'static str, &'static str, Canned);
