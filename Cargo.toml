@@ -26,8 +26,8 @@ include = [
     "!/tests/python/**",
     "!__pycache__/",
 ]
-# The release gate. It is closed: nothing can be released or published.
-# `publish = ["crates-io"]` opens it. See CONTRIBUTING.md.
+# The release gate. It is open: every push to main that passes CI is released.
+# `publish = false` closes it. See CONTRIBUTING.md.
 publish = ["crates-io"]
 
 [package.metadata.docs.rs]
