@@ -1,14 +1,13 @@
 //! How many checks of a selection should have which result.
 
 use {
-    super::{outcome::SelectionResult, record::CheckResult},
     crate::{index::CheckKind, judge::Grade},
     std::{fmt, sync::Arc},
 };
 
 /// The only results that a selection should have, each with its number.
 #[derive(Debug, Clone, Default)]
-pub(super) struct ExpectedResults(Arc<[(CheckKind, Grade, usize)]>);
+pub(super) struct Numbers(Arc<[(CheckKind, Grade, usize)]>);
 
 /// A kind of check has a result more often or less often than it should.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +24,7 @@ pub struct UnexpectedNumber {
     pub found:     usize,
 }
 
-impl ExpectedResults {
+impl Numbers {
     pub(super) fn new(
         results: impl IntoIterator<Item = (CheckKind, Grade, usize)>,
     ) -> Self {
@@ -46,27 +45,16 @@ impl ExpectedResults {
 
     /// The numbers that are not as they should be. They only count when each
     /// check ran. The list of known failures already names its checks one by
-    /// one, so these are not in the numbers.
+    /// one, so leave these out of `graded`.
     pub(super) fn compare(
         &self,
         selection: &str,
-        result: &SelectionResult,
+        graded: impl IntoIterator<Item = (CheckKind, Grade)>,
     ) -> Vec<UnexpectedNumber> {
-        if !result.is_complete() {
-            return Vec::new();
-        }
         // In the order of the list, and then of the checks.
         let mut found: Vec<(CheckKind, Grade, usize)> = Vec::new();
         let listed = self.0.iter().map(|(kind, grade, _)| (*kind, *grade, 0));
-        let records = result.records.iter().filter(|r| r.known.is_none());
-        let graded = records.filter_map(|record| {
-            match &record.result {
-                CheckResult::Graded { grade, .. } => {
-                    Some((record.kind, *grade, 1))
-                },
-                CheckResult::NotJudged(_) => None,
-            }
-        });
+        let graded = graded.into_iter().map(|(kind, grade)| (kind, grade, 1));
         for (kind, grade, more) in listed.chain(graded) {
             let place =
                 found.iter_mut().find(|(k, g, _)| (*k, *g) == (kind, grade));

@@ -57,16 +57,13 @@ class ConformanceRun(pytest.Collector):
 
     def ask(self, check: str) -> Reported:
         """Run a check. The first one starts the judge, which starts the worker."""
-        known = self.run.known_failures_arguments
         if self.config.getoption(IN_PROCESS):
             if self.run.worker is None:
                 raise CommandFailed(f"{IN_PROCESS} needs a run with a worker, not a command")
             worker = load_worker(self.folder / self.run.worker)
-            return ask_in_process(
-                [*self.run.selection, *known, *DEBUG_LIMITS], worker, check, self.folder
-            )
+            return ask_in_process([*self.run.judging, *DEBUG_LIMITS], worker, check, self.folder)
         if self.judge is None:
-            arguments = [*self.run.selection, *known, *self.run.limits]
+            arguments = [*self.run.judging, *self.run.limits]
             self.judge = Judge(arguments, self.run.worker_command, self.folder)
         return self.judge.ask(check)
 
@@ -85,10 +82,11 @@ class ConformanceCheck(pytest.Item):
     def __init__(self, *, listed: Listed, **arguments: Any) -> None:
         super().__init__(**arguments)
         self.listed = listed
+        self.reported: Reported | None = None
 
     def runtest(self) -> None:
         """Ask the judge, and tell pytest in its own words."""
-        reported = self.parent.ask(self.name)
+        reported = self.reported = self.parent.ask(self.name)
         self.user_properties += [
             ("conformance_run", self.parent.name),
             ("conformance_product", f"{reported.product} {reported.version}"),

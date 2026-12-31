@@ -7,7 +7,7 @@ use {
         index::CheckKind,
         judge::{ErratumAnswer, Grade},
         product::Product,
-        runner::{RunOutcome, Runner, Selection},
+        runner::{ExpectedResults, RunOutcome, Runner, Selection},
     },
     products::{Nothing, Table, arguments, example, known, selections},
 };
@@ -171,4 +171,42 @@ async fn a_list_of_the_checks_compares_nothing() {
     let selection = logic().await.expected_results(right());
     let outcome = run(Table, selection, &["--list"]).await;
     assert!(!outcome.has_failed());
+}
+
+#[test]
+fn a_file_gives_the_same_list() {
+    let read = ExpectedResults::from_toml(
+        "[[expected]]\nkind = \"entails\"\nresult = \"passed\"\nchecks = \
+         3\n[[expected]]\nkind = \"entails\"\nresult = \
+         \"erratum-as-corrected\"\nchecks = 1\n",
+    );
+    assert_eq!(read.unwrap().into_iter().collect::<Numbers>(), [
+        (CheckKind::Entails, Grade::Passed, 3),
+        (CheckKind::Entails, CORRECTED, 1),
+    ]);
+}
+
+#[test]
+fn a_wrong_file_is_refused() {
+    let entry = |result: &str, checks: &str| {
+        format!(
+            "[[expected]]\nkind = \"entails\"\nresult = \"{result}\"\nchecks \
+             = {checks}\n"
+        )
+    };
+    let passed = entry("passed", "1");
+    for (text, message) in [
+        (String::new(), "missing field `expected`"),
+        (entry("passed", "0"), "nonzero"),
+        (entry("failed", "1"), "and not failed"),
+        (entry("not-decided", "1"), "and not not-decided"),
+        (format!("{passed}why = \"x\"\n"), "unknown field"),
+        (
+            passed.repeat(2),
+            "\"passed\" for entails is twice",
+        ),
+    ] {
+        let error = ExpectedResults::from_toml(&text).unwrap_err().to_string();
+        assert!(error.contains(message), "{error}");
+    }
 }

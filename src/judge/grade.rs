@@ -68,6 +68,34 @@ pub enum ErratumAnswer {
     NoRightAnswer,
 }
 
+impl Grade {
+    /// The results that don't fail a check by themselves.
+    pub(crate) const NO_FAILURE: [Self; 6] = [
+        Self::Passed,
+        Self::PassedNothingFound,
+        Self::Unsupported,
+        Self::Erratum(ErratumAnswer::AsCorrected),
+        Self::Erratum(ErratumAnswer::Other),
+        Self::Erratum(ErratumAnswer::NoRightAnswer),
+    ];
+
+    /// The name in files and messages for programs.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::PassedNothingFound => "passed-nothing-found",
+            Self::Failed(_) => "failed",
+            Self::Unsupported => "unsupported",
+            Self::NotDecided => "not-decided",
+            Self::Erratum(ErratumAnswer::AsCorrected) => "erratum-as-corrected",
+            Self::Erratum(ErratumAnswer::Other) => "erratum-other",
+            Self::Erratum(ErratumAnswer::NoRightAnswer) => {
+                "erratum-no-right-answer"
+            },
+        }
+    }
+}
+
 impl Check {
     /// What this answer is worth.
     #[must_use]

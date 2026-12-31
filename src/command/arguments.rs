@@ -7,7 +7,7 @@ use {
         known::KnownFailures,
         process::ProcessProduct,
         profile::ProfileToken,
-        runner::{Runner, Selection},
+        runner::{ExpectedResults, Runner, Selection},
         suite::Suite,
     },
     clap::{Args, Parser, Subcommand},
@@ -32,6 +32,9 @@ pub(super) enum Action {
     /// Run the checks that are named on stdin, one on each line. Each gives one
     /// JSON object on stdout. Tools such as the pytest plug-in use this.
     Ask(AskArguments),
+    /// Compare the numbers of results with the expected ones, after `ask`. It
+    /// reads the lines that `ask` wrote from stdin.
+    Compare(JudgeArguments),
 }
 
 /// Which checks.
@@ -76,35 +79,57 @@ fn parse_kind(name: &str) -> Result<CheckKind, String> {
     })
 }
 
+/// Which checks, and what is known about their results.
+#[derive(Debug, Args)]
+pub(super) struct JudgeArguments {
+    #[command(flatten)]
+    selection:        SelectionArguments,
+    /// The file with the checks that the product is known to fail.
+    #[arg(long, value_name = "FILE")]
+    known_failures:   Option<PathBuf>,
+    /// The file with the number of checks for each result. A check with
+    /// another result fails.
+    #[arg(long, value_name = "FILE")]
+    expected_results: Option<PathBuf>,
+}
+
+impl JudgeArguments {
+    pub(super) async fn open(&self) -> Result<Selection, CommandError> {
+        let mut selection = self.selection.open().await?;
+        if let Some(path) = &self.known_failures {
+            selection =
+                selection.known_failures(KnownFailures::open(path).await?);
+        }
+        if let Some(path) = &self.expected_results {
+            selection =
+                selection.expected_results(ExpectedResults::open(path).await?);
+        }
+        Ok(selection)
+    }
+}
+
 /// How to run checks with a worker.
 #[derive(Debug, Args)]
 pub(super) struct AskArguments {
     #[command(flatten)]
-    selection:      SelectionArguments,
-    /// The file with the checks that the product is known to fail.
-    #[arg(long, value_name = "FILE")]
-    known_failures: Option<PathBuf>,
+    judge:       JudgeArguments,
     /// The time for one check, in seconds. The runner has as much time again
     /// to judge the facts
     #[arg(long, value_name = "SECONDS", default_value = "30", value_parser = parse_seconds)]
-    time_limit:     Duration,
+    time_limit:  Duration,
     /// The time that the worker has to start, in seconds.
     #[arg(long, value_name = "SECONDS", default_value = "30", value_parser = parse_seconds)]
-    start_limit:    Duration,
+    start_limit: Duration,
     /// The command that starts the worker, after `--`.
     #[arg(last = true, required = true, value_name = "WORKER")]
-    worker:         Vec<OsString>,
+    worker:      Vec<OsString>,
 }
 
 impl AskArguments {
     pub(super) async fn runner(
         &self,
     ) -> Result<Runner<ProcessProduct>, CommandError> {
-        let mut selection = self.selection.open().await?;
-        if let Some(path) = &self.known_failures {
-            selection =
-                selection.known_failures(KnownFailures::open(path).await?);
-        }
+        let selection = self.judge.open().await?;
         let [program, arguments @ ..] = self.worker.as_slice() else {
             return Err(CommandError::NoWorker);
         };

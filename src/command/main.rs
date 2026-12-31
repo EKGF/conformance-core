@@ -19,6 +19,7 @@ pub async fn main() -> ExitCode {
         Action::Run(arguments) => arguments.run().await,
         Action::List(arguments) => arguments.list().await,
         Action::Ask(arguments) => arguments.ask().await,
+        Action::Compare(arguments) => arguments.compare().await,
     };
     result.unwrap_or_else(|error| {
         eprintln!("error: {error}");

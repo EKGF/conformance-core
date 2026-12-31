@@ -4,7 +4,7 @@ use {
     crate::{
         index::CheckId,
         known::KnownFailuresError,
-        runner::RunnerError,
+        runner::{ExpectedResultsError, RunnerError},
         suite::SuiteError,
         text::ValueError,
     },
@@ -17,6 +17,8 @@ pub(super) enum CommandError {
     Suite(#[from] SuiteError),
     #[error(transparent)]
     KnownFailures(#[from] KnownFailuresError),
+    #[error(transparent)]
+    ExpectedResults(#[from] ExpectedResultsError),
     #[error(transparent)]
     Runner(#[from] RunnerError),
     #[error(transparent)]

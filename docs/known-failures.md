@@ -72,5 +72,25 @@ error: example::owl2-rl: 2 checks of the kind entails have the result "passed", 
 ```
 
 A run of only some checks, such as `cargo test -- entails` or a run with `cargo nextest`, doesn't compare the numbers.
-The known failures are not in them, because their list names each one. A failure that is not known stays a failure, also when it is
+
+Without Rust, write the numbers in a file:
+
+```toml
+[[expected]]
+kind = "entails"
+result = "passed"
+checks = 3
+```
+
+| `result` | Meaning |
+| --- | --- |
+| `passed` | The right answer. |
+| `passed-nothing-found` | Right, but a product that does nothing passes these too. |
+| `unsupported` | The product says that it does not do this. |
+| `erratum-as-corrected`, `erratum-other`, `erratum-no-right-answer` | The check is wrong itself. The answer is the one of the correction, another one, or nobody knows what is right. |
+
+A failure can't be in the file, since only the list of known failures excuses one. Give it to `conformance run` as
+`--expected-results`, or to [pytest](python.md#run-it-with-pytest) as `expected_results`. In Rust `ExpectedResults::open` reads it.
+
+The known failures are not in the numbers, because their list names each one. A failure that is not known stays a failure, also when it is
 in the numbers.

@@ -1,0 +1,30 @@
+# What the example worker gets.
+[[expected]]
+kind = "consistent"
+result = "passed-nothing-found"
+checks = 1
+
+[[expected]]
+kind = "inconsistent"
+result = "passed"
+checks = 1
+
+[[expected]]
+kind = "entails"
+result = "passed"
+checks = 3
+
+[[expected]]
+kind = "entails"
+result = "erratum-as-corrected"
+checks = 1
+
+[[expected]]
+kind = "not-entails"
+result = "passed-nothing-found"
+checks = 2
+
+[[expected]]
+kind = "closure"
+result = "passed"
+checks = 1

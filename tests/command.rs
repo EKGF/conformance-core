@@ -15,6 +15,9 @@ const LOGIC: [&str; 4] = [
     "--time-limit=5",
 ];
 
+const RIGHT: &str = "--expected-results=tests/expected-results/right.toml";
+const WRONG: &str = "--expected-results=tests/expected-results/wrong.toml";
+
 fn conformance(action: &str, options: &[&str], worker: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_conformance"));
     command.arg(action).args(options);
@@ -171,6 +174,67 @@ fn checks_are_answered_in_the_order_of_the_questions() {
 #[test]
 fn a_question_about_another_check_ends_the_command() {
     let output = ask(&mut example("ask", &[]), "profile-1/member\n");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(text(&output.stderr).contains("profile-1/member is not selected"));
+}
+
+/// What `ask` says about these checks.
+fn asked(options: &[&str], checks: &str) -> String {
+    let output = ask(&mut example("ask", options), checks);
+    assert!(output.status.success(), "{output:?}");
+    text(&output.stdout).to_owned()
+}
+
+fn compare(options: &[&str], results: &str) -> Output {
+    let options = [&LOGIC[..3], options].concat();
+    ask(
+        &mut conformance("compare", &options, &[]),
+        results,
+    )
+}
+
+#[test]
+fn numbers_are_compared_when_each_check_has_a_result() {
+    let listed = conformance("list", &LOGIC[..3], &[]).output().unwrap();
+    let checks: Vec<_> = text(&listed.stdout)
+        .lines()
+        .map(|line| line.split('"').nth(3).unwrap())
+        .collect();
+    let results = asked(&[], &(checks.join("\n") + "\n"));
+    let output = compare(&[RIGHT], &results);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(text(&output.stdout), "");
+    // The same check twice is one check.
+    let output = compare(&[RIGHT], &results.repeat(2));
+    assert!(output.status.success(), "{output:?}");
+
+    let output = compare(&[WRONG], &results);
+    assert_eq!(output.status.code(), Some(101));
+    assert_eq!(
+        text(&output.stdout),
+        "error: example::owl2-rl::owl2-rdf-based-semantics: 3 checks of the \
+         kind entails have the result \"passed\", and not 2\n"
+    );
+
+    let some = results.lines().take(2).collect::<Vec<_>>().join("\n");
+    let output = compare(&[WRONG], &some);
+    assert!(output.status.success(), "{output:?}");
+    assert!(text(&output.stdout).contains("2 of 9 checks ran"));
+}
+
+#[test]
+fn a_run_with_a_wrong_number_fails() {
+    assert!(example("run", &[RIGHT]).status().unwrap().success());
+    let output = example("run", &[WRONG]).output().unwrap();
+    assert_eq!(output.status.code(), Some(101));
+    assert!(text(&output.stdout).contains("and not 2"));
+}
+
+#[test]
+fn results_of_other_checks_are_no_input() {
+    let line =
+        r#"{"check":"profile-1/member","grade":"passed","failure":null}"#;
+    let output = compare(&[RIGHT], line);
     assert_eq!(output.status.code(), Some(2));
     assert!(text(&output.stderr).contains("profile-1/member is not selected"));
 }
