@@ -31,6 +31,7 @@ class Run:
     command: tuple[str, ...] = ()
     """The whole command, for another Python or another language."""
     known_failures: str | None = None
+    expected_results: str | None = None
     time_limit: float | None = None
     start_limit: float | None = None
 
@@ -69,9 +70,10 @@ class Run:
         return arguments + [f"--kind={kind}" for kind in self.kinds]
 
     @property
-    def known_failures_arguments(self) -> list[str]:
-        """The arguments of the command about known failures."""
-        return [] if self.known_failures is None else [f"--known-failures={self.known_failures}"]
+    def judging(self) -> list[str]:
+        """The arguments of the command that select the checks and say what is known about them."""
+        files = {"known-failures": self.known_failures, "expected-results": self.expected_results}
+        return self.selection + [f"--{k}={v}" for k, v in files.items() if v is not None]
 
     @property
     def limits(self) -> list[str]:

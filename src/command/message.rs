@@ -3,7 +3,7 @@
 use {
     crate::{
         index::{Case, CaseName, Check, CheckId, CheckKind},
-        judge::Grade,
+        judge::{Failure, Grade},
         known::Verdict,
         product::ProductIdentity,
         runner::{CheckResult, Judgement},
@@ -35,6 +35,10 @@ pub(super) struct Reported<'r> {
     check:   &'r CheckId,
     kind:    CheckKind,
     result:  ResultName,
+    /// The name of the exact grade. Null when the check was not judged.
+    grade:   Option<&'static str>,
+    /// How it failed, also when that is known.
+    failure: Option<Failure>,
     /// In a few words.
     reason:  String,
     /// What a person needs to know, on more than one line.
@@ -65,6 +69,7 @@ impl<'r> Reported<'r> {
         judgement: &'r Judgement,
     ) -> Self {
         let record = &judgement.record;
+        let grade = record.result.grade();
         let (result, reason) = match (&judgement.verdict, &record.result) {
             (Verdict::Bad(why), _) => (ResultName::Failed, why.clone()),
             (Verdict::Noted(why), CheckResult::Graded { grade, .. }) => {
@@ -96,6 +101,11 @@ impl<'r> Reported<'r> {
             check: &record.check,
             kind: record.kind,
             result,
+            grade: grade.map(Grade::name),
+            failure: match grade {
+                Some(Grade::Failed(failure)) => Some(failure),
+                _ => None,
+            },
             reason,
             message: record.message(),
             product: product.map(|product| product.name.as_str()),

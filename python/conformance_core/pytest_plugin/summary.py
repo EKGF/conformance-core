@@ -21,7 +21,7 @@ COLUMNS: Mapping[Result, str] = {
 def table(reports: Iterable[object]) -> Iterator[str]:
     """A row for each kind of check, for each run. There is no total, because a product that
     does nothing passes many checks of some kinds."""
-    runs: dict[tuple[str, str], dict[str, Counter[Result]]] = defaultdict(
+    runs: dict[tuple[str, str, str], dict[str, Counter[Result]]] = defaultdict(
         lambda: defaultdict(Counter)
     )
     for report in reports:
@@ -29,11 +29,14 @@ def table(reports: Iterable[object]) -> Iterator[str]:
             continue
         properties = dict(report.user_properties)
         if "conformance_result" in properties:
-            key = str(properties["conformance_run"]), str(properties["conformance_product"])
+            # Two folders can have a run with the same name.
+            run, _, _ = report.nodeid.rpartition("::")
+            key = run, str(properties["conformance_run"]), str(properties["conformance_product"])
             kind = str(properties["conformance_kind"])
             runs[key][kind][Result(properties["conformance_result"])] += 1
-    for (run, product), kinds in runs.items():
-        yield f"{run}: {product}"
+    names = Counter(name for _, name, _ in runs)
+    for (run, name, product), kinds in runs.items():
+        yield f"{name if names[name] == 1 else run}: {product}"
         yield f"{'kind of check':<14}{'checks':>7}" + "".join(
             f"{title:>{len(title) + 2}}" for title in COLUMNS.values()
         )

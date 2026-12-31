@@ -44,6 +44,16 @@ class Folder:
         (self.path / "known.toml").write_text(text, encoding="utf-8")
         self.settings(SETTINGS + 'known_failures = "known.toml"\n')
 
+    def expected(self, *results: tuple[str, str, int]) -> None:
+        """Use a list of expected results: kind, result and number of checks."""
+        text = "".join(
+            f'[[expected]]\nkind = "{kind}"\nresult = "{result}"\nchecks = {checks}\n'
+            for kind, result, checks in results
+        )
+        (self.path / "expected.toml").write_text(text, encoding="utf-8")
+        text = (self.path / "conformance.toml").read_text(encoding="utf-8")
+        self.settings(text + 'expected_results = "expected.toml"\n')
+
     def worker(self, method: str, *, before: str = "") -> None:
         """Replace the worker. The method answers all questions about a premise."""
         (self.path / "example_class.py").write_text(f"""

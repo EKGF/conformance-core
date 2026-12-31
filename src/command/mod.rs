@@ -5,6 +5,7 @@
 
 mod arguments;
 mod ask;
+mod compare;
 mod error;
 mod list;
 mod main;

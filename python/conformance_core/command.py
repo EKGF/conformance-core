@@ -3,16 +3,17 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from importlib.metadata import distribution
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 DISTRIBUTION = "conformance-core"
 COMMAND = "conformance"
 END_SECONDS = 10.0
+WRONG_NUMBER = 101
 
 
 class CommandFailed(Exception):
@@ -46,6 +47,9 @@ class Reported:
     check: str
     kind: str
     result: Result
+    grade: str | None
+    """The exact grade. None when the check was not judged."""
+    failure: str | None
     reason: str
     message: str
     product: str | None
@@ -75,6 +79,27 @@ def list_checks(selection: Sequence[str], folder: Path) -> list[Listed]:
     if done.returncode != 0:
         raise CommandFailed(done.stderr.strip())
     return [Listed(**json.loads(line)) for line in done.stdout.splitlines()]
+
+
+@dataclass(frozen=True, slots=True)
+class Compared:
+    """What the command says about the numbers of results."""
+
+    lines: tuple[str, ...]
+    is_wrong: bool
+
+
+def compare_numbers(
+    arguments: Sequence[str], results: Iterable[Mapping[str, Any]], folder: Path
+) -> Compared:
+    """Compare the numbers of results with the expected ones."""
+    done = subprocess.run(
+        [find_command(), "compare", *arguments], input="".join(json.dumps(r) + "\n" for r in results),
+        cwd=folder, capture_output=True, encoding="utf-8", check=False,
+    )
+    if done.returncode not in (0, WRONG_NUMBER):
+        raise CommandFailed(done.stderr.strip())
+    return Compared(tuple(done.stdout.splitlines()), done.returncode == WRONG_NUMBER)
 
 
 class Judge:

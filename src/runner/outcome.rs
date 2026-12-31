@@ -10,7 +10,8 @@ use {
     },
     crate::{
         earl::EarlReport,
-        index::SuiteId,
+        index::{CheckKind, SuiteId},
+        judge::Grade,
         product::ProductIdentity,
         profile::ProfileToken,
     },
@@ -64,6 +65,14 @@ impl SelectionResult {
         self.records.len() == self.selected
     }
 
+    /// The results without the known failures.
+    pub(super) fn graded(
+        &self,
+    ) -> impl Iterator<Item = (CheckKind, Grade)> + '_ {
+        let records = self.records.iter().filter(|r| r.known.is_none());
+        records.filter_map(|r| Some((r.kind, r.result.grade()?)))
+    }
+
     /// The results as an EARL report in Turtle. The same results always give
     /// the same text.
     #[must_use]
@@ -96,6 +105,9 @@ impl SelectionResult {
 }
 
 impl RunOutcome {
+    /// The exit code of a run that failed.
+    pub(crate) const FAILED: u8 = 101;
+
     pub(super) const fn new(
         identity: Option<ProductIdentity>,
         results: Vec<SelectionResult>,
@@ -127,12 +139,13 @@ impl RunOutcome {
         self.conclusion.num_failed > 0 || !self.unexpected.is_empty()
     }
 
-    /// The exit code for `main`.
+    /// The exit code for `main`: 101 when the run failed, as for other tests in
+    /// Rust.
     pub fn exit_code(&self) -> ExitCode {
-        if self.unexpected.is_empty() {
-            self.conclusion.exit_code()
+        if self.has_failed() {
+            ExitCode::from(Self::FAILED)
         } else {
-            ExitCode::FAILURE
+            ExitCode::SUCCESS
         }
     }
 

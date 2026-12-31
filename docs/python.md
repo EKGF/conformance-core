@@ -209,6 +209,7 @@ usual options work, also `-k` and `pytest-xdist`.
 | `worker` | The file with your class. It runs with the Python that runs pytest. |
 | `command` | Instead of `worker`: a whole command, such as `["../other-env/bin/python", "my_worker.py"]`. |
 | `known_failures` | Optional: the [list of checks that fail for now](https://ekgf.org/conformance-core/known-failures/). |
+| `expected_results` | Optional: the [number of checks for each result](https://ekgf.org/conformance-core/known-failures/#all-results-as-numbers). |
 | `time_limit`, `start_limit` | Optional: seconds for a check and for the start. 30 by default. |
 
 | Result | In pytest |
@@ -220,6 +221,10 @@ usual options work, also `-k` and `pytest-xdist`.
 
 At the end there is a table with a row for each kind of check. Look at the column *nothing found*: a product that does
 nothing passes those checks too.
+
+With `expected_results` a check fails when its result is not in that file, also when it is "unsupported". When all checks of the
+run have a result, the numbers must be right too. If not, the end of the output says so, and pytest fails, although each test passed. If you choose only
+some checks, as with `-k`, it says that it did not compare the numbers. That is no failure.
 
 ## Look for a mistake with a debugger
 
@@ -241,6 +246,7 @@ conformance run --suite suites/w3c-owl2 --profile owl2-rl --reports reports -- p
 This shows each check and the table, and writes a report in [EARL](https://www.w3.org/TR/EARL10-Schema/), the vocabulary of
 the W3C for test results. The exit code is 0 when all is well, 101 when a check failed, and 2 when the command could not do
 its work. `conformance list` shows the checks without running them.
+`--known-failures` and `--expected-results` take the same files as above.
 
 A product in another language can use the same command:
 [the protocol](https://ekgf.org/conformance-core/process-protocol/) is small.

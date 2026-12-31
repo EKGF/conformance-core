@@ -161,9 +161,12 @@ impl<P: Product> Runner<P> {
                 records.sort_by(|a, b| a.check.cmp(&b.check));
                 let result =
                     SelectionResult::new(&selection, selected, records);
-                if let Some(expected) = &selection.expected {
+                if let Some(expected) = &selection.expected &&
+                    result.is_complete()
+                {
                     unexpected.extend(
-                        expected.compare(&selection.to_string(), &result),
+                        expected
+                            .compare(&selection.to_string(), result.graded()),
                     );
                 }
                 result

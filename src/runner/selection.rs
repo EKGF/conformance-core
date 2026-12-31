@@ -1,7 +1,7 @@
 //! Which checks to run.
 
 use {
-    super::{RunnerError, expected::ExpectedResults},
+    super::{RunnerError, expected::Numbers},
     crate::{
         index::{Case, Check, CheckKind},
         judge::Grade,
@@ -21,7 +21,7 @@ pub struct Selection {
     pub(super) semantics: Option<ProfileToken>,
     kinds:                Vec<CheckKind>,
     pub(super) known:     KnownFailures,
-    pub(super) expected:  Option<ExpectedResults>,
+    pub(super) expected:  Option<Numbers>,
 }
 
 /// A selected check, by its place in the index.
@@ -74,15 +74,17 @@ impl Selection {
     /// don't make the run fail. With it, a check fails when its result is not
     /// here. The run also fails when all checks ran and a number is another
     /// one, so nobody misses that checks came or went. [Known failures] have a
-    /// list of their own and don't count here.
+    /// list of their own and don't count here. [`ExpectedResults`] reads the
+    /// numbers from a file.
     ///
     /// [Known failures]: Self::known_failures
+    /// [`ExpectedResults`]: super::ExpectedResults
     #[must_use]
     pub fn expected_results(
         mut self,
         results: impl IntoIterator<Item = (CheckKind, Grade, usize)>,
     ) -> Self {
-        self.expected = Some(ExpectedResults::new(results));
+        self.expected = Some(Numbers::new(results));
         self
     }
 
